@@ -7,6 +7,7 @@
 - Pinned the data source: QASPER v0.3 official archives, downloaded and verified by SHA-256 (`scripts/download_qasper.py`, `docs/data_notes.md`).
 - Read two training papers in full against their arXiv versions and recorded the observations in `docs/data_notes.md`.
 - Wrote the statistics script; all published split sizes reproduce and no paper is shared between splits (`docs/qasper_stats.md`).
+- Wrote initial positions on figure/table evidence and on merging annotators, with reasons and rejected alternatives (`docs/data_notes.md`).
 
 ## Findings
 
@@ -16,6 +17,7 @@
 - A third of the questions in one paper need a table to answer, and the data holds only table captions.
 - Every text evidence entry that matches no paragraph is a section name (147 in train, 129 in dev). The first version of the script filed them under "not found"; looking at what they were turned an unexplained 4-5% into a clean rule.
 - Train and dev are annotated very differently: 96.8% of train questions have one answer, 74.0% of dev questions have two or three.
+- Where two annotators both give text evidence, they pick exactly the same paragraphs only about half the time, and in a quarter of dev questions they share none. This rules out merging their evidence by union or intersection.
 
 ## Blockers
 
@@ -23,6 +25,6 @@
 
 ## Next
 
-- Decide the paragraph ID scheme and the evaluation rules proposed in `docs/data_notes.md`.
+- Discuss and fix the positions and proposals in `docs/data_notes.md` before any retrieval result exists.
 - Process the corpus: stable paragraph IDs, corpus stored apart from annotations.
 - Minimal BM25 retrieval.
