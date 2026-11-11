@@ -161,3 +161,34 @@ Questions with at least one text evidence entry that maps to a paragraph:
 | --- | --- | --- | --- |
 | train | 2,593 | 2,098 | 80.9% |
 | dev | 1,005 | 888 | 88.4% |
+
+## 6. Per-question view for the evaluation rules
+
+A question is scorable for paragraph retrieval if at least one annotator gave
+text evidence that maps to a paragraph. Other questions are listed under the
+first reason that applies, in the order shown.
+
+| Split | Question is | Questions | Share of questions |
+| --- | --- | --- | --- |
+| train | scorable | 2,098 | 80.9% |
+| train | every annotator said unanswerable | 271 | 10.5% |
+| train | only figure/table evidence | 139 | 5.4% |
+| train | only section names as evidence | 3 | 0.1% |
+| train | answerable but no evidence given | 82 | 3.2% |
+| dev | scorable | 888 | 88.4% |
+| dev | every annotator said unanswerable | 60 | 6.0% |
+| dev | only figure/table evidence | 35 | 3.5% |
+| dev | only section names as evidence | 4 | 0.4% |
+| dev | answerable but no evidence given | 18 | 1.8% |
+
+Questions where two or more annotators gave mapped text evidence, by how their
+paragraph sets compare:
+
+| Split | Annotators' paragraph sets are | Questions | Share |
+| --- | --- | --- | --- |
+| train | identical paragraph sets | 29 | 46.0% |
+| train | at least one pair with nothing in common | 18 | 28.6% |
+| train | overlapping but different | 16 | 25.4% |
+| dev | identical paragraph sets | 272 | 48.9% |
+| dev | overlapping but different | 146 | 26.3% |
+| dev | at least one pair with nothing in common | 138 | 24.8% |

@@ -232,6 +232,65 @@ def annotation_stats(split: dict) -> dict:
     }
 
 
+def question_stats(split: dict) -> dict:
+    """Per-question view used to decide the evaluation rules.
+
+    A question is scorable for paragraph retrieval if at least one annotator gave
+    text evidence that maps to a paragraph. Unscorable questions are sorted by the
+    first reason that applies. For questions where two or more annotators gave
+    mapped text evidence, their paragraph sets are compared pairwise.
+    """
+    reasons = Counter()
+    agreement = Counter()
+
+    for paper in split.values():
+        paragraphs = {normalise(p) for p in paragraphs_of(paper) if p.strip()}
+        for qa in paper["qas"]:
+            answers = [a["answer"] for a in qa["answers"]]
+            mapped_sets = []
+            kinds = set()
+            for answer in answers:
+                mapped = set()
+                for entry in answer["evidence"]:
+                    if entry.startswith(FLOAT_PREFIX):
+                        kinds.add("float")
+                    elif normalise(entry) in paragraphs:
+                        mapped.add(normalise(entry))
+                    else:
+                        kinds.add("heading")
+                if mapped:
+                    mapped_sets.append(mapped)
+
+            if mapped_sets:
+                reasons["scorable"] += 1
+            elif all(a["unanswerable"] for a in answers):
+                reasons["every annotator said unanswerable"] += 1
+            elif "float" in kinds:
+                reasons["only figure/table evidence"] += 1
+            elif "heading" in kinds:
+                reasons["only section names as evidence"] += 1
+            else:
+                reasons["answerable but no evidence given"] += 1
+
+            if len(mapped_sets) >= 2:
+                pairs = [
+                    (a, b)
+                    for i, a in enumerate(mapped_sets)
+                    for b in mapped_sets[i + 1 :]
+                ]
+                if all(a == b for a, b in pairs):
+                    agreement["identical paragraph sets"] += 1
+                elif all(a & b for a, b in pairs):
+                    agreement["overlapping but different"] += 1
+                else:
+                    agreement["at least one pair with nothing in common"] += 1
+
+    return {
+        "scorability": dict(reasons.most_common()),
+        "annotator_evidence_agreement": dict(agreement.most_common()),
+    }
+
+
 def split_overlap(ids_by_split: dict[str, set[str]]) -> dict[str, int]:
     names = sorted(ids_by_split)
     return {
