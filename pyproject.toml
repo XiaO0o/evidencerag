@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "evidencerag"
+version = "0.1.0"
+description = "Question answering over scientific papers with evidence citations and retrieval evaluation"
+requires-python = ">=3.14"
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9",
+    # Lint rules and formatter output change between ruff minor releases;
+    # the upper bound keeps CI from failing on code that did not change.
+    "ruff>=0.17,<0.18",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/evidencerag"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff.lint]
+# Ruff defaults (pyflakes and core pycodestyle errors) plus
+# import sorting (I), likely bugs (B) and outdated syntax (UP).
+extend-select = ["I", "B", "UP"]
