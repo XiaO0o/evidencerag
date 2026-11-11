@@ -4,13 +4,15 @@
 
 - Set up the project skeleton: `src/` package layout, `pyproject.toml`, ruff and pytest configuration, GitHub Actions CI.
 
+- Went through the full workflow once: Issue #1, task branch, five commits, PR #2, green CI, merge.
+
 ## Findings
 
-- None yet.
+- A passing command is only evidence if it ran the intended tool. The first `ruff format --check .` reported success, but it was Anaconda's older ruff (it counted 2 files; the project's ruff counts 4).
 
 ## Blockers
 
-- None yet.
+- `pytest` failed with `ModuleNotFoundError: No module named 'evidencerag'` right after `pip install -e ".[dev]"`. Cause: zsh had remembered Anaconda's global `pytest` (9.0.3) before the one in `.venv` (9.2.0) existed, so the test ran under an interpreter where the package was not installed. The version number and the `/opt/anaconda3/` path in the output gave it away. Fixed locally with `rehash`; the README now uses `python -m ruff` and `python -m pytest` so the problem cannot occur.
 
 ## Next
 
