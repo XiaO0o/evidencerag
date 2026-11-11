@@ -6,6 +6,7 @@
 - Went through the full workflow once: Issue #1, task branch, five commits, PR #2, green CI, merge.
 - Pinned the data source: QASPER v0.3 official archives, downloaded and verified by SHA-256 (`scripts/download_qasper.py`, `docs/data_notes.md`).
 - Read two training papers in full against their arXiv versions and recorded the observations in `docs/data_notes.md`.
+- Wrote the statistics script; all published split sizes reproduce and no paper is shared between splits (`docs/qasper_stats.md`).
 
 ## Findings
 
@@ -13,6 +14,8 @@
 - Paragraph text is not a usable identifier: one paper has 16 empty paragraphs out of 72, left behind where equations and tables were removed.
 - Two papers, two different treatments of math (`$...$` LaTeX versus `INLINEFORM` placeholders) and of section hierarchy (kept with ` ::: ` versus flattened). Anything learned from one paper has to be counted over the whole dataset before relying on it.
 - A third of the questions in one paper need a table to answer, and the data holds only table captions.
+- Every text evidence entry that matches no paragraph is a section name (147 in train, 129 in dev). The first version of the script filed them under "not found"; looking at what they were turned an unexplained 4-5% into a clean rule.
+- Train and dev are annotated very differently: 96.8% of train questions have one answer, 74.0% of dev questions have two or three.
 
 ## Blockers
 
@@ -20,4 +23,6 @@
 
 ## Next
 
-- Compute dataset statistics and add them to `docs/data_notes.md`.
+- Decide the paragraph ID scheme and the evaluation rules proposed in `docs/data_notes.md`.
+- Process the corpus: stable paragraph IDs, corpus stored apart from annotations.
+- Minimal BM25 retrieval.
