@@ -36,10 +36,12 @@ python -m pip install -e ".[dev]"
 Run the same checks as CI:
 
 ```bash
-ruff check .
-ruff format --check .
-pytest
+python -m ruff check .
+python -m ruff format --check .
+python -m pytest
 ```
+
+The `python -m` prefix makes sure the tools installed in `.venv` are used. Without it, a shell that already knows a global `ruff` or `pytest` (for example from Anaconda) can keep running that one, and `pytest` then fails with `ModuleNotFoundError: No module named 'evidencerag'`.
 
 ## Repository layout
 
