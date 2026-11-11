@@ -8,6 +8,7 @@
 - Read two training papers in full against their arXiv versions and recorded the observations in `docs/data_notes.md`.
 - Wrote the statistics script; all published split sizes reproduce and no paper is shared between splits (`docs/qasper_stats.md`).
 - Wrote initial positions on figure/table evidence and on merging annotators, with reasons and rejected alternatives (`docs/data_notes.md`).
+- Fixed the evaluation rules before any retrieval result exists: text-evidence-only scoring with excluded questions reported, best-of-annotators, a three-way unanswerable rule, and the roles of train, dev and test.
 
 ## Findings
 
@@ -25,6 +26,6 @@
 
 ## Next
 
-- Discuss and fix the positions and proposals in `docs/data_notes.md` before any retrieval result exists.
+- Decide the paragraph ID scheme proposed in `docs/data_notes.md`.
 - Process the corpus: stable paragraph IDs, corpus stored apart from annotations.
 - Minimal BM25 retrieval.
