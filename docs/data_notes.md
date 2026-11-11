@@ -46,6 +46,56 @@ The script downloads both archives into `data/raw/qasper-v0.3/archives/`, checks
 - The test file is downloaded so that its digest is pinned, but it is not opened until the final held-out evaluation. The dataset's own `README-test.md` asks for the same.
 - Figure and table images are separate downloads and are not used; only their captions are present in the JSON.
 
+## Observations from reading two papers
+
+Two training papers were read in full and compared with their arXiv versions (HTML renderings at `ar5iv.labs.arxiv.org`). These are observations from two papers only; whether and how often each one holds across the dataset is what the statistics must measure.
+
+| | `1909.00694` | `1801.02243` |
+| --- | --- | --- |
+| Title | Minimally Supervised Learning of Affective Events Using Discourse Relations | Trading the Twitter Sentiment with Reinforcement Learning |
+| Sections / paragraphs | 21 / 72 | 18 / 39 |
+| Empty paragraphs | 16 | 0 |
+| Questions / answers | 9 / 12 | 4 / 4 |
+
+### What the body text looks like
+
+- **Citations** become `BIBREFn` in both papers. "Ding and Riloff 2018" in the source is `BIBREF0` in the data; `[1] [6]` is `BIBREF0 BIBREF1`. The reference list itself is not in the data.
+- **Inline math is handled in two different ways.** `1909.00694` keeps LaTeX between dollar signs (`$p(x)$`, `$N_{\rm CA}$`). `1801.02243` replaces every formula with `INLINEFORMn`, so the text reads "a (state, action) pair INLINEFORM0 is updated with the rewards INLINEFORM1".
+- **Display equations are lost in both.** In `1801.02243` they become `DISPLAYFORMn`. In `1909.00694` they disappear entirely: a paragraph ends with "the loss function is defined as:" and the next one starts with "where ...".
+- **References to figures, tables and sections** become `FIGREFn`, `TABREFn`, `SECREFn` ("Table TABREF16", "Section SECREF21"). The numbers are internal IDs, not the printed numbers: "Figure 1" in the source is `FIGREF5` in the data.
+- **Figures and tables are captions only.** Table cells and figure content are not in the data, so a question whose answer is a number in a table cannot be answered from the text.
+- **Empty paragraphs exist** (16 of 72 in `1909.00694`). They sit where a display equation or a table was, and under parent headings that have no text of their own. Because they are identical strings, paragraph text alone cannot identify a paragraph.
+- **Very short paragraphs exist.** Numbered example sentences are split into fragments of two to nine words, e.g. `. 作業が楽だ。` followed by `The work is easy.` The leading `. ` is what is left of the example number. Non-English text occurs inside an English paper.
+
+### Section names
+
+- Section numbers are removed ("3.2 Discourse Relation-Based Event Pairs" is stored without "3.2").
+- In `1909.00694` the hierarchy is kept in the name, joined by ` ::: `, up to three levels: `Experiments ::: Dataset ::: ACP (ACP Corpus)`. A parent such as `Proposed Method` appears as its own section holding one empty paragraph.
+- In `1801.02243` the hierarchy is **not** kept. The source has "IV The Sentiment machine learning model" with subsections IV-A to IV-G; the data lists the subsections as top-level sections and the parent heading is missing. Section structure is therefore not reliable across papers.
+- The "References" heading is not in the data; "Acknowledgments" is.
+
+### Abstract
+
+- The abstract is a separate field and is not part of `full_text` in either paper. Evidence that comes from the abstract would not be found in a corpus built from `full_text` only.
+
+### Annotations
+
+- Text evidence is a whole paragraph. 21 of 22 text evidence strings in these two papers equal exactly one paragraph. The remaining one differs only by a trailing space in the paragraph, so matching needs whitespace normalisation.
+- `highlighted_evidence` is sentence-level and less clean: one entry is the fragment `It is a `.
+- Figure and table evidence starts with `FLOAT SELECTED: ` followed by the caption. All six such entries in `1909.00694` equal a caption in `figures_and_tables`. Three of its nine questions have an answer that relies on a table, and for two answers a table is the only evidence.
+- The unanswerable answer has empty `evidence`.
+- Annotators differ. For "What is the seed lexicon?" one gave a free-form answer and the other an extractive span, both citing the same paragraph. For "How big is the Japanese data?" one cited six pieces of evidence and the other one.
+
+### Consequences for the next steps
+
+1. Paragraph IDs must come from position (paper, section index, paragraph index), not from text.
+2. Count empty and duplicate paragraphs, and decide whether to drop them before indexing.
+3. Count each placeholder type, and how many papers use `$...$` versus `INLINEFORM`.
+4. Measure how often evidence matches zero, one or several paragraphs, with and without whitespace normalisation.
+5. Measure the share of answers whose evidence is partly or only `FLOAT SELECTED`.
+6. Check how often the abstract text also appears in `full_text`, and whether any evidence matches only the abstract.
+7. Treat ` ::: ` as optional when parsing section names.
+
 ## Not covered yet
 
-Dataset structure and statistics (papers, questions, answers, evidence, paragraph lengths, split overlap) are the next task and will be added here together with the script that produces each number.
+Dataset-wide statistics (papers, questions, answers, evidence, paragraph lengths, split overlap) are the next task and will be added here together with the script that produces each number.
