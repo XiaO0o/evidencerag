@@ -1,0 +1,35 @@
+# Data: downloaded and derived files are recreated by scripts, never committed
+/data/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Virtual environments
+.venv/
+venv/
+
+# Model weights and large caches
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.onnx
+/models/
+.cache/
+
+# Python build and tool caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# OS and editor files
+.DS_Store
+.idea/
+.vscode/
