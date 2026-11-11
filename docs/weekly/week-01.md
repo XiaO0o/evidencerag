@@ -3,8 +3,8 @@
 ## Done
 
 - Set up the project skeleton: `src/` package layout, `pyproject.toml`, ruff and pytest configuration, GitHub Actions CI.
-
 - Went through the full workflow once: Issue #1, task branch, five commits, PR #2, green CI, merge.
+- Pinned the data source: QASPER v0.3 official archives, downloaded and verified by SHA-256 (`scripts/download_qasper.py`, `docs/data_notes.md`).
 
 ## Findings
 
@@ -16,5 +16,4 @@
 
 ## Next
 
-- Download QASPER v0.3 with checksum verification.
-- Compute dataset statistics and write `docs/data_notes.md`.
+- Compute dataset statistics and add them to `docs/data_notes.md`.
