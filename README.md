@@ -12,7 +12,7 @@ Question answering over English scientific papers, with citations that can be ch
 | --- | --- | --- |
 | Project skeleton: package layout, lint, tests, CI | Implemented | Week 1 |
 | QASPER v0.3 download with SHA-256 verification, data source notes | Implemented | Week 1 |
-| Dataset statistics in the data notes | Planned | Week 1 |
+| Dataset statistics (`docs/qasper_stats.md`) and their interpretation in the data notes | Implemented | Week 1 |
 | Paper processing: stable paragraph IDs, corpus stored apart from annotations | Planned | Week 1 |
 | BM25 baseline retrieval | Planned | Week 1 |
 | Evidence mapping, fixed dev set, retrieval evaluation (Hit@5, Evidence Recall@5) | Planned | Week 2 |
@@ -54,6 +54,12 @@ python scripts/download_qasper.py
 
 Source, version, license and checksums are recorded in [docs/data_notes.md](docs/data_notes.md).
 
+Recompute the dataset statistics in [docs/qasper_stats.md](docs/qasper_stats.md):
+
+```bash
+python scripts/qasper_stats.py
+```
+
 ## Repository layout
 
 | Path | Contents |
@@ -61,7 +67,8 @@ Source, version, license and checksums are recorded in [docs/data_notes.md](docs
 | `src/evidencerag/` | Library code, importable as `evidencerag` |
 | `scripts/` | Command-line entry points that call the library |
 | `tests/` | pytest tests |
-| `docs/data_notes.md` | Where the data comes from, its version and checksums |
+| `docs/data_notes.md` | Where the data comes from, what it looks like, and what the statistics imply |
+| `docs/qasper_stats.md` | Generated statistics tables |
 | `docs/weekly/` | Weekly log: what was done, what was found, what is next |
 | `data/` | Local data files; git-ignored, never committed |
 | `.github/workflows/ci.yml` | Lint and tests on every pull request and every push to `main` |
