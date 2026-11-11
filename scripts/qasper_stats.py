@@ -37,7 +37,9 @@ def dist_row(label: str, s: dict) -> list:
     return [label, f"{s['mean']:.1f}", s["p50"], s["p90"], s["p99"], s["max"]]
 
 
-def render(basic: dict, corpus: dict, ann: dict, overlap: dict) -> str:
+def render(
+    basic: dict, corpus: dict, ann: dict, per_question: dict, overlap: dict
+) -> str:
     out = [
         f"# QASPER v{VERSION} statistics",
         "",
@@ -303,6 +305,42 @@ def render(basic: dict, corpus: dict, ann: dict, overlap: dict) -> str:
         "",
     ]
     out += table(["Split", "Questions", "With mapped text evidence", "Share"], rows)
+    out += ["## 6. Per-question view for the evaluation rules", ""]
+    out += [
+        "A question is scorable for paragraph retrieval if at least one annotator gave",
+        "text evidence that maps to a paragraph. Other questions are listed under the",
+        "first reason that applies, in the order shown.",
+        "",
+    ]
+    order = [
+        "scorable",
+        "every annotator said unanswerable",
+        "only figure/table evidence",
+        "only section names as evidence",
+        "answerable but no evidence given",
+    ]
+    rows = []
+    for name in FULL_SPLITS:
+        sc = per_question[name]["scorability"]
+        total = sum(sc.values())
+        for key in order:
+            rows.append([name, key, f"{sc.get(key, 0):,}", pct(sc.get(key, 0), total)])
+    out += table(["Split", "Question is", "Questions", "Share of questions"], rows)
+
+    out += [
+        "Questions where two or more annotators gave mapped text evidence, by how their",
+        "paragraph sets compare:",
+        "",
+    ]
+    rows = []
+    for name in FULL_SPLITS:
+        ag = per_question[name]["annotator_evidence_agreement"]
+        total = sum(ag.values())
+        for key, v in ag.items():
+            rows.append([name, key, f"{v:,}", pct(v, total)])
+    out += table(
+        ["Split", "Annotators' paragraph sets are", "Questions", "Share"], rows
+    )
     return "\n".join(out)
 
 
@@ -314,7 +352,7 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("docs/qasper_stats.md"))
     args = parser.parse_args()
 
-    basic, corpus, ann, ids = {}, {}, {}, {}
+    basic, corpus, ann, per_question, ids = {}, {}, {}, {}, {}
     for name in ("train", "dev", "test"):
         path = args.data / f"qasper-{name}-v{VERSION}.json"
         split = json.loads(path.read_text(encoding="utf-8"))
@@ -323,9 +361,11 @@ def main() -> None:
         if name in FULL_SPLITS:
             corpus[name] = qs.corpus_stats(split)
             ann[name] = qs.annotation_stats(split)
+            per_question[name] = qs.question_stats(split)
 
     args.out.write_text(
-        render(basic, corpus, ann, qs.split_overlap(ids)), encoding="utf-8"
+        render(basic, corpus, ann, per_question, qs.split_overlap(ids)),
+        encoding="utf-8",
     )
     print(f"wrote {args.out}")
 

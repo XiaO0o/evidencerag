@@ -155,3 +155,53 @@ def test_split_overlap():
         "dev & train": 1,
         "test & train": 0,
     }
+
+
+def test_question_stats(split):
+    stats = qs.question_stats(split)
+    # q1 and q2 have mapped text evidence; q3 cites only a table;
+    # q4 cites "nowhere" and a section name, neither of which is a paragraph.
+    assert stats["scorability"] == {
+        "scorable": 2,
+        "only figure/table evidence": 1,
+        "only section names as evidence": 1,
+    }
+    assert stats["annotator_evidence_agreement"] == {}
+
+
+def test_question_stats_compares_annotators():
+    def paper(evidence_a, evidence_b):
+        return {
+            "abstract": "",
+            "full_text": [{"section_name": "S", "paragraphs": ["p1", "p2", "p3"]}],
+            "figures_and_tables": [],
+            "qas": [
+                {
+                    "question": "q",
+                    "answers": [
+                        answer(free="x", evidence=evidence_a),
+                        answer(free="x", evidence=evidence_b),
+                    ],
+                }
+            ],
+        }
+
+    split = {
+        "same": paper(["p1"], ["p1"]),
+        "overlap": paper(["p1", "p2"], ["p2"]),
+        "disjoint": paper(["p1"], ["p3"]),
+        "unanswerable": {
+            **paper([], []),
+            "qas": [{"question": "q", "answers": [answer(unanswerable=True)]}],
+        },
+    }
+    stats = qs.question_stats(split)
+    assert stats["annotator_evidence_agreement"] == {
+        "identical paragraph sets": 1,
+        "overlapping but different": 1,
+        "at least one pair with nothing in common": 1,
+    }
+    assert stats["scorability"] == {
+        "scorable": 3,
+        "every annotator said unanswerable": 1,
+    }
