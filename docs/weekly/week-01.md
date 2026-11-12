@@ -10,6 +10,7 @@
 - Wrote initial positions on figure/table evidence and on merging annotators, with reasons and rejected alternatives (`docs/data_notes.md`).
 - Fixed the evaluation rules before any retrieval result exists: text-evidence-only scoring with excluded questions reported, best-of-annotators, a three-way unanswerable rule, and the roles of train, dev and test.
 - Processed train and dev into a corpus with stable paragraph IDs and separate annotation files (`scripts/process_qasper.py`, `docs/qasper_processing.md`).
+- Implemented BM25 retrieval over a single paper with a command-line search script; checked against an independent implementation (`docs/retrieval_notes.md`).
 
 ## Findings
 
@@ -21,6 +22,7 @@
 - Train and dev are annotated very differently: 96.8% of train questions have one answer, 74.0% of dev questions have two or three.
 - Where two annotators both give text evidence, they pick exactly the same paragraphs only about half the time, and in a quarter of dev questions they share none. This rules out merging their evidence by union or intersection.
 - Two independent pieces of code agree: the processing script and the statistics script both find 2,098 scorable questions in train and 888 in dev, and no evidence entry is left unclassified.
+- First look at BM25 output on two known questions: the annotated paragraph was ranked 4th for one and missing from the top 5 for the other, where one-line paragraphs and the abstract ranked above it. Two examples prove nothing about quality, but they show what to measure.
 
 ## Blockers
 
@@ -28,4 +30,4 @@
 
 ## Next
 
-- Minimal BM25 retrieval.
+- Week 2: evidence mapping is done; build the retrieval evaluation (Hit@5, Evidence Recall@5) on train under the fixed rules and get the first BM25 numbers.
