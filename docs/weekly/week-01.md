@@ -9,6 +9,7 @@
 - Wrote the statistics script; all published split sizes reproduce and no paper is shared between splits (`docs/qasper_stats.md`).
 - Wrote initial positions on figure/table evidence and on merging annotators, with reasons and rejected alternatives (`docs/data_notes.md`).
 - Fixed the evaluation rules before any retrieval result exists: text-evidence-only scoring with excluded questions reported, best-of-annotators, a three-way unanswerable rule, and the roles of train, dev and test.
+- Processed train and dev into a corpus with stable paragraph IDs and separate annotation files (`scripts/process_qasper.py`, `docs/qasper_processing.md`).
 
 ## Findings
 
@@ -19,6 +20,7 @@
 - Every text evidence entry that matches no paragraph is a section name (147 in train, 129 in dev). The first version of the script filed them under "not found"; looking at what they were turned an unexplained 4-5% into a clean rule.
 - Train and dev are annotated very differently: 96.8% of train questions have one answer, 74.0% of dev questions have two or three.
 - Where two annotators both give text evidence, they pick exactly the same paragraphs only about half the time, and in a quarter of dev questions they share none. This rules out merging their evidence by union or intersection.
+- Two independent pieces of code agree: the processing script and the statistics script both find 2,098 scorable questions in train and 888 in dev, and no evidence entry is left unclassified.
 
 ## Blockers
 
@@ -26,6 +28,4 @@
 
 ## Next
 
-- Decide the paragraph ID scheme proposed in `docs/data_notes.md`.
-- Process the corpus: stable paragraph IDs, corpus stored apart from annotations.
 - Minimal BM25 retrieval.
