@@ -14,7 +14,7 @@ Question answering over English scientific papers, with citations that can be ch
 | QASPER v0.3 download with SHA-256 verification, data source notes | Implemented | Week 1 |
 | Dataset statistics (`docs/qasper_stats.md`) and their interpretation in the data notes | Implemented | Week 1 |
 | Paper processing: stable paragraph IDs, corpus stored apart from annotations | Implemented | Week 1 |
-| BM25 baseline retrieval | Planned | Week 1 |
+| BM25 baseline retrieval over a single paper (not yet evaluated) | Implemented | Week 1 |
 | Evidence mapping, fixed dev set, retrieval evaluation (Hit@5, Evidence Recall@5) | Planned | Week 2 |
 | Dense retrieval, rank fusion, reranking, comparison experiments | Planned | Week 3 |
 | Answers with citations, insufficient-evidence handling, API | Planned | Week 4 |
@@ -66,6 +66,16 @@ Build the retrievable corpus and, separately, the annotations (written to `data/
 python scripts/process_qasper.py
 ```
 
+## Search
+
+Search one paper with the BM25 baseline:
+
+```bash
+python scripts/search.py 1909.00694 "What is the seed lexicon?"
+```
+
+Design decisions and known limitations are in [docs/retrieval_notes.md](docs/retrieval_notes.md). Retrieval quality has not been measured yet.
+
 ## Repository layout
 
 | Path | Contents |
@@ -76,6 +86,7 @@ python scripts/process_qasper.py
 | `docs/data_notes.md` | Where the data comes from, what it looks like, and what the statistics imply |
 | `docs/qasper_stats.md` | Generated statistics tables |
 | `docs/qasper_processing.md` | Generated counts of the processed corpus and annotations |
+| `docs/retrieval_notes.md` | Retrieval design decisions, verification and limitations |
 | `docs/weekly/` | Weekly log: what was done, what was found, what is next |
 | `data/` | Local data files; git-ignored, never committed |
 | `.github/workflows/ci.yml` | Lint and tests on every pull request and every push to `main` |
