@@ -1,0 +1,207 @@
+"""Run one retrieval experiment and record it, or re-run it and compare with the record.
+
+Usage:
+    python scripts/evaluate_retrieval.py experiments/<id>            # run and record
+    python scripts/evaluate_retrieval.py experiments/<id> --verify   # re-run, compare, write nothing
+
+An experiment is a folder holding `config.json`. Recording adds two files to it:
+    results.json   metrics, intervals and counts; a pure function of code, data and config
+    run.json       code version, data checksums, time and speed of this run
+Per-question output goes to data/experiments/<id>/per_question.jsonl (not committed).
+
+A recorded experiment is not overwritten. Run from the repository root.
+"""
+
+import argparse
+import json
+import platform
+import subprocess
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+from evidencerag import evaluation as ev
+from evidencerag.qasper_source import VERSION, sha256_of
+from evidencerag.retrieval import load_corpus, make_retriever
+
+CONFIG_KEYS = {"description", "split", "retriever", "ks", "bootstrap"}
+ALLOWED_SPLITS = ("train", "dev")
+CODE_PATHS = ("src", "scripts", "pyproject.toml")
+
+
+def read_config(path: Path) -> dict:
+    config = json.loads(path.read_text(encoding="utf-8"))
+    if set(config) != CONFIG_KEYS:
+        sys.exit(
+            f"{path}: keys must be exactly {sorted(CONFIG_KEYS)}, got {sorted(config)}"
+        )
+    if config["split"] not in ALLOWED_SPLITS:
+        sys.exit(
+            f"{path}: split must be one of {ALLOWED_SPLITS}. "
+            "The test split is reserved for the final evaluation (docs/data_notes.md)."
+        )
+    if ev.PRIMARY_K not in config["ks"]:
+        sys.exit(f"{path}: ks must include {ev.PRIMARY_K}")
+    if set(config["bootstrap"]) != {"samples", "seed"}:
+        sys.exit(f"{path}: bootstrap must have exactly the keys ['samples', 'seed']")
+    return config
+
+
+def git_state() -> dict:
+    """The commit the code is at, and whether code files differ from that commit."""
+
+    def git(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["git", *args], capture_output=True, text=True, check=False
+        )
+
+    head = git("rev-parse", "HEAD")
+    if head.returncode != 0:
+        return {"git_commit": None, "uncommitted_code_changes": None}
+    status = git("status", "--porcelain", "--", *CODE_PATHS)
+    return {
+        "git_commit": head.stdout.strip(),
+        "uncommitted_code_changes": bool(status.stdout.strip()),
+    }
+
+
+def milliseconds(records: list[dict]) -> dict:
+    ordered = sorted(1000 * record["retrieval_seconds"] for record in records)
+    return {
+        "mean": ev.mean(ordered),
+        "p50": ev.quantile(ordered, 0.5),
+        "p95": ev.quantile(ordered, 0.95),
+    }
+
+
+def percent(value: float) -> str:
+    return f"{100 * value:.1f}%"
+
+
+def headline(results: dict) -> str:
+    lines = []
+    for name in (f"hit@{ev.PRIMARY_K}", f"recall@{ev.PRIMARY_K}"):
+        metric = results["metrics"][name]
+        low, high = metric["ci95"]
+        lines.append(
+            f"  {name:<10} {percent(metric['value'])}  (95% interval {percent(low)} to {percent(high)})"
+        )
+    questions = results["questions"]
+    lines.append(
+        f"  scored {questions['scored']:,} of {questions['total']:,} questions "
+        f"from {results['papers_scored']} papers"
+    )
+    return "\n".join(lines)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("experiment", type=Path, help="folder containing config.json")
+    parser.add_argument(
+        "--verify",
+        action="store_true",
+        help="re-run and compare with the recorded results.json; write nothing",
+    )
+    parser.add_argument(
+        "--processed", type=Path, default=Path("data/processed") / f"qasper-v{VERSION}"
+    )
+    args = parser.parse_args()
+
+    experiment_id = args.experiment.resolve().name
+    config_path = args.experiment / "config.json"
+    results_path = args.experiment / "results.json"
+    if not config_path.exists():
+        sys.exit(f"{config_path} not found")
+    config = read_config(config_path)
+
+    if args.verify and not results_path.exists():
+        sys.exit(f"{results_path} not found: nothing to verify against")
+    if not args.verify and results_path.exists():
+        sys.exit(
+            f"{results_path} already exists. Recorded experiments are not overwritten.\n"
+            "Use --verify to re-run and compare, or create a new experiment folder."
+        )
+
+    split = config["split"]
+    if split == "dev":
+        print(
+            "Note: dev is for confirming a fixed configuration, not for choosing settings "
+            "(docs/data_notes.md)."
+        )
+    corpus_path = args.processed / f"corpus-{split}.jsonl"
+    annotations_path = args.processed / f"annotations-{split}.jsonl"
+    for path in (corpus_path, annotations_path):
+        if not path.exists():
+            sys.exit(f"{path} not found; run scripts/process_qasper.py first")
+
+    state = git_state()
+    started_at = datetime.now(UTC).isoformat(timespec="seconds")
+    corpus = load_corpus(corpus_path)
+    annotations = ev.load_annotations(annotations_path)
+    retriever = make_retriever(config["retriever"])
+
+    records, not_scored = ev.evaluate(annotations, corpus, retriever, config["ks"])
+    results = {"experiment": experiment_id, "split": split} | ev.summarise(
+        records,
+        not_scored,
+        config["ks"],
+        config["bootstrap"]["samples"],
+        config["bootstrap"]["seed"],
+    )
+
+    print(f"{experiment_id} ({split})")
+    print(headline(results))
+
+    if args.verify:
+        recorded = json.loads(results_path.read_text(encoding="utf-8"))
+        found = ev.differences(recorded, results)
+        if found:
+            print(f"DIFFERS from {results_path}:")
+            for line in found:
+                print(f"  {line}")
+            sys.exit(1)
+        print(f"Identical to the recorded {results_path}.")
+        return
+
+    if state["uncommitted_code_changes"]:
+        print(
+            "WARNING: code files have uncommitted changes, so this record does not "
+            "correspond to a commit. Commit the code first for a result you intend to keep."
+        )
+
+    per_question_path = Path("data/experiments") / experiment_id / "per_question.jsonl"
+    per_question_path.parent.mkdir(parents=True, exist_ok=True)
+    with per_question_path.open("w", encoding="utf-8") as f:
+        for record in records:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+    run = {
+        "experiment": experiment_id,
+        "started_at": started_at,
+        **state,
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "data": {
+            "qasper_version": VERSION,
+            "corpus_file": corpus_path.name,
+            "corpus_sha256": sha256_of(corpus_path),
+            "annotations_file": annotations_path.name,
+            "annotations_sha256": sha256_of(annotations_path),
+        },
+        "retrieval_seconds_total": sum(
+            record["retrieval_seconds"] for record in records
+        ),
+        "retrieval_ms_per_question": milliseconds(records),
+        "per_question_output": per_question_path.as_posix(),
+    }
+    results_path.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    (args.experiment / "run.json").write_text(
+        json.dumps(run, indent=2) + "\n", encoding="utf-8"
+    )
+    print(
+        f"recorded {results_path} and run.json; per-question output in {per_question_path}"
+    )
+
+
+if __name__ == "__main__":
+    main()

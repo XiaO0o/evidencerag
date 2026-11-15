@@ -4,7 +4,7 @@ Question answering over English scientific papers, with citations that can be ch
 
 **Goal.** A user picks one paper from a fixed corpus and asks a question about it. The system retrieves the relevant paragraphs from that paper, generates an answer grounded in them, cites the paragraphs it used, and says so when the evidence is insufficient. Retrieval and answers are evaluated against the human annotations in [QASPER](https://arxiv.org/abs/2105.03011).
 
-> **Status: work in progress, week 1 of 8.** Only the rows marked *Implemented* below exist in this repository. There are no evaluation results yet; numbers will be added here only once they can be traced to a recorded experiment.
+> **Status: work in progress, week 2 of 8.** Only the rows marked *Implemented* below exist in this repository. The only results so far are retrieval baselines on the training split; every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
 
 ## Status
 
@@ -14,8 +14,9 @@ Question answering over English scientific papers, with citations that can be ch
 | QASPER v0.3 download with SHA-256 verification, data source notes | Implemented | Week 1 |
 | Dataset statistics (`docs/qasper_stats.md`) and their interpretation in the data notes | Implemented | Week 1 |
 | Paper processing: stable paragraph IDs, corpus stored apart from annotations | Implemented | Week 1 |
-| BM25 baseline retrieval over a single paper (not yet evaluated) | Implemented | Week 1 |
-| Evidence mapping, fixed dev set, retrieval evaluation (Hit@5, Evidence Recall@5) | Planned | Week 2 |
+| BM25 baseline retrieval over a single paper | Implemented | Week 1 |
+| Evidence mapping, fixed evaluation rules and split roles, retrieval evaluation (Hit@5, Evidence Recall@5) with recorded experiments | Implemented | Week 2 |
+| Retrieval error analysis, BM25 variants | Planned | Week 2 |
 | Dense retrieval, rank fusion, reranking, comparison experiments | Planned | Week 3 |
 | Answers with citations, insufficient-evidence handling, API | Planned | Week 4 |
 | PostgreSQL/pgvector storage, query logging, error handling | Planned | Week 5 |
@@ -23,6 +24,20 @@ Question answering over English scientific papers, with citations that can be ch
 | Held-out evaluation, manual citation review, error analysis | Planned | Week 7 |
 
 Not planned for the first version: arbitrary PDF upload, OCR, cross-paper synthesis, multi-agent workflows, model fine-tuning.
+
+## Results so far
+
+Retrieval only, on the training split, for the untuned BM25 baseline. No answers are generated yet.
+
+| Method | Hit@5 | Evidence Recall@5 | Questions |
+| --- | --- | --- | --- |
+| BM25, default parameters | 48.9% [46.8, 51.1] | 39.7% [37.7, 41.8] | 2,098 |
+| Random order (chance level) | 18.4% [16.7, 20.1] | 12.5% [11.2, 13.8] | 2,098 |
+
+- **Hit@5**: at least one annotated evidence paragraph is among the five returned. **Evidence Recall@5**: share of the annotated evidence paragraphs among the five returned. Brackets are 95% bootstrap intervals over papers.
+- 2,098 of the 2,593 training questions are scored. The other 495 have no text evidence to retrieve (unanswerable, evidence only in figures or tables, or no evidence given) and are counted by reason in [docs/results.md](docs/results.md).
+- These numbers are for comparing retrieval methods. They come from the training split, with one annotator for most questions, and are not the project's final quality figures; those will be measured once on the held-out test split.
+- Records: [`experiments/2026-11-15_bm25-baseline`](experiments/2026-11-15_bm25-baseline/), [`experiments/2026-11-15_random-baseline`](experiments/2026-11-15_random-baseline/). All tables: [docs/results.md](docs/results.md). Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md).
 
 ## Development setup
 
@@ -74,7 +89,27 @@ Search one paper with the BM25 baseline:
 python scripts/search.py 1909.00694 "What is the seed lexicon?"
 ```
 
-Design decisions and known limitations are in [docs/retrieval_notes.md](docs/retrieval_notes.md). Retrieval quality has not been measured yet.
+Design decisions and known limitations are in [docs/retrieval_notes.md](docs/retrieval_notes.md).
+
+## Evaluation
+
+Each experiment is a folder in [`experiments/`](experiments/) with a `config.json`. Run one and record its results:
+
+```bash
+python scripts/evaluate_retrieval.py experiments/2026-11-15_bm25-baseline
+```
+
+A recorded experiment is not overwritten. To check that it can be reproduced, re-run it and compare with the record:
+
+```bash
+python scripts/evaluate_retrieval.py experiments/2026-11-15_bm25-baseline --verify
+```
+
+Rebuild the summary of all experiments in [docs/results.md](docs/results.md):
+
+```bash
+python scripts/summarise_results.py
+```
 
 ## Repository layout
 
@@ -86,7 +121,9 @@ Design decisions and known limitations are in [docs/retrieval_notes.md](docs/ret
 | `docs/data_notes.md` | Where the data comes from, what it looks like, and what the statistics imply |
 | `docs/qasper_stats.md` | Generated statistics tables |
 | `docs/qasper_processing.md` | Generated counts of the processed corpus and annotations |
-| `docs/retrieval_notes.md` | Retrieval design decisions, verification and limitations |
+| `docs/retrieval_notes.md` | Retrieval and evaluation design decisions, verification, findings and limitations |
+| `docs/results.md` | Generated summary of all recorded experiments |
+| `experiments/` | One folder per experiment: configuration, results, code and data versions |
 | `docs/weekly/` | Weekly log: what was done, what was found, what is next |
 | `data/` | Local data files; git-ignored, never committed |
 | `.github/workflows/ci.yml` | Lint and tests on every pull request and every push to `main` |

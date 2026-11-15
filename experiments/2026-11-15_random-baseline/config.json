@@ -1,0 +1,7 @@
+{
+  "description": "Units of the paper in random order. The floor: a method that does not beat this is not retrieving, and a result that does not match the expected chance level points to a bug in the evaluation.",
+  "split": "train",
+  "retriever": {"method": "random", "seed": 0},
+  "ks": [1, 3, 5, 10],
+  "bootstrap": {"samples": 1000, "seed": 0}
+}
