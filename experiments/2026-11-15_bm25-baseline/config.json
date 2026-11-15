@@ -1,0 +1,7 @@
+{
+  "description": "BM25 over the units of one paper with default parameters, on raw paragraph text. The baseline every later method is compared with.",
+  "split": "train",
+  "retriever": {"method": "bm25", "k1": 1.5, "b": 0.75},
+  "ks": [1, 3, 5, 10],
+  "bootstrap": {"samples": 1000, "seed": 0}
+}
