@@ -6,13 +6,22 @@ Reading and labelling failures by hand is a separate step; `draw_sample` only
 chooses which failures are read.
 """
 
+import json
 import random
 from collections import Counter
 from collections.abc import Callable
+from pathlib import Path
 
 from evidencerag.bm25 import tokenize
-from evidencerag.evaluation import PRIMARY_K, gold_sets, mean, quantile
+from evidencerag.evaluation import (
+    PRIMARY_K,
+    gold_sets,
+    load_annotations,
+    mean,
+    quantile,
+)
 from evidencerag.qasper_process import abstract_id
+from evidencerag.retrieval import load_corpus, make_retriever
 
 # Function words and question words. A token outside this list counts as a content word.
 STOPWORDS = frozenset(
@@ -262,6 +271,96 @@ def draw_sample(rows: list[dict], per_group: int, seed: int) -> list[dict]:
                 }
             )
     return sample
+
+
+class RecordMismatch(ValueError):
+    """A re-run does not reproduce the recorded experiment."""
+
+
+def recorded_rows(experiment: Path, processed: Path) -> dict:
+    """Describe every scored question of a recorded experiment, from full rankings.
+
+    Stops with RecordMismatch unless the re-run finds the recorded number of scored
+    questions and misses, so the analysis describes the run that was recorded.
+    """
+    config = json.loads((experiment / "config.json").read_text(encoding="utf-8"))
+    results_path = experiment / "results.json"
+    if not results_path.exists():
+        raise RecordMismatch(f"{results_path} not found: record the experiment first")
+    results = json.loads(results_path.read_text(encoding="utf-8"))
+
+    split = config["split"]
+    corpus = load_corpus(processed / f"corpus-{split}.jsonl")
+    annotations = load_annotations(processed / f"annotations-{split}.jsonl")
+    retriever = make_retriever(config["retriever"])
+    scored = [q for q in annotations if gold_sets(q)]
+    rows = [describe_question(q, corpus[q["paper_id"]], retriever) for q in scored]
+
+    recorded_scored = results["questions"]["scored"]
+    recorded_misses = round(
+        (1 - results["metrics"][f"hit@{PRIMARY_K}"]["value"]) * recorded_scored
+    )
+    misses = sum(not row["hit"] for row in rows)
+    if len(rows) != recorded_scored or misses != recorded_misses:
+        raise RecordMismatch(
+            f"This analysis finds {len(rows)} scored questions and {misses} misses, but "
+            f"{results_path} records {recorded_scored} and {recorded_misses}. "
+            "Code or data differ from the recorded run."
+        )
+    return {
+        "config": config,
+        "split": split,
+        "corpus": corpus,
+        "scored": scored,
+        "rows": rows,
+        "misses": misses,
+    }
+
+
+def improved(new: int | None, old: int | None) -> bool:
+    """Whether a best evidence rank got better; never returned counts as worst."""
+    if new is None:
+        return False
+    return old is None or new < old
+
+
+def track(
+    labels: list[dict], ranks: dict[str, dict[str, int | None]], categories: list[str]
+) -> dict:
+    """Follow labelled misses through later experiments.
+
+    `labels` are the entries of an error_labels.json; `ranks` maps each experiment,
+    the labelled one first, to {question_id: best evidence rank}.
+    """
+    experiments = list(ranks)
+    reference = experiments[0]
+    questions = [
+        {
+            "number": item["number"],
+            "question_id": item["question_id"],
+            "category": item["category"],
+            "ranks": {e: ranks[e][item["question_id"]] for e in experiments},
+        }
+        for item in labels
+    ]
+    by_category = {}
+    for category in categories:
+        members = [q for q in questions if q["category"] == category]
+        if not members:
+            continue
+        by_category[category] = {"labelled": len(members)} | {
+            e: {
+                f"in_top_{PRIMARY_K}": sum(
+                    q["ranks"][e] is not None and q["ranks"][e] <= PRIMARY_K
+                    for q in members
+                ),
+                "rank_improved": sum(
+                    improved(q["ranks"][e], q["ranks"][reference]) for q in members
+                ),
+            }
+            for e in experiments[1:]
+        }
+    return {"questions": questions, "by_category": by_category}
 
 
 def estimate_shares(

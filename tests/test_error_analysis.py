@@ -247,3 +247,35 @@ def test_estimate_interval_contains_the_estimate_and_is_repeatable():
         low, high = value["ci95"]
         assert low <= value["estimate"] <= high
     assert first["w"] == {"estimate": 0, "ci95": [0, 0]}  # never labelled
+
+
+def test_improved_counts_never_returned_as_worst():
+    assert ea.improved(3, 7)
+    assert ea.improved(9, None)
+    assert not ea.improved(7, 7)
+    assert not ea.improved(8, 7)
+    assert not ea.improved(None, 7)
+    assert not ea.improved(None, None)
+
+
+def test_track_labelled_misses_by_hand():
+    labels = [
+        {"number": 1, "question_id": "q1", "category": "x"},
+        {"number": 2, "question_id": "q2", "category": "x"},
+        {"number": 3, "question_id": "q3", "category": "y"},
+    ]
+    ranks = {
+        "base": {"q1": 8, "q2": None, "q3": 12},
+        "new": {"q1": 2, "q2": 30, "q3": 15},
+    }
+    result = ea.track(labels, ranks, ["x", "y", "z"])
+    assert result["questions"][1] == {
+        "number": 2,
+        "question_id": "q2",
+        "category": "x",
+        "ranks": {"base": None, "new": 30},
+    }
+    assert result["by_category"] == {
+        "x": {"labelled": 2, "new": {"in_top_5": 1, "rank_improved": 2}},
+        "y": {"labelled": 1, "new": {"in_top_5": 0, "rank_improved": 0}},
+    }  # "z" has no labelled question and is left out
