@@ -5,7 +5,7 @@
 - Retrieval evaluation: Hit@k and Evidence Recall@k under the rules fixed in week 1, bootstrap intervals over papers, one recorded folder per experiment in `experiments/`, generated summary in `docs/results.md`.
 - First recorded results on train: the BM25 baseline and a random-order baseline.
 - Evidence mapping and the roles of train, dev and test were already done in week 1.
-- Error analysis of the BM25 misses: automatic statistics for all 1,073 misses, and 40 misses (20 near, 20 far) read and labelled. The labels were made by Claude (AI assistant); I have not reviewed them yet (`docs/error_analysis.md`).
+- Error analysis of the BM25 misses: automatic statistics for all 1,073 misses, and 40 misses (20 near, 20 far) read and labelled. The labels were made by Claude (AI assistant); I reviewed all 40 and changed none (`docs/error_analysis.md`).
 
 ## Findings
 
@@ -26,5 +26,4 @@
 
 ## Next
 
-- Review the 40 error labels myself (procedure at the end of `docs/error_analysis.md`).
 - Record BM25 variants on train that the error analysis points to: stemming, the abstract left out of the ranking, section names added to the indexed text.

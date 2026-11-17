@@ -406,7 +406,7 @@
   ],
   "labels": {
     "labelled_by": "Claude (AI assistant), 2026-11-17",
-    "reviewed_by_author": false,
+    "reviewed_by_author": true,
     "counts": {
       "wording mismatch": {
         "near miss (evidence at rank 6-10)": 7,

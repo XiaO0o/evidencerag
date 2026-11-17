@@ -16,7 +16,7 @@ Question answering over English scientific papers, with citations that can be ch
 | Paper processing: stable paragraph IDs, corpus stored apart from annotations | Implemented | Week 1 |
 | BM25 baseline retrieval over a single paper | Implemented | Week 1 |
 | Evidence mapping, fixed evaluation rules and split roles, retrieval evaluation (Hit@5, Evidence Recall@5) with recorded experiments | Implemented | Week 2 |
-| Retrieval error analysis: automatic statistics for all misses, 40 hand-labelled misses (labels not yet reviewed by the author) | Implemented | Week 2 |
+| Retrieval error analysis: automatic statistics for all misses, 40 hand-labelled misses (labelled by an AI assistant, reviewed by the author) | Implemented | Week 2 |
 | BM25 variants chosen from the error analysis | Planned | Week 2 |
 | Dense retrieval, rank fusion, reranking, comparison experiments | Planned | Week 3 |
 | Answers with citations, insufficient-evidence handling, API | Planned | Week 4 |
@@ -39,7 +39,7 @@ Retrieval only, on the training split, for the untuned BM25 baseline. No answers
 - 2,098 of the 2,593 training questions are scored. The other 495 have no text evidence to retrieve (unanswerable, evidence only in figures or tables, or no evidence given) and are counted by reason in [docs/results.md](docs/results.md).
 - These numbers are for comparing retrieval methods. They come from the training split, with one annotator for most questions, and are not the project's final quality figures; those will be measured once on the held-out test split.
 - Records: [`experiments/2026-11-15_bm25-baseline`](experiments/2026-11-15_bm25-baseline/), [`experiments/2026-11-15_random-baseline`](experiments/2026-11-15_random-baseline/). All tables: [docs/results.md](docs/results.md). Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md).
-- Why BM25 misses: [docs/error_analysis.md](docs/error_analysis.md). For 30.8% of the misses the question shares no content word with any evidence paragraph. In a hand-labelled sample, some misses look like incomplete annotation rather than retrieval failure; those labels were made by an AI assistant and are not yet reviewed.
+- Why BM25 misses: [docs/error_analysis.md](docs/error_analysis.md). For 30.8% of the misses the question shares no content word with any evidence paragraph. In a hand-labelled sample, some misses look like incomplete annotation rather than retrieval failure; those labels were made by an AI assistant and reviewed by the author.
 
 ## Development setup
 

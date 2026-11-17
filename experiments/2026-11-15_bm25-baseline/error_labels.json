@@ -1,6 +1,7 @@
 {
   "labelled_by": "Claude (AI assistant), 2026-11-17",
-  "reviewed_by_author": false,
+  "reviewed_by_author": true,
+  "review": "All 40 labels reviewed by the project author on 2026-11-17. No category was changed.",
   "how": "Each sampled question was read with its answers, the full text of its evidence paragraphs and the top 5 returned units. One category per question: the main reason no evidence was in the top 5. 'borderline' marks a label the labeller was unsure of. Definitions are in docs/error_analysis.md.",
   "labels": [
     {

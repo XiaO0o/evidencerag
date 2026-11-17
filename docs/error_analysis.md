@@ -2,7 +2,7 @@
 
 Where and why the BM25 baseline fails to put annotated evidence in its top five, and what that implies for the next retrieval methods.
 
-> **Status of the hand labels.** The 40 sampled failures were read and labelled by Claude (an AI assistant) on 2026-11-17. The project author has not reviewed them yet. Until that review, treat the category shares as one labeller's reading. The automatic statistics do not depend on any labelling.
+> **Status of the hand labels.** The 40 sampled failures were read and labelled by Claude (an AI assistant) on 2026-11-17 and reviewed by the project author the same day; the review changed no category. No agreement statistic between independent labellers has been computed. The automatic statistics do not depend on any labelling.
 
 - Experiment analysed: [`2026-11-15_bm25-baseline`](../experiments/2026-11-15_bm25-baseline/), train split.
 - Generated tables: [`error_analysis.md`](../experiments/2026-11-15_bm25-baseline/error_analysis.md) in the experiment folder. Labels with a note per question: [`error_labels.json`](../experiments/2026-11-15_bm25-baseline/error_labels.json).
@@ -87,7 +87,7 @@ In 14 of 40 misses (3 of them borderline) the miss may not be a retrieval failur
 - The marked paragraph points to a table that holds the answer, while a returned paragraph states the result in words (questions 5 and 34).
 - The marked evidence does not support the answer at all (question 22).
 
-If this proportion held for all misses, roughly a third of them would not be real failures. The 37.5% estimate corresponds to about 400 questions, or 19 points of Hit@5; even the lower end of its interval corresponds to about 12 points. The interval is wide and the labels are unreviewed, so this is a direction, not a correction to apply to the score. It has two consequences:
+If this proportion held for all misses, roughly a third of them would not be real failures. The 37.5% estimate corresponds to about 400 questions, or 19 points of Hit@5; even the lower end of its interval corresponds to about 12 points. The interval is wide and rests on 40 labelled questions, so this is a direction, not a correction to apply to the score. It has two consequences:
 
 1. **Absolute numbers on train should not be quoted as quality.** This was already the rule; it now has a measured reason.
 2. **Comparisons between methods can be biased.** A method that is better at finding answers phrased differently from the annotated paragraph would be under-credited more than BM25 is. When dense retrieval is compared with BM25, some of its misses should be read the same way before concluding which is better. Dev, with two or three annotators per question, is less exposed to this, which is one more reason to confirm the final ranking there.
@@ -112,20 +112,19 @@ Ordered by the evidence above. Each item is a recorded experiment on train, comp
 | BM25 with the section name added to each paragraph's text | Evidence whose section name uses the question's words (questions 17 and 31, after stemming) | Uncertain; may also add distractors |
 | Dense retrieval (week 3) | Wording mismatch in general | The largest category; the main test of week 3 |
 | Reranking the top ten or twenty (week 3) | Distractors among near misses | Mostly near misses; cannot reach the 673 far misses |
-| Author review of the 40 labels | Whether these shares hold | Confirms or changes the reading of section 4 |
 
 After each method is recorded, this analysis can be re-run on the same 40 questions to check that the category it was aimed at is the one that shrank.
 
 ## 6. Limitations
 
-- **One labeller, an AI assistant, not yet reviewed.** No agreement between labellers has been measured.
+- **Labelled by an AI assistant, reviewed by the author.** No agreement statistic between independent labellers has been computed.
 - **40 questions.** Shares have intervals of about plus or minus fifteen points.
 - **One category per question.** Several reasons often apply together; the note in `error_labels.json` mentions the others.
 - **The categories changed once during labelling** (section 1).
 - **Train only.** Annotation completeness differs on dev.
 
-## How to review the labels
+## How to re-check the labels
 
 1. Run the analysis script; it writes the sampled questions with their full text to `data/experiments/2026-11-15_bm25-baseline/error_sample.md`.
 2. Read a question there without looking at its label, decide a category, then compare with `error_labels.json`.
-3. Where the label differs, add `"author_category"` and `"author_note"` to that entry. After reviewing, set `"reviewed_by_author"` to `true` and state in the file how many questions were reviewed.
+3. Where the label differs, add `"author_category"` and `"author_note"` to that entry and update the `"review"` note at the top of the file.
