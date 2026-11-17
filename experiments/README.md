@@ -4,7 +4,7 @@ One folder per experiment, named `<date it was set up>_<short name>`.
 
 | File | Written by | Contents |
 | --- | --- | --- |
-| `config.json` | hand | What to run: split, retrieval method with every parameter, cut-offs, bootstrap settings |
+| `config.json` | hand | What to run: split, retrieval method with every parameter, cut-offs, bootstrap settings. Optionally `compare_with`, a recorded experiment to compare with on the same questions, and `prediction`, written before the run |
 | `results.json` | `scripts/evaluate_retrieval.py` | Metrics with intervals and counts. Depends only on code, data and config |
 | `run.json` | `scripts/evaluate_retrieval.py` | Git commit, data checksums, start time, speed |
 | `error_analysis.json`, `error_analysis.md` | `scripts/analyse_errors.py` | Optional. Where the misses are ranked, how they differ from hits, which misses were sampled for reading |
@@ -18,6 +18,7 @@ All experiments are summarised in [docs/results.md](../docs/results.md).
 2. **A recorded experiment is never overwritten.** To try something else, make a new folder with a new `config.json`.
 3. **Every number shown elsewhere comes from here.** README and notes quote `results.json`; nothing is typed in from a terminal.
 4. **Only train and dev.** The test split is used once, at the end.
+5. **Write the prediction before the run.** Put it in `config.json` and commit the config before running, so the history shows it came first.
 
 ## Commands
 

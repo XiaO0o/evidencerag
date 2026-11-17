@@ -103,3 +103,41 @@ What the numbers do not show:
 - **Anything about dev or test.** Scores on dev will be higher for the same method, because the best of several annotators is taken. Results must always name the split.
 - **Answer quality.** Nothing is generated yet.
 - **A tuned system.** Parameters are defaults and the text is uncleaned.
+
+## BM25 variants (planned 2026-11-17, before any run)
+
+The [error analysis](error_analysis.md) of the baseline points to three changes inside BM25. Each is run as its own experiment on train and compared with the baseline on the same questions. This section, the experiment configs and their predictions were committed before any of the three was run.
+
+### Changes tested
+
+| Experiment | Change | Aimed at |
+| --- | --- | --- |
+| [`2026-11-17_bm25-stem`](../experiments/2026-11-17_bm25-stem/) | Question and paragraph words reduced to their stem ("datasets" and "dataset" both become "dataset") | Wording mismatch where only the word form differs |
+| [`2026-11-17_bm25-no-abstract`](../experiments/2026-11-17_bm25-no-abstract/) | The abstract is left out of the ranking and of the BM25 statistics | The result slot the abstract takes in most lists |
+| [`2026-11-17_bm25-section-names`](../experiments/2026-11-17_bm25-section-names/) | Each unit's section heading is put in front of its text for scoring; results still show the unit's own text | Evidence whose heading uses the question's words |
+
+### Decisions
+
+1. **Stemmer: Snowball English** (also called Porter2), from the `snowballstemmer` package, versions 3.1.x. It is the standard algorithm for English retrieval and is pure Python. A plural-only rule written here would miss forms such as "outperforming"; NLTK would add a large dependency for one function. The version is pinned to one minor release and recorded in `run.json`, because a new release could stem some words differently.
+2. **The abstract leaves the ranking but not the system.** The answer step (week 4) will always receive the abstract separately, so leaving it out of the five result slots loses nothing. Its effect on the metrics is mostly an artefact: the abstract is never annotated as evidence, so removing it can only raise Hit@k. The decision rests on the system design, not on the score, and the gain will be reported as such.
+3. **Section names: the full heading path**, such as "Experiments ::: Datasets". Higher levels carry information too; within one paper, words shared by every paragraph of a section get a low weight anyway.
+4. **One change per experiment, compared in pairs.** A variant's config names the baseline in `compare_with`. The evaluation script re-runs the baseline, checks that it reproduces its record, and stores in `results.json` the difference on every question, with a 95% interval from 1,000 resamples of papers (seed 0) that draw the same papers for both runs, and the number of questions whose Hit@5 was gained and lost. Separate intervals that overlap do not show that two methods are equal; the interval of the difference is the one that answers the question.
+5. **Keep rule, fixed now:** a change is kept when the interval of its Hit@5 difference lies above zero and the interval of its Recall@5 difference does not lie entirely below zero. Implemented as `meets_keep_rule` in `src/evidencerag/evaluation.py`.
+6. **Combination.** If more than one change is kept, they are combined and recorded as one more experiment, which must also meet the keep rule against the baseline; if it does not, the kept change with the larger Hit@5 difference is used. The result is the BM25 method compared with dense retrieval in week 3. If no change is kept, the baseline stays.
+7. **Not in this round:** tuning k1 and b, removing stop words. Dev is not used; it is kept for confirming the final retrieval choice once (see [data_notes.md](data_notes.md)).
+
+### Predictions, written before the runs
+
+Also stored in each experiment's `config.json`.
+
+- **Stemming:** small gain, Hit@5 up by 0.5 to 3 points. Some questions are lost to new distractors. Evidence that is never returned becomes rarer than the baseline's 96 questions. At least two of the four labelled word-form misses (sample questions 2, 31, 33, 38) reach the top five.
+- **No abstract:** Hit@5 up by about 3.3 points with almost no question lost. This one was computed in advance by deleting the abstract from the baseline's full rankings: 69 misses become hits and no hit becomes a miss. The run will differ slightly because the abstract also leaves the term statistics.
+- **Section names:** uncertain, within 1.5 points of the baseline either way, with many questions both gained and lost.
+
+### Checks of the comparison itself
+
+Run once by hand on copies of the recorded experiments, not part of the test suite:
+
+- The baseline with every new option written out at its default, compared with the baseline: difference exactly zero, interval [0, 0], no question gained or lost. Its top ten results are identical to the recorded baseline run for all 2,098 questions.
+- The random baseline compared with BM25: −30.5 points of Hit@5, equal to the difference of the two recorded results (18.4% and 48.9%), with an interval of [−33.3, −27.8]. Random order still beats BM25 on 180 questions while losing 819: a net difference hides a lot of movement in both directions.
+- A baseline record changed by one point is detected, and the comparison refuses to run. So does a baseline with different cut-offs.
