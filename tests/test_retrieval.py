@@ -6,6 +6,9 @@ import pytest
 
 from evidencerag.retrieval import (
     NotACorpusFile,
+    analyse,
+    changed_options,
+    indexed_text,
     load_corpus,
     make_retriever,
     search_bm25,
@@ -148,9 +151,147 @@ def test_make_retriever_rejects_incomplete_or_misspelt_configs():
         make_retriever({"method": "bm52", "k1": 1.5, "b": 0.75})
     with pytest.raises(ValueError, match="unknown retriever method"):
         make_retriever({"k1": 1.5, "b": 0.75})
-    with pytest.raises(ValueError, match="exactly the parameters"):
+    with pytest.raises(ValueError, match="needs the parameters"):
         make_retriever({"method": "bm25", "k1": 1.5})  # b missing: no silent default
-    with pytest.raises(ValueError, match="exactly the parameters"):
+    with pytest.raises(ValueError, match="needs the parameters"):
         make_retriever({"method": "bm25", "K1": 1.5, "b": 0.75})  # misspelt
-    with pytest.raises(ValueError, match="exactly the parameters"):
+    with pytest.raises(ValueError, match="needs the parameters"):
         make_retriever({"method": "random", "seed": 0, "k1": 1.5})
+    with pytest.raises(ValueError, match="needs the parameters"):
+        make_retriever({"method": "bm25", "k1": 1.5, "b": 0.75, "stemer": None})
+
+
+# --- options: stemming, the abstract, section names ---------------------------------
+
+
+def ids(results):
+    return [r["paragraph_id"] for r in results]
+
+
+def test_analyse_without_a_stemmer_is_tokenize():
+    assert analyse("Datasets, outperforming!") == ["datasets", "outperforming"]
+
+
+def test_snowball_reduces_word_forms_to_one_stem():
+    assert analyse(
+        "Datasets dataset, outperforming outperform", "snowball-english"
+    ) == [
+        "dataset",
+        "dataset",
+        "outperform",
+        "outperform",
+    ]
+    with pytest.raises(ValueError, match="unknown stemmer"):
+        analyse("words", "porter")
+
+
+def test_stemming_finds_a_paragraph_that_uses_another_word_form():
+    units = [
+        unit("p:s00:p000", "The datasets were collected from news sites."),
+        unit("p:s00:p001", "We report accuracy."),
+    ]
+    question = "Which dataset is used?"
+    assert search_bm25(units, question) == []  # "datasets" is not "dataset"
+    assert ids(search_bm25(units, question, stemmer="snowball-english")) == [
+        "p:s00:p000"
+    ]
+
+
+def test_stemming_applies_to_the_question_as_well():
+    units = [unit("p:s00:p000", "One dataset."), unit("p:s00:p001", "Other text.")]
+    assert ids(search_bm25(units, "datasets", stemmer="snowball-english")) == [
+        "p:s00:p000"
+    ]
+
+
+def with_abstract():
+    return [
+        unit("p:abs", "We release a seed lexicon and a corpus.", section="Abstract"),
+        unit("p:s00:p000", "The seed lexicon has fifteen words."),
+        unit("p:s00:p001", "The corpus is large."),
+        unit("p:s00:p002", "Unrelated text about training."),
+    ]
+
+
+def test_abstract_can_be_left_out_of_the_ranking():
+    units = with_abstract()
+    assert "p:abs" in ids(search_bm25(units, "seed lexicon corpus"))
+    without = search_bm25(units, "seed lexicon corpus", rank_abstract=False)
+    assert "p:abs" not in ids(without)
+    # Statistics are computed without the abstract too: the same as removing it.
+    assert without == search_bm25(units[1:], "seed lexicon corpus")
+
+
+def test_section_names_are_scored_but_not_shown():
+    units = [
+        unit("p:s00:p000", "We use two corpora.", section="Experiments ::: Datasets"),
+        unit("p:s01:p000", "We use a large model.", section="Model"),
+    ]
+    assert search_bm25(units, "Which datasets?") == []
+    found = search_bm25(units, "Which datasets?", index_section_names=True)
+    assert ids(found) == ["p:s00:p000"]
+    assert found[0]["text"] == "We use two corpora."  # the heading is not added
+    assert found[0]["section_name"] == "Experiments ::: Datasets"
+
+
+def test_empty_section_name_adds_nothing():
+    plain = unit("p:s00:p000", "Text.", section="")
+    assert indexed_text(plain, section_names=True) == "Text."
+    assert indexed_text(unit("p:s00:p000", "Text.", section="A ::: B"), True) == (
+        "A ::: B\nText."
+    )
+
+
+def test_default_options_are_the_baseline():
+    units = with_abstract()
+    for question in ("seed lexicon corpus", "training text", "large corpus"):
+        assert search_bm25(units, question, top_k=10) == search_bm25(
+            units,
+            question,
+            top_k=10,
+            stemmer=None,
+            rank_abstract=True,
+            index_section_names=False,
+        )
+
+
+def test_make_retriever_accepts_options_with_allowed_values():
+    units = with_abstract()
+    config = {
+        "method": "bm25",
+        "k1": 1.5,
+        "b": 0.75,
+        "stemmer": "snowball-english",
+        "rank_abstract": False,
+        "index_section_names": True,
+    }
+    assert make_retriever(config)(units, "seed lexicons", top_k=3) == search_bm25(
+        units,
+        "seed lexicons",
+        top_k=3,
+        stemmer="snowball-english",
+        rank_abstract=False,
+        index_section_names=True,
+    )
+
+
+@pytest.mark.parametrize(
+    "option",
+    [
+        {"stemmer": "porter"},
+        {"rank_abstract": 0},  # 0 == False in Python, but it is not a flag
+        {"rank_abstract": "false"},
+        {"index_section_names": None},
+    ],
+)
+def test_make_retriever_rejects_option_values_not_allowed(option):
+    with pytest.raises(ValueError, match="must be one of"):
+        make_retriever({"method": "bm25", "k1": 1.5, "b": 0.75} | option)
+
+
+def test_changed_options():
+    base = {"method": "bm25", "k1": 1.5, "b": 0.75}
+    assert changed_options(base) == {}
+    assert changed_options(base | {"stemmer": None, "rank_abstract": True}) == {}
+    assert changed_options(base | {"rank_abstract": False}) == {"rank_abstract": False}
+    assert changed_options({"method": "random", "seed": 0}) == {}

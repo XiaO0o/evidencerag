@@ -4,7 +4,7 @@ Question answering over English scientific papers, with citations that can be ch
 
 **Goal.** A user picks one paper from a fixed corpus and asks a question about it. The system retrieves the relevant paragraphs from that paper, generates an answer grounded in them, cites the paragraphs it used, and says so when the evidence is insufficient. Retrieval and answers are evaluated against the human annotations in [QASPER](https://arxiv.org/abs/2105.03011).
 
-> **Status: work in progress, week 2 of 8.** Only the rows marked *Implemented* below exist in this repository. The only results so far are retrieval baselines on the training split; every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
+> **Status: work in progress, week 2 of 8.** Only the rows marked *Implemented* below exist in this repository. The only results so far are retrieval results on the training split; every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
 
 ## Status
 
@@ -16,8 +16,8 @@ Question answering over English scientific papers, with citations that can be ch
 | Paper processing: stable paragraph IDs, corpus stored apart from annotations | Implemented | Week 1 |
 | BM25 baseline retrieval over a single paper | Implemented | Week 1 |
 | Evidence mapping, fixed evaluation rules and split roles, retrieval evaluation (Hit@5, Evidence Recall@5) with recorded experiments | Implemented | Week 2 |
-| Retrieval error analysis: automatic statistics for all misses, 40 hand-labelled misses (labels not yet reviewed by the author) | Implemented | Week 2 |
-| BM25 variants chosen from the error analysis | Planned | Week 2 |
+| Retrieval error analysis: automatic statistics for all misses, 40 hand-labelled misses (labelled by an AI assistant, reviewed by the author) | Implemented | Week 2 |
+| BM25 variants chosen from the error analysis: stemming, section headings, abstract out of the ranking; paired comparison with a keep rule fixed before the runs | Implemented | Week 2 |
 | Dense retrieval, rank fusion, reranking, comparison experiments | Planned | Week 3 |
 | Answers with citations, insufficient-evidence handling, API | Planned | Week 4 |
 | PostgreSQL/pgvector storage, query logging, error handling | Planned | Week 5 |
@@ -28,18 +28,20 @@ Not planned for the first version: arbitrary PDF upload, OCR, cross-paper synthe
 
 ## Results so far
 
-Retrieval only, on the training split, for the untuned BM25 baseline. No answers are generated yet.
+Retrieval only, on the training split. No answers are generated yet.
 
 | Method | Hit@5 | Evidence Recall@5 | Questions |
 | --- | --- | --- | --- |
-| BM25, default parameters | 48.9% [46.8, 51.1] | 39.7% [37.7, 41.8] | 2,098 |
+| BM25 with stemming and section headings, abstract left out of the ranking | 58.5% [56.4, 60.8] | 48.4% [46.4, 50.6] | 2,098 |
+| BM25, default parameters (baseline) | 48.9% [46.8, 51.1] | 39.7% [37.7, 41.8] | 2,098 |
 | Random order (chance level) | 18.4% [16.7, 20.1] | 12.5% [11.2, 13.8] | 2,098 |
 
 - **Hit@5**: at least one annotated evidence paragraph is among the five returned. **Evidence Recall@5**: share of the annotated evidence paragraphs among the five returned. Brackets are 95% bootstrap intervals over papers.
 - 2,098 of the 2,593 training questions are scored. The other 495 have no text evidence to retrieve (unanswerable, evidence only in figures or tables, or no evidence given) and are counted by reason in [docs/results.md](docs/results.md).
 - These numbers are for comparing retrieval methods. They come from the training split, with one annotator for most questions, and are not the project's final quality figures; those will be measured once on the held-out test split.
-- Records: [`experiments/2026-11-15_bm25-baseline`](experiments/2026-11-15_bm25-baseline/), [`experiments/2026-11-15_random-baseline`](experiments/2026-11-15_random-baseline/). All tables: [docs/results.md](docs/results.md). Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md).
-- Why BM25 misses: [docs/error_analysis.md](docs/error_analysis.md). For 30.8% of the misses the question shares no content word with any evidence paragraph. In a hand-labelled sample, some misses look like incomplete annotation rather than retrieval failure; those labels were made by an AI assistant and are not yet reviewed.
+- About a third of the 9.7-point gain over the baseline comes from leaving the abstract out of the ranking. The abstract is never annotated as evidence, so that part reflects the metric rather than better retrieval; the answer step will receive the abstract separately. Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md#bm25-variants-planned-2026-11-17-before-any-run).
+- Records: [`experiments/2026-11-17_bm25-combined`](experiments/2026-11-17_bm25-combined/), [`experiments/2026-11-15_bm25-baseline`](experiments/2026-11-15_bm25-baseline/), [`experiments/2026-11-15_random-baseline`](experiments/2026-11-15_random-baseline/), and one folder for each single change. All tables: [docs/results.md](docs/results.md). Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md).
+- Why BM25 misses: [docs/error_analysis.md](docs/error_analysis.md). For 30.8% of the misses the question shares no content word with any evidence paragraph. In a hand-labelled sample, some misses look like incomplete annotation rather than retrieval failure; those labels were made by an AI assistant and reviewed by the author.
 
 ## Development setup
 
@@ -117,6 +119,12 @@ Analyse where a recorded experiment fails (automatic statistics, a fixed random 
 
 ```bash
 python scripts/analyse_errors.py experiments/2026-11-15_bm25-baseline
+```
+
+Follow where the evidence is ranked, and what happens to the hand-labelled misses, across later experiments:
+
+```bash
+python scripts/track_ranks.py experiments/2026-11-15_bm25-baseline experiments/2026-11-17_bm25-stem experiments/2026-11-17_bm25-no-abstract experiments/2026-11-17_bm25-section-names experiments/2026-11-17_bm25-combined
 ```
 
 ## Repository layout

@@ -1,0 +1,9 @@
+{
+  "description": "BM25 as the baseline, with question and paragraph words reduced to their Snowball English stem. Aimed at misses where the evidence uses another form of the question's words.",
+  "prediction": "Small gain: Hit@5 up by 0.5 to 3 points. Some questions are lost to new distractors, so 'lost' is not zero. Evidence that is never returned becomes rarer than the baseline's 96 questions. At least two of the four labelled word-form misses (sample questions 2, 31, 33, 38) reach the top five.",
+  "split": "train",
+  "retriever": {"method": "bm25", "k1": 1.5, "b": 0.75, "stemmer": "snowball-english", "rank_abstract": true, "index_section_names": false},
+  "ks": [1, 3, 5, 10],
+  "bootstrap": {"samples": 1000, "seed": 0},
+  "compare_with": "2026-11-15_bm25-baseline"
+}

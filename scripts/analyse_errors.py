@@ -24,7 +24,6 @@ from evidencerag import error_analysis as ea
 from evidencerag import evaluation as ev
 from evidencerag.bm25 import tokenize
 from evidencerag.qasper_source import VERSION
-from evidencerag.retrieval import load_corpus, make_retriever
 
 CATEGORIES = (
     "wording mismatch",
@@ -343,37 +342,19 @@ def main() -> None:
     args = parser.parse_args()
 
     experiment_id = args.experiment.resolve().name
-    config = json.loads((args.experiment / "config.json").read_text(encoding="utf-8"))
-    results_path = args.experiment / "results.json"
-    if not results_path.exists():
-        sys.exit(f"{results_path} not found: record the experiment first")
-    results = json.loads(results_path.read_text(encoding="utf-8"))
-
-    split = config["split"]
-    corpus = load_corpus(args.processed / f"corpus-{split}.jsonl")
-    annotations = ev.load_annotations(args.processed / f"annotations-{split}.jsonl")
+    # The analysis must describe the recorded experiment, not a different run.
+    try:
+        recorded = ea.recorded_rows(args.experiment, args.processed)
+    except ea.RecordMismatch as error:
+        sys.exit(str(error))
+    split, corpus, scored, rows, misses = (
+        recorded[key] for key in ("split", "corpus", "scored", "rows", "misses")
+    )
     titles = {}
     with (args.processed / f"papers-{split}.jsonl").open(encoding="utf-8") as f:
         for line in f:
             paper = json.loads(line)
             titles[paper["paper_id"]] = paper["title"]
-    retriever = make_retriever(config["retriever"])
-
-    scored = [q for q in annotations if ev.gold_sets(q)]
-    rows = [ea.describe_question(q, corpus[q["paper_id"]], retriever) for q in scored]
-
-    # The analysis must describe the recorded experiment, not a different run.
-    recorded_scored = results["questions"]["scored"]
-    recorded_misses = round(
-        (1 - results["metrics"][f"hit@{ev.PRIMARY_K}"]["value"]) * recorded_scored
-    )
-    misses = sum(not row["hit"] for row in rows)
-    if len(rows) != recorded_scored or misses != recorded_misses:
-        sys.exit(
-            f"This analysis finds {len(rows)} scored questions and {misses} misses, but "
-            f"{results_path} records {recorded_scored} and {recorded_misses}. "
-            "Code or data differ from the recorded run."
-        )
 
     sample = ea.draw_sample(rows, args.per_group, args.seed)
     automatic = ea.summarise(rows)

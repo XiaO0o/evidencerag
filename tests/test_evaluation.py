@@ -284,3 +284,77 @@ def test_differences():
 
     missing = {"metrics": {"hit@5": {"value": 0.5, "ci95": [0.4, 0.6]}}}
     assert ev.differences(recorded, missing) == ["n: present on one side only"]
+
+
+# --- paired comparison and the keep rule --------------------------------------------
+
+
+def scored(question_id, paper_id, hit, recall):
+    return {
+        "question_id": question_id,
+        "paper_id": paper_id,
+        "scores": {"hit@5": float(hit), "recall@5": recall},
+    }
+
+
+def test_compare_by_hand():
+    baseline = [
+        scored("q1", "a", 0, 0.0),
+        scored("q2", "a", 1, 0.5),
+        scored("q3", "b", 1, 1.0),
+        scored("q4", "b", 0, 0.0),
+    ]
+    new = [
+        scored("q1", "a", 1, 1.0),  # gained
+        scored("q2", "a", 1, 1.0),  # hit in both, recall up
+        scored("q3", "b", 0, 0.0),  # lost
+        scored("q4", "b", 0, 0.0),  # missed in both
+    ]
+    result = ev.compare(new, baseline, [5], bootstrap_samples=200, bootstrap_seed=0)
+    assert result["metrics"]["hit@5"]["difference"] == 0
+    assert result["metrics"]["recall@5"]["difference"] == pytest.approx(0.5 / 4)
+    assert result["hit@5_changes"] == {
+        "gained": 1,
+        "lost": 1,
+        "hit_in_both": 1,
+        "missed_in_both": 1,
+    }
+
+
+def test_compare_needs_the_same_questions():
+    with pytest.raises(ValueError, match="same questions"):
+        ev.compare([scored("q1", "a", 1, 1.0)], [scored("q2", "a", 1, 1.0)], [5], 10, 0)
+
+
+def test_paired_interval_is_that_of_the_difference():
+    # Papers differ a lot in difficulty, but in every paper the new run gains exactly
+    # one of two questions. Separate intervals are wide; the difference is always 0.5.
+    baseline, new = [], []
+    for i, base_hits in enumerate([0, 1] * 10):
+        paper = f"paper{i:02d}"
+        baseline += [
+            scored(f"{paper}a", paper, base_hits, 0.0),
+            scored(f"{paper}b", paper, 0, 0.0),
+        ]
+        new += [
+            scored(f"{paper}a", paper, base_hits, 0.0),
+            scored(f"{paper}b", paper, 1, 0.0),
+        ]
+    result = ev.compare(new, baseline, [5], bootstrap_samples=300, bootstrap_seed=0)
+    assert result["metrics"]["hit@5"]["difference"] == 0.5
+    assert result["metrics"]["hit@5"]["ci95"] == [0.5, 0.5]
+    counts, sums = ev.paper_totals(baseline, ["hit@5"])
+    separate = ev.interval(ev.bootstrap_means(counts, sums, 300, 0)["hit@5"])
+    assert separate[1] - separate[0] > 0.1
+
+
+def metrics(hit_ci, recall_ci):
+    return {"hit@5": {"ci95": hit_ci}, "recall@5": {"ci95": recall_ci}}
+
+
+def test_keep_rule():
+    assert ev.meets_keep_rule(metrics([0.01, 0.03], [-0.01, 0.02]))
+    assert ev.meets_keep_rule(metrics([0.01, 0.03], [-0.02, 0.0]))  # touches zero
+    assert not ev.meets_keep_rule(metrics([0.0, 0.03], [0.01, 0.02]))  # Hit@5 may be 0
+    assert not ev.meets_keep_rule(metrics([-0.01, 0.03], [0.01, 0.02]))
+    assert not ev.meets_keep_rule(metrics([0.01, 0.03], [-0.03, -0.01]))  # recall worse

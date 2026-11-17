@@ -7,13 +7,18 @@ Every search function has the same shape: (units, question, top_k, ...parameters
 and returns ranked results. `make_retriever` builds one from a config.
 """
 
+import inspect
 import json
 import random
 from collections.abc import Callable
-from functools import partial
+from dataclasses import dataclass, field
+from functools import cache, partial
 from pathlib import Path
 
+import snowballstemmer
+
 from evidencerag.bm25 import BM25, tokenize
+from evidencerag.qasper_process import abstract_id
 
 CORPUS_FIELDS = {
     "paragraph_id",
@@ -56,18 +61,73 @@ def _results(units: list[dict], order: list[int], scores: list[float]) -> list[d
     ]
 
 
+STEMMERS = ("snowball-english",)
+_ENGLISH = snowballstemmer.stemmer("english")
+
+
+@cache
+def _snowball_english(word: str) -> str:
+    return _ENGLISH.stemWord(word)
+
+
+def analyse(text: str, stemmer: str | None = None) -> list[str]:
+    """Tokens BM25 compares: `tokenize`, then optionally reduced to a common stem.
+
+    With "snowball-english" (the Snowball English algorithm, also called Porter2),
+    "datasets" and "dataset" both become "dataset", and "outperforming" becomes
+    "outperform". Questions and paragraphs must go through the same analysis.
+    """
+    tokens = tokenize(text)
+    if stemmer is None:
+        return tokens
+    if stemmer == "snowball-english":
+        return [_snowball_english(token) for token in tokens]
+    raise ValueError(f"unknown stemmer {stemmer!r}; known: {list(STEMMERS)}")
+
+
+def indexed_text(unit: dict, section_names: bool) -> str:
+    """The text BM25 indexes for a unit; results always show the unit's own text."""
+    if section_names and unit["section_name"]:
+        return f"{unit['section_name']}\n{unit['text']}"
+    return unit["text"]
+
+
 def search_bm25(
-    units: list[dict], question: str, top_k: int = 5, k1: float = 1.5, b: float = 0.75
+    units: list[dict],
+    question: str,
+    top_k: int = 5,
+    k1: float = 1.5,
+    b: float = 0.75,
+    stemmer: str | None = None,
+    rank_abstract: bool = True,
+    index_section_names: bool = False,
 ) -> list[dict]:
     """Rank the units of one paper against the question.
 
-    Statistics (term rarity, average length) are computed over the given units only,
+    Statistics (term rarity, average length) are computed over the ranked units only,
     so a term is rare or common relative to this paper. Units that share no term with
     the question score zero and are not returned; the result can be shorter than
     top_k, or empty. Ties keep the order of the paper.
+
+    Options; each defaults to the baseline behaviour:
+    - stemmer: reduce question and paragraph words to a stem (see `analyse`).
+    - rank_abstract=False: leave the abstract out of the ranking, and out of the
+      statistics. It stays in the corpus; this only stops it taking a result slot.
+    - index_section_names: put each unit's section heading (the full path, such as
+      "Experiments ::: Datasets") in front of its text for scoring.
     """
-    index = BM25([tokenize(unit["text"]) for unit in units], k1=k1, b=b)
-    scores = index.scores(tokenize(question))
+    if not rank_abstract:
+        units = [
+            unit
+            for unit in units
+            if unit["paragraph_id"] != abstract_id(unit["paper_id"])
+        ]
+    index = BM25(
+        [analyse(indexed_text(unit, index_section_names), stemmer) for unit in units],
+        k1=k1,
+        b=b,
+    )
+    scores = index.scores(analyse(question, stemmer))
     ranked = sorted(
         (i for i, score in enumerate(scores) if score > 0),
         key=lambda i: -scores[i],
@@ -89,30 +149,69 @@ def search_random(
     return _results(units, order, [0.0] * len(units))
 
 
-# Method name -> (search function, the parameters a config must give).
-RETRIEVERS: dict[str, tuple[Callable[..., list[dict]], set[str]]] = {
-    "bm25": (search_bm25, {"k1", "b"}),
-    "random": (search_random, {"seed"}),
+@dataclass(frozen=True)
+class Method:
+    function: Callable[..., list[dict]]
+    required: frozenset[str]
+    # Options added after the first recorded experiments, with their allowed values.
+    # Each defaults to the earlier behaviour, so older configs still run unchanged.
+    options: dict[str, tuple] = field(default_factory=dict)
+
+
+RETRIEVERS: dict[str, Method] = {
+    "bm25": Method(
+        search_bm25,
+        frozenset({"k1", "b"}),
+        {
+            "stemmer": (None, *STEMMERS),
+            "rank_abstract": (True, False),
+            "index_section_names": (False, True),
+        },
+    ),
+    "random": Method(search_random, frozenset({"seed"})),
 }
+
+
+def _allowed(value, choices: tuple) -> bool:
+    # Compare type as well as value: 1 == True in Python, but 1 is not a valid flag.
+    return any(type(value) is type(choice) and value == choice for choice in choices)
 
 
 def make_retriever(config: dict) -> Callable[..., list[dict]]:
     """Build a search function from a config such as {"method": "bm25", "k1": 1.5, "b": 0.75}.
 
-    Every parameter of the method must be given and no other key is accepted, so a
-    config is a complete record of what was run and a misspelt key is an error
-    instead of a silent default. Call the result as retriever(units, question, top_k=...).
+    Required parameters must be given, options must have one of their allowed values,
+    and no other key is accepted, so a misspelt key is an error instead of a silent
+    default. Call the result as retriever(units, question, top_k=...).
     """
     parameters = dict(config)
-    method = parameters.pop("method", None)
-    if method not in RETRIEVERS:
+    method_name = parameters.pop("method", None)
+    if method_name not in RETRIEVERS:
         raise ValueError(
-            f"unknown retriever method {method!r}; known: {sorted(RETRIEVERS)}"
+            f"unknown retriever method {method_name!r}; known: {sorted(RETRIEVERS)}"
         )
-    function, expected = RETRIEVERS[method]
-    if set(parameters) != expected:
+    method = RETRIEVERS[method_name]
+    given = set(parameters)
+    if not method.required <= given <= method.required | set(method.options):
         raise ValueError(
-            f"retriever {method!r} takes exactly the parameters {sorted(expected)}, "
-            f"got {sorted(parameters)}"
+            f"retriever {method_name!r} needs the parameters {sorted(method.required)} "
+            f"and accepts the options {sorted(method.options)}; got {sorted(given)}"
         )
-    return partial(function, **parameters)
+    for name in given & set(method.options):
+        if not _allowed(parameters[name], method.options[name]):
+            raise ValueError(
+                f"option {name!r} must be one of {list(method.options[name])}, "
+                f"got {parameters[name]!r}"
+            )
+    return partial(method.function, **parameters)
+
+
+def changed_options(config: dict) -> dict:
+    """The options in a retriever config that differ from the method's defaults."""
+    method = RETRIEVERS[config["method"]]
+    defaults = inspect.signature(method.function).parameters
+    return {
+        name: config[name]
+        for name in method.options
+        if name in config and config[name] != defaults[name].default
+    }

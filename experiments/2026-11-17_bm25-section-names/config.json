@@ -1,0 +1,9 @@
+{
+  "description": "BM25 as the baseline, with each unit's full section heading put in front of its text for scoring. Results still show the unit's own text.",
+  "prediction": "Uncertain, close to zero: Hit@5 within 1.5 points of the baseline either way, with many questions both gained and lost. A heading such as 'Datasets' helps evidence under it, but it adds the same words to every paragraph of that section.",
+  "split": "train",
+  "retriever": {"method": "bm25", "k1": 1.5, "b": 0.75, "stemmer": null, "rank_abstract": true, "index_section_names": true},
+  "ks": [1, 3, 5, 10],
+  "bootstrap": {"samples": 1000, "seed": 0},
+  "compare_with": "2026-11-15_bm25-baseline"
+}

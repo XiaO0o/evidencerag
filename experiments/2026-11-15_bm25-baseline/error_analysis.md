@@ -49,7 +49,7 @@ First words with at least 30 questions; the rest are grouped as other.
 
 40 misses drawn with seed 0: 20 near misses (evidence at rank 6 to 10) and 20 far misses (evidence below rank 10 or not returned). Question IDs are listed in `error_analysis.json`.
 
-Labelled by: Claude (AI assistant), 2026-11-17. Reviewed by the project author: not yet.
+Labelled by: Claude (AI assistant), 2026-11-17. Reviewed by the project author: yes.
 
 One category per question, the main reason the evidence was not in the top 5. With 20 questions per group, a count of 5 means roughly a quarter, give or take fifteen points; read these as rough proportions.
 

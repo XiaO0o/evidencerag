@@ -1,0 +1,9 @@
+{
+  "description": "BM25 as the baseline, with the abstract left out of the ranking and of the BM25 statistics. The abstract stays in the corpus; the answer step will receive it separately.",
+  "prediction": "Hit@5 up by about 3.3 points, with almost no question lost: deleting the abstract from the baseline's rankings, before this run, turns 69 misses into hits and no hit into a miss. The run will differ slightly because the abstract also leaves the term statistics. Recall@5 rises too. This gain is mostly a property of the metric: the abstract is never annotated as evidence, so it can only take a slot.",
+  "split": "train",
+  "retriever": {"method": "bm25", "k1": 1.5, "b": 0.75, "stemmer": null, "rank_abstract": false, "index_section_names": false},
+  "ks": [1, 3, 5, 10],
+  "bootstrap": {"samples": 1000, "seed": 0},
+  "compare_with": "2026-11-15_bm25-baseline"
+}

@@ -1,0 +1,628 @@
+{
+  "experiments": [
+    "2026-11-15_bm25-baseline",
+    "2026-11-17_bm25-stem",
+    "2026-11-17_bm25-no-abstract",
+    "2026-11-17_bm25-section-names",
+    "2026-11-17_bm25-combined"
+  ],
+  "split": "train",
+  "buckets": {
+    "2026-11-15_bm25-baseline": {
+      "1-5": 1025,
+      "6-10": 400,
+      "11-20": 342,
+      "21+": 235,
+      "not returned": 96
+    },
+    "2026-11-17_bm25-stem": {
+      "1-5": 1104,
+      "6-10": 443,
+      "11-20": 321,
+      "21+": 185,
+      "not returned": 45
+    },
+    "2026-11-17_bm25-no-abstract": {
+      "1-5": 1092,
+      "6-10": 375,
+      "11-20": 316,
+      "21+": 219,
+      "not returned": 96
+    },
+    "2026-11-17_bm25-section-names": {
+      "1-5": 1066,
+      "6-10": 389,
+      "11-20": 333,
+      "21+": 233,
+      "not returned": 77
+    },
+    "2026-11-17_bm25-combined": {
+      "1-5": 1228,
+      "6-10": 378,
+      "11-20": 296,
+      "21+": 162,
+      "not returned": 34
+    }
+  },
+  "tracked": {
+    "questions": [
+      {
+        "number": 1,
+        "question_id": "7b2de0109b68f78afa9e6190c82ca9ffaf62f9bd",
+        "category": "wording mismatch",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 6,
+          "2026-11-17_bm25-stem": 6,
+          "2026-11-17_bm25-no-abstract": 5,
+          "2026-11-17_bm25-section-names": 7,
+          "2026-11-17_bm25-combined": 6
+        }
+      },
+      {
+        "number": 2,
+        "question_id": "f52ec4d68de91dba66668f0affc198706949ff90",
+        "category": "wording mismatch",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 6,
+          "2026-11-17_bm25-stem": 1,
+          "2026-11-17_bm25-no-abstract": 5,
+          "2026-11-17_bm25-section-names": 6,
+          "2026-11-17_bm25-combined": 1
+        }
+      },
+      {
+        "number": 3,
+        "question_id": "8a276dfe748f07e810b3944f4f324eaf27e4a52c",
+        "category": "wording mismatch",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 9,
+          "2026-11-17_bm25-stem": 10,
+          "2026-11-17_bm25-no-abstract": 8,
+          "2026-11-17_bm25-section-names": 9,
+          "2026-11-17_bm25-combined": 8
+        }
+      },
+      {
+        "number": 4,
+        "question_id": "0c1663a7f7750b399f40ef7b4bf19d5c598890ff",
+        "category": "annotation questionable",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 7,
+          "2026-11-17_bm25-stem": 6,
+          "2026-11-17_bm25-no-abstract": 5,
+          "2026-11-17_bm25-section-names": 7,
+          "2026-11-17_bm25-combined": 5
+        }
+      },
+      {
+        "number": 5,
+        "question_id": "4e9684fd68a242cb354fa6961b0e3b5c35aae4b6",
+        "category": "annotation questionable",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 7,
+          "2026-11-17_bm25-stem": 11,
+          "2026-11-17_bm25-no-abstract": 6,
+          "2026-11-17_bm25-section-names": 7,
+          "2026-11-17_bm25-combined": 13
+        }
+      },
+      {
+        "number": 6,
+        "question_id": "a43c400ae37a8705ff2effb4828f4b0b177a74c4",
+        "category": "outscored by a distractor",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 9,
+          "2026-11-17_bm25-stem": 11,
+          "2026-11-17_bm25-no-abstract": 8,
+          "2026-11-17_bm25-section-names": 11,
+          "2026-11-17_bm25-combined": 13
+        }
+      },
+      {
+        "number": 7,
+        "question_id": "9bffc9a9c527e938b2a95ba60c483a916dbd1f6b",
+        "category": "annotation questionable",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 7,
+          "2026-11-17_bm25-stem": 4,
+          "2026-11-17_bm25-no-abstract": 7,
+          "2026-11-17_bm25-section-names": 8,
+          "2026-11-17_bm25-combined": 4
+        }
+      },
+      {
+        "number": 8,
+        "question_id": "84d36bca06786070e49d3db784e42a51dd573d36",
+        "category": "outscored by a distractor",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 9,
+          "2026-11-17_bm25-stem": 13,
+          "2026-11-17_bm25-no-abstract": 9,
+          "2026-11-17_bm25-section-names": 9,
+          "2026-11-17_bm25-combined": 12
+        }
+      },
+      {
+        "number": 9,
+        "question_id": "5be62428f973a08c303c66018b081ad140c559c8",
+        "category": "wording mismatch",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 8,
+          "2026-11-17_bm25-stem": 8,
+          "2026-11-17_bm25-no-abstract": 8,
+          "2026-11-17_bm25-section-names": 8,
+          "2026-11-17_bm25-combined": 9
+        }
+      },
+      {
+        "number": 10,
+        "question_id": "9aa52b898d029af615b95b18b79078e9bed3d766",
+        "category": "outscored by a distractor",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 6,
+          "2026-11-17_bm25-stem": 4,
+          "2026-11-17_bm25-no-abstract": 6,
+          "2026-11-17_bm25-section-names": 7,
+          "2026-11-17_bm25-combined": 4
+        }
+      },
+      {
+        "number": 11,
+        "question_id": "707db46938d16647bf4b6407b2da84b5c7ab4a81",
+        "category": "outscored by a distractor",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 6,
+          "2026-11-17_bm25-stem": 4,
+          "2026-11-17_bm25-no-abstract": 5,
+          "2026-11-17_bm25-section-names": 6,
+          "2026-11-17_bm25-combined": 3
+        }
+      },
+      {
+        "number": 12,
+        "question_id": "be7f52c4f2bad20e728785a357c383853d885d94",
+        "category": "outscored by a distractor",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 10,
+          "2026-11-17_bm25-stem": 7,
+          "2026-11-17_bm25-no-abstract": 9,
+          "2026-11-17_bm25-section-names": 8,
+          "2026-11-17_bm25-combined": 4
+        }
+      },
+      {
+        "number": 13,
+        "question_id": "43f86cd8aafe930ebb35ca919ada33b74b36c7dd",
+        "category": "wording mismatch",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 8,
+          "2026-11-17_bm25-stem": 8,
+          "2026-11-17_bm25-no-abstract": 7,
+          "2026-11-17_bm25-section-names": 8,
+          "2026-11-17_bm25-combined": 8
+        }
+      },
+      {
+        "number": 14,
+        "question_id": "a24a7a460fd5e60d71a7e787401c68caa4702df6",
+        "category": "wording mismatch",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 7,
+          "2026-11-17_bm25-stem": 6,
+          "2026-11-17_bm25-no-abstract": 7,
+          "2026-11-17_bm25-section-names": 5,
+          "2026-11-17_bm25-combined": 4
+        }
+      },
+      {
+        "number": 15,
+        "question_id": "2e6b7afaf14871ed6db674782b93709910020b06",
+        "category": "question too generic",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 6,
+          "2026-11-17_bm25-stem": 1,
+          "2026-11-17_bm25-no-abstract": 4,
+          "2026-11-17_bm25-section-names": 7,
+          "2026-11-17_bm25-combined": 1
+        }
+      },
+      {
+        "number": 16,
+        "question_id": "544e29937e0c972abcdd27c953dc494b2376dd76",
+        "category": "annotation questionable",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 7,
+          "2026-11-17_bm25-stem": 7,
+          "2026-11-17_bm25-no-abstract": 6,
+          "2026-11-17_bm25-section-names": 7,
+          "2026-11-17_bm25-combined": 6
+        }
+      },
+      {
+        "number": 17,
+        "question_id": "f4e17b14318b9f67d60a8a2dad1f6b506a10ab36",
+        "category": "wording mismatch",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 7,
+          "2026-11-17_bm25-stem": 6,
+          "2026-11-17_bm25-no-abstract": 6,
+          "2026-11-17_bm25-section-names": 6,
+          "2026-11-17_bm25-combined": 3
+        }
+      },
+      {
+        "number": 18,
+        "question_id": "1d9b953a324fe0cfbe8e59dcff7a44a2f93c568d",
+        "category": "annotation questionable",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 6,
+          "2026-11-17_bm25-stem": 4,
+          "2026-11-17_bm25-no-abstract": 5,
+          "2026-11-17_bm25-section-names": 6,
+          "2026-11-17_bm25-combined": 3
+        }
+      },
+      {
+        "number": 19,
+        "question_id": "cca74448ab0c518edd5fc53454affd67ac1a201c",
+        "category": "outscored by a distractor",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 8,
+          "2026-11-17_bm25-stem": 10,
+          "2026-11-17_bm25-no-abstract": 8,
+          "2026-11-17_bm25-section-names": 8,
+          "2026-11-17_bm25-combined": 10
+        }
+      },
+      {
+        "number": 20,
+        "question_id": "4d062673b714998800e61f66b6ccbf7eef5be2ac",
+        "category": "outscored by a distractor",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 8,
+          "2026-11-17_bm25-stem": 11,
+          "2026-11-17_bm25-no-abstract": 7,
+          "2026-11-17_bm25-section-names": 2,
+          "2026-11-17_bm25-combined": 6
+        }
+      },
+      {
+        "number": 21,
+        "question_id": "d151327c93b67928313f8fad8079a4ff9ef89314",
+        "category": "wording mismatch",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 14,
+          "2026-11-17_bm25-stem": 6,
+          "2026-11-17_bm25-no-abstract": 13,
+          "2026-11-17_bm25-section-names": 14,
+          "2026-11-17_bm25-combined": 6
+        }
+      },
+      {
+        "number": 22,
+        "question_id": "eddabb24bc6de6451bcdaa7940f708e925010912",
+        "category": "annotation questionable",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 18,
+          "2026-11-17_bm25-stem": 5,
+          "2026-11-17_bm25-no-abstract": 17,
+          "2026-11-17_bm25-section-names": 18,
+          "2026-11-17_bm25-combined": 5
+        }
+      },
+      {
+        "number": 23,
+        "question_id": "3b745f086fb5849e7ce7ce2c02ccbde7cfdedda5",
+        "category": "outscored by a distractor",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 12,
+          "2026-11-17_bm25-stem": 1,
+          "2026-11-17_bm25-no-abstract": 11,
+          "2026-11-17_bm25-section-names": 10,
+          "2026-11-17_bm25-combined": 1
+        }
+      },
+      {
+        "number": 24,
+        "question_id": "78c010db6413202b4063dc3fb6e3cc59ec16e7e3",
+        "category": "annotation questionable",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 11,
+          "2026-11-17_bm25-stem": 15,
+          "2026-11-17_bm25-no-abstract": 9,
+          "2026-11-17_bm25-section-names": 15,
+          "2026-11-17_bm25-combined": 16
+        }
+      },
+      {
+        "number": 25,
+        "question_id": "29571867fe00346418b1ec36c3b7685f035e22ce",
+        "category": "annotation questionable",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 20,
+          "2026-11-17_bm25-stem": 28,
+          "2026-11-17_bm25-no-abstract": 16,
+          "2026-11-17_bm25-section-names": 20,
+          "2026-11-17_bm25-combined": 26
+        }
+      },
+      {
+        "number": 26,
+        "question_id": "1baf87437b70cc0375b8b7dc2cfc2830279bc8b5",
+        "category": "wording mismatch",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 13,
+          "2026-11-17_bm25-stem": 13,
+          "2026-11-17_bm25-no-abstract": 12,
+          "2026-11-17_bm25-section-names": 8,
+          "2026-11-17_bm25-combined": 7
+        }
+      },
+      {
+        "number": 27,
+        "question_id": "81dc39ee6cdacf90d5f0f62134bf390a29146c65",
+        "category": "wording mismatch",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 28,
+          "2026-11-17_bm25-stem": 27,
+          "2026-11-17_bm25-no-abstract": 27,
+          "2026-11-17_bm25-section-names": 30,
+          "2026-11-17_bm25-combined": 29
+        }
+      },
+      {
+        "number": 28,
+        "question_id": "b85ab5f862221fac819cf2fef239bcb08b9cafc6",
+        "category": "wording mismatch",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 71,
+          "2026-11-17_bm25-stem": 73,
+          "2026-11-17_bm25-no-abstract": 70,
+          "2026-11-17_bm25-section-names": 74,
+          "2026-11-17_bm25-combined": 76
+        }
+      },
+      {
+        "number": 29,
+        "question_id": "dcb18516369c3cf9838e83168357aed6643ae1b8",
+        "category": "needs several paragraphs",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 17,
+          "2026-11-17_bm25-stem": 7,
+          "2026-11-17_bm25-no-abstract": 16,
+          "2026-11-17_bm25-section-names": 17,
+          "2026-11-17_bm25-combined": 17
+        }
+      },
+      {
+        "number": 30,
+        "question_id": "29d917cc38a56a179395d0f3a2416fca41a01659",
+        "category": "annotation questionable",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 24,
+          "2026-11-17_bm25-stem": 7,
+          "2026-11-17_bm25-no-abstract": 22,
+          "2026-11-17_bm25-section-names": 24,
+          "2026-11-17_bm25-combined": 6
+        }
+      },
+      {
+        "number": 31,
+        "question_id": "8e5e03a5f35f0820a3a1651e148dd6faf646fb67",
+        "category": "wording mismatch",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 19,
+          "2026-11-17_bm25-stem": 3,
+          "2026-11-17_bm25-no-abstract": 19,
+          "2026-11-17_bm25-section-names": 20,
+          "2026-11-17_bm25-combined": 2
+        }
+      },
+      {
+        "number": 32,
+        "question_id": "ace60950ccd6076bf13e12ee2717e50bc038a175",
+        "category": "annotation questionable",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 14,
+          "2026-11-17_bm25-stem": 9,
+          "2026-11-17_bm25-no-abstract": 14,
+          "2026-11-17_bm25-section-names": 14,
+          "2026-11-17_bm25-combined": 10
+        }
+      },
+      {
+        "number": 33,
+        "question_id": "7aae4533dbf097992f23fb2e0574ec5c891ca236",
+        "category": "wording mismatch",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 13,
+          "2026-11-17_bm25-stem": 6,
+          "2026-11-17_bm25-no-abstract": 13,
+          "2026-11-17_bm25-section-names": 14,
+          "2026-11-17_bm25-combined": 7
+        }
+      },
+      {
+        "number": 34,
+        "question_id": "f1831b2e96ff8ef65b8fde8b4c2ee3e04b7ac4bf",
+        "category": "annotation questionable",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 19,
+          "2026-11-17_bm25-stem": 15,
+          "2026-11-17_bm25-no-abstract": 18,
+          "2026-11-17_bm25-section-names": 19,
+          "2026-11-17_bm25-combined": 14
+        }
+      },
+      {
+        "number": 35,
+        "question_id": "fbe149bd76863575b98fafb3679f411d3d21b4a3",
+        "category": "annotation questionable",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 11,
+          "2026-11-17_bm25-stem": 9,
+          "2026-11-17_bm25-no-abstract": 12,
+          "2026-11-17_bm25-section-names": 11,
+          "2026-11-17_bm25-combined": 8
+        }
+      },
+      {
+        "number": 36,
+        "question_id": "4e379d6d5f87554fabf6f7f7b6ed92d2025e7280",
+        "category": "annotation questionable",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 12,
+          "2026-11-17_bm25-stem": 12,
+          "2026-11-17_bm25-no-abstract": 11,
+          "2026-11-17_bm25-section-names": 14,
+          "2026-11-17_bm25-combined": 13
+        }
+      },
+      {
+        "number": 37,
+        "question_id": "d9c6493e1c3d8d429d4ca608f5acf29e4e7c4c9b",
+        "category": "wording mismatch",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 31,
+          "2026-11-17_bm25-stem": 10,
+          "2026-11-17_bm25-no-abstract": 29,
+          "2026-11-17_bm25-section-names": 15,
+          "2026-11-17_bm25-combined": 7
+        }
+      },
+      {
+        "number": 38,
+        "question_id": "baeb6785077931e842079e9d0c9c9040947ffa4e",
+        "category": "wording mismatch",
+        "ranks": {
+          "2026-11-15_bm25-baseline": null,
+          "2026-11-17_bm25-stem": 3,
+          "2026-11-17_bm25-no-abstract": null,
+          "2026-11-17_bm25-section-names": null,
+          "2026-11-17_bm25-combined": 3
+        }
+      },
+      {
+        "number": 39,
+        "question_id": "b0799e26152197aeb3aa3b11687a6cc9f6c31011",
+        "category": "outscored by a distractor",
+        "ranks": {
+          "2026-11-15_bm25-baseline": 12,
+          "2026-11-17_bm25-stem": 10,
+          "2026-11-17_bm25-no-abstract": 11,
+          "2026-11-17_bm25-section-names": 10,
+          "2026-11-17_bm25-combined": 8
+        }
+      },
+      {
+        "number": 40,
+        "question_id": "cbf1137912a47262314c94d36ced3232d5fa1926",
+        "category": "annotation questionable",
+        "ranks": {
+          "2026-11-15_bm25-baseline": null,
+          "2026-11-17_bm25-stem": null,
+          "2026-11-17_bm25-no-abstract": null,
+          "2026-11-17_bm25-section-names": null,
+          "2026-11-17_bm25-combined": null
+        }
+      }
+    ],
+    "by_category": {
+      "wording mismatch": {
+        "labelled": 15,
+        "2026-11-17_bm25-stem": {
+          "in_top_5": 3,
+          "rank_improved": 9
+        },
+        "2026-11-17_bm25-no-abstract": {
+          "in_top_5": 2,
+          "rank_improved": 10
+        },
+        "2026-11-17_bm25-section-names": {
+          "in_top_5": 1,
+          "rank_improved": 4
+        },
+        "2026-11-17_bm25-combined": {
+          "in_top_5": 5,
+          "rank_improved": 10
+        }
+      },
+      "outscored by a distractor": {
+        "labelled": 9,
+        "2026-11-17_bm25-stem": {
+          "in_top_5": 3,
+          "rank_improved": 5
+        },
+        "2026-11-17_bm25-no-abstract": {
+          "in_top_5": 1,
+          "rank_improved": 6
+        },
+        "2026-11-17_bm25-section-names": {
+          "in_top_5": 1,
+          "rank_improved": 4
+        },
+        "2026-11-17_bm25-combined": {
+          "in_top_5": 4,
+          "rank_improved": 6
+        }
+      },
+      "question too generic": {
+        "labelled": 1,
+        "2026-11-17_bm25-stem": {
+          "in_top_5": 1,
+          "rank_improved": 1
+        },
+        "2026-11-17_bm25-no-abstract": {
+          "in_top_5": 1,
+          "rank_improved": 1
+        },
+        "2026-11-17_bm25-section-names": {
+          "in_top_5": 0,
+          "rank_improved": 0
+        },
+        "2026-11-17_bm25-combined": {
+          "in_top_5": 1,
+          "rank_improved": 1
+        }
+      },
+      "needs several paragraphs": {
+        "labelled": 1,
+        "2026-11-17_bm25-stem": {
+          "in_top_5": 0,
+          "rank_improved": 1
+        },
+        "2026-11-17_bm25-no-abstract": {
+          "in_top_5": 0,
+          "rank_improved": 1
+        },
+        "2026-11-17_bm25-section-names": {
+          "in_top_5": 0,
+          "rank_improved": 0
+        },
+        "2026-11-17_bm25-combined": {
+          "in_top_5": 0,
+          "rank_improved": 0
+        }
+      },
+      "annotation questionable": {
+        "labelled": 14,
+        "2026-11-17_bm25-stem": {
+          "in_top_5": 3,
+          "rank_improved": 8
+        },
+        "2026-11-17_bm25-no-abstract": {
+          "in_top_5": 2,
+          "rank_improved": 10
+        },
+        "2026-11-17_bm25-section-names": {
+          "in_top_5": 0,
+          "rank_improved": 0
+        },
+        "2026-11-17_bm25-combined": {
+          "in_top_5": 4,
+          "rank_improved": 9
+        }
+      }
+    }
+  }
+}
