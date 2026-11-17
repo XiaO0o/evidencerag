@@ -9,6 +9,11 @@ An experiment is a folder holding `config.json`. Recording adds two files to it:
     run.json       code version, data checksums, time and speed of this run
 Per-question output goes to data/experiments/<id>/per_question.jsonl (not committed).
 
+A config may name a recorded experiment in `compare_with`. That experiment is re-run
+first and must reproduce its own record; results.json then also holds the paired
+difference between the two. A config may also hold a `prediction`, written before
+the run.
+
 A recorded experiment is not overwritten. Run from the repository root.
 """
 
@@ -18,6 +23,7 @@ import platform
 import subprocess
 import sys
 from datetime import UTC, datetime
+from importlib.metadata import version
 from pathlib import Path
 
 from evidencerag import evaluation as ev
@@ -25,15 +31,17 @@ from evidencerag.qasper_source import VERSION, sha256_of
 from evidencerag.retrieval import load_corpus, make_retriever
 
 CONFIG_KEYS = {"description", "split", "retriever", "ks", "bootstrap"}
+OPTIONAL_CONFIG_KEYS = {"prediction", "compare_with"}
 ALLOWED_SPLITS = ("train", "dev")
 CODE_PATHS = ("src", "scripts", "pyproject.toml")
 
 
 def read_config(path: Path) -> dict:
     config = json.loads(path.read_text(encoding="utf-8"))
-    if set(config) != CONFIG_KEYS:
+    if not CONFIG_KEYS <= set(config) <= CONFIG_KEYS | OPTIONAL_CONFIG_KEYS:
         sys.exit(
-            f"{path}: keys must be exactly {sorted(CONFIG_KEYS)}, got {sorted(config)}"
+            f"{path}: keys must be {sorted(CONFIG_KEYS)}, optionally with "
+            f"{sorted(OPTIONAL_CONFIG_KEYS)}; got {sorted(config)}"
         )
     if config["split"] not in ALLOWED_SPLITS:
         sys.exit(
@@ -91,7 +99,69 @@ def headline(results: dict) -> str:
         f"  scored {questions['scored']:,} of {questions['total']:,} questions "
         f"from {results['papers_scored']} papers"
     )
+    comparison = results.get("comparison")
+    if comparison:
+        lines.append(f"  compared with {comparison['with']}:")
+        for name in (f"hit@{ev.PRIMARY_K}", f"recall@{ev.PRIMARY_K}"):
+            metric = comparison["metrics"][name]
+            low, high = metric["ci95"]
+            lines.append(
+                f"    {name:<10} {points(metric['difference'])} points "
+                f"(95% interval {points(low)} to {points(high)})"
+            )
+        changes = comparison[f"hit@{ev.PRIMARY_K}_changes"]
+        lines.append(
+            f"    hit@{ev.PRIMARY_K} gained on {changes['gained']:,} questions, "
+            f"lost on {changes['lost']:,}"
+        )
+        rule = "met" if comparison["meets_keep_rule"] else "not met"
+        lines.append(f"    keep rule: {rule}")
     return "\n".join(lines)
+
+
+def points(value: float) -> str:
+    return f"{100 * value:+.1f}"
+
+
+def compare_with_baseline(
+    config: dict, experiments_dir: Path, annotations: list[dict], corpus: dict, records
+) -> dict:
+    """Re-run the experiment named in `compare_with`, check it, and compare with it."""
+    baseline_id = config["compare_with"]
+    baseline_dir = experiments_dir / baseline_id
+    baseline_config = read_config(baseline_dir / "config.json")
+    baseline_results_path = baseline_dir / "results.json"
+    if not baseline_results_path.exists():
+        sys.exit(f"{baseline_results_path} not found: compare only with a recorded run")
+    for key in ("split", "ks", "bootstrap"):
+        if baseline_config[key] != config[key]:
+            sys.exit(f"{baseline_id} has a different {key}; the runs cannot be paired")
+
+    baseline_records, not_scored = ev.evaluate(
+        annotations, corpus, make_retriever(baseline_config["retriever"]), config["ks"]
+    )
+    recomputed = {"experiment": baseline_id, "split": config["split"]} | ev.summarise(
+        baseline_records,
+        not_scored,
+        config["ks"],
+        config["bootstrap"]["samples"],
+        config["bootstrap"]["seed"],
+    )
+    recorded = json.loads(baseline_results_path.read_text(encoding="utf-8"))
+    recorded.pop("comparison", None)
+    found = ev.differences(recorded, recomputed)
+    if found:
+        sys.exit(
+            f"{baseline_id} no longer reproduces its record, so it cannot be compared:\n  "
+            + "\n  ".join(found)
+        )
+    return {"with": baseline_id} | ev.compare(
+        records,
+        baseline_records,
+        config["ks"],
+        config["bootstrap"]["samples"],
+        config["bootstrap"]["seed"],
+    )
 
 
 def main() -> None:
@@ -148,6 +218,10 @@ def main() -> None:
         config["bootstrap"]["samples"],
         config["bootstrap"]["seed"],
     )
+    if "compare_with" in config:
+        results["comparison"] = compare_with_baseline(
+            config, args.experiment.resolve().parent, annotations, corpus, records
+        )
 
     print(f"{experiment_id} ({split})")
     print(headline(results))
@@ -181,6 +255,7 @@ def main() -> None:
         **state,
         "python": platform.python_version(),
         "platform": platform.platform(),
+        "packages": {"snowballstemmer": version("snowballstemmer")},
         "data": {
             "qasper_version": VERSION,
             "corpus_file": corpus_path.name,

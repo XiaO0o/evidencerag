@@ -11,11 +11,29 @@ import argparse
 import json
 from pathlib import Path
 
+from evidencerag.retrieval import changed_options
+
 GROUPS = ("1", "2", "3-5", "6+")
 
 
 def pct(value: float | None) -> str:
     return "n/a" if value is None else f"{100 * value:.1f}"
+
+
+def signed(value: float) -> str:
+    return f"{100 * value:+.1f}"
+
+
+def method(retriever: dict) -> str:
+    """The method name and any option that differs from its default."""
+    options = changed_options(retriever)
+    if not options:
+        return retriever["method"]
+    return (
+        retriever["method"]
+        + ", "
+        + ", ".join(f"{name}={json.dumps(value)}" for name, value in options.items())
+    )
 
 
 def with_interval(metric: dict) -> str:
@@ -69,7 +87,7 @@ def render(experiments: list[dict], link_prefix: str) -> str:
         rows.append(
             [
                 f"[{e['id']}]({link_prefix}{e['id']}/)",
-                e["config"]["retriever"]["method"],
+                method(e["config"]["retriever"]),
                 r["split"],
                 f"{r['questions']['scored']:,}",
                 with_interval(r["metrics"]["hit@5"]),
@@ -81,6 +99,48 @@ def render(experiments: list[dict], link_prefix: str) -> str:
         ["Experiment", "Method", "Split", "Questions", "Hit@5", "Recall@5", "Code"],
         rows,
     )
+
+    compared = [e for e in experiments if "comparison" in e["results"]]
+    if compared:
+        out += [
+            "## Paired comparisons",
+            "",
+            "Differences in percentage points on the same questions, with 95% intervals from resampling the same papers for both runs. Gained and lost count questions whose Hit@5 changed. The keep rule (decided before the runs, [retrieval_notes.md](retrieval_notes.md)) keeps a change when the Hit@5 interval is above zero and the Recall@5 interval is not entirely below zero.",
+            "",
+        ]
+        rows = []
+        for e in compared:
+            c = e["results"]["comparison"]
+            cells = []
+            for name in ("hit@5", "recall@5"):
+                m = c["metrics"][name]
+                low, high = m["ci95"]
+                cells.append(
+                    f"{signed(m['difference'])} [{signed(low)}, {signed(high)}]"
+                )
+            changes = c["hit@5_changes"]
+            rows.append(
+                [
+                    e["id"],
+                    c["with"],
+                    *cells,
+                    f"{changes['gained']:,}",
+                    f"{changes['lost']:,}",
+                ]
+                + ["met" if c["meets_keep_rule"] else "not met"]
+            )
+        out += table(
+            [
+                "Experiment",
+                "Compared with",
+                "Hit@5 difference",
+                "Recall@5 difference",
+                "Gained",
+                "Lost",
+                "Keep rule",
+            ],
+            rows,
+        )
 
     out += ["## Other cut-offs", ""]
     ks = sorted(

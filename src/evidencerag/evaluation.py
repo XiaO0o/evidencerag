@@ -261,6 +261,70 @@ def summarise(
     }
 
 
+def meets_keep_rule(metrics: dict) -> bool:
+    """Whether a change is kept, by the rule fixed before the BM25 variants were run.
+
+    Decided 2026-11-17 (docs/retrieval_notes.md): keep a change when the 95% interval
+    of its Hit@5 difference lies above zero and the interval of its Recall@5
+    difference does not lie entirely below zero.
+    """
+    hit_low = metrics[f"hit@{PRIMARY_K}"]["ci95"][0]
+    recall_high = metrics[f"recall@{PRIMARY_K}"]["ci95"][1]
+    return hit_low > 0 and recall_high >= 0
+
+
+def compare(
+    records: list[dict],
+    baseline: list[dict],
+    ks: Iterable[int],
+    bootstrap_samples: int,
+    bootstrap_seed: int,
+) -> dict:
+    """Paired comparison of two runs on the same questions.
+
+    Each question contributes the difference of its two scores. Papers are resampled
+    as in `summarise`, and each resample draws the same papers for both runs, so the
+    interval is that of the difference itself. Two runs whose separate intervals
+    overlap can still differ clearly, because most questions are easy or hard for both.
+    """
+    if [r["question_id"] for r in records] != [r["question_id"] for r in baseline]:
+        raise ValueError("the two runs must score the same questions in the same order")
+    names = [f"{metric}@{k}" for metric in ("hit", "recall") for k in tuple(ks)]
+    paired = [
+        {
+            "paper_id": new["paper_id"],
+            "scores": {
+                name: new["scores"][name] - old["scores"][name] for name in names
+            },
+        }
+        for new, old in zip(records, baseline, strict=True)
+    ]
+    counts, sums = paper_totals(paired, names)
+    resampled = bootstrap_means(counts, sums, bootstrap_samples, bootstrap_seed)
+    metrics = {
+        name: {
+            "difference": mean([p["scores"][name] for p in paired]),
+            "ci95": interval(resampled[name]),
+        }
+        for name in names
+    }
+    primary = f"hit@{PRIMARY_K}"
+    pairs = [
+        (old["scores"][primary], new["scores"][primary])
+        for new, old in zip(records, baseline, strict=True)
+    ]
+    return {
+        "metrics": metrics,
+        f"{primary}_changes": {
+            "gained": sum(old == 0 and new == 1 for old, new in pairs),
+            "lost": sum(old == 1 and new == 0 for old, new in pairs),
+            "hit_in_both": sum(old == 1 and new == 1 for old, new in pairs),
+            "missed_in_both": sum(old == 0 and new == 0 for old, new in pairs),
+        },
+        "meets_keep_rule": meets_keep_rule(metrics),
+    }
+
+
 def differences(
     recorded, recomputed, tolerance: float = 1e-9, path: str = ""
 ) -> list[str]:
