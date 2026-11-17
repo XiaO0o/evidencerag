@@ -29,6 +29,12 @@ Run and record:
 python scripts/evaluate_retrieval.py experiments/2026-11-15_bm25-baseline
 ```
 
+For a dense retrieval experiment, embed the split's paragraphs first (stored under `data/embeddings/`, not committed):
+
+```bash
+python scripts/build_embeddings.py experiments/2026-11-17_dense-qwen3
+```
+
 Re-run a recorded experiment and check that the numbers are the same (writes nothing):
 
 ```bash

@@ -53,6 +53,12 @@ source .venv/bin/activate
 python -m pip install -e ".[dev]"
 ```
 
+Dense retrieval also needs PyTorch and an embedding model, kept out of the default install so that CI and the keyword methods stay light:
+
+```bash
+python -m pip install -e ".[dev,dense]"
+```
+
 Run the same checks as CI:
 
 ```bash
@@ -101,6 +107,12 @@ Each experiment is a folder in [`experiments/`](experiments/) with a `config.jso
 
 ```bash
 python scripts/evaluate_retrieval.py experiments/2026-11-15_bm25-baseline
+```
+
+For dense retrieval, embed the paragraphs of the split once before the first run (the model is downloaded on first use):
+
+```bash
+python scripts/build_embeddings.py experiments/2026-11-17_dense-qwen3
 ```
 
 A recorded experiment is not overwritten. To check that it can be reproduced, re-run it and compare with the record:

@@ -8,12 +8,19 @@ version = "0.1.0"
 description = "Question answering over scientific papers with evidence citations and retrieval evaluation"
 requires-python = ">=3.14"
 dependencies = [
+    "numpy>=2",
     # Stemming changes retrieval results; a new release could stem some words
     # differently, so the range is kept to one minor version.
     "snowballstemmer>=3.1,<3.2",
 ]
 
 [project.optional-dependencies]
+# Dense retrieval runs a neural model. Install with: python -m pip install -e ".[dense]"
+# Kept optional so that CI and the keyword methods do not need PyTorch.
+dense = [
+    "sentence-transformers>=6.3,<6.4",
+    "torch>=2.15",
+]
 dev = [
     "pytest>=9",
     # Lint rules and formatter output change between ruff minor releases;

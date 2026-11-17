@@ -25,15 +25,15 @@ def signed(value: float) -> str:
 
 
 def method(retriever: dict) -> str:
-    """The method name and any option that differs from its default."""
-    options = changed_options(retriever)
-    if not options:
-        return retriever["method"]
-    return (
-        retriever["method"]
-        + ", "
-        + ", ".join(f"{name}={json.dumps(value)}" for name, value in options.items())
-    )
+    """The method name, its model if it has one, and options changed from their defaults."""
+    parts = [retriever["method"]]
+    if "model" in retriever:
+        parts.append(retriever["model"])
+    parts += [
+        f"{name}={json.dumps(value)}"
+        for name, value in changed_options(retriever).items()
+    ]
+    return ", ".join(parts)
 
 
 def with_interval(metric: dict) -> str:
