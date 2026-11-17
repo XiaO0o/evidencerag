@@ -1,0 +1,9 @@
+{
+  "description": "BM25 with the three changes that met the keep rule: stemming, the abstract left out of the ranking, section headings in the scored text. If it also meets the keep rule against the baseline, it is the BM25 method compared with dense retrieval in week 3.",
+  "prediction": "Hit@5 7 to 10 points above the baseline, so about 56% to 59%. Estimated from the recorded runs only: deleting the abstract from the stemming run's recorded top ten gives +7.1 points; section headings gave +2.0 alone, and 24 of their 72 gains are among stemming's gains; the union of all hits in the four runs is +12.9, which the combination is unlikely to reach. More questions lost than in any single run (over 116). Evidence never returned for fewer questions than with stemming alone (45).",
+  "split": "train",
+  "retriever": {"method": "bm25", "k1": 1.5, "b": 0.75, "stemmer": "snowball-english", "rank_abstract": false, "index_section_names": true},
+  "ks": [1, 3, 5, 10],
+  "bootstrap": {"samples": 1000, "seed": 0},
+  "compare_with": "2026-11-15_bm25-baseline"
+}
