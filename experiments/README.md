@@ -9,6 +9,7 @@ One folder per experiment, named `<date it was set up>_<short name>`.
 | `run.json` | `scripts/evaluate_retrieval.py` | Git commit, data checksums, start time, speed |
 | `error_analysis.json`, `error_analysis.md` | `scripts/analyse_errors.py` | Optional. Where the misses are ranked, how they differ from hits, which misses were sampled for reading |
 | `error_labels.json` | hand | Optional. A category and a note for each sampled miss, with who labelled them and whether the author reviewed them |
+| `rank_changes.json`, `rank_changes.md` | `scripts/track_ranks.py` | Optional, in an experiment with labels. Where the evidence is ranked in each later experiment, and how the labelled misses moved |
 
 All experiments are summarised in [docs/results.md](../docs/results.md).
 
