@@ -113,7 +113,7 @@ Ordered by the evidence above. Each item is a recorded experiment on train, comp
 | Dense retrieval (week 3) | Wording mismatch in general | The largest category; the main test of week 3 |
 | Reranking the top ten or twenty (week 3) | Distractors among near misses | Mostly near misses; cannot reach the 673 far misses |
 
-After each method is recorded, this analysis can be re-run on the same 40 questions to check that the category it was aimed at is the one that shrank.
+The first three rows were run on 2026-11-17. Each met the keep rule and their combination raises Hit@5 from 48.9% to 58.5%; see [retrieval_notes.md](retrieval_notes.md#results-run-2026-11-17). What happened to the 40 labelled misses in each run is in [`rank_changes.md`](../experiments/2026-11-15_bm25-baseline/rank_changes.md): with all three changes, 14 of them reach the top five, including three of the four word-form mismatches.
 
 ## 6. Limitations
 

@@ -93,7 +93,7 @@ What the numbers show:
 1. **BM25 retrieves, and is far from enough.** It is well above chance and the intervals do not come close to overlapping. For about half of the questions, though, no evidence paragraph is among the five returned.
 2. **A lot of evidence sits just below the cut-off.** Hit@10 is 67.9% against 48.9% at five: for 19% of the questions the first evidence paragraph is at ranks 6 to 10. That is what reranking can recover; evidence outside the top ten needs a different first-stage retriever.
 3. **Hit hides incomplete retrieval.** By number of evidence paragraphs (1 / 2 / 3 to 5 / 6 or more; 1,438 / 366 / 231 / 63 questions), Hit@5 goes up, 46.5% / 50.5% / 56.7% / 63.5%, while Recall@5 goes down, 46.3% / 29.9% / 21.4% / 12.9%. More evidence means more chances to hit one paragraph and less chance to collect all of them. Questions needing several paragraphs look best on Hit and are served worst.
-4. **The abstract takes a slot in most result lists.** It is among the top five for 57.8% of the questions and ranked first for 20.4%, and it is never annotated as evidence. What this costs in Hit@5 and Recall@5 has not been recorded as an experiment yet.
+4. **The abstract takes a slot in most result lists.** It is among the top five for 57.8% of the questions and ranked first for 20.4%, and it is never annotated as evidence. What this costs was recorded on 2026-11-17: leaving it out adds 3.2 points of Hit@5 (see BM25 variants below).
 5. **The cut-off costs about one point of recall.** The best reachable Recall@5 is 98.9%, because some evidence sets have more than five paragraphs.
 6. **Empty results are rare.** BM25 returns fewer than five units for 1.0% of the questions and none for 0.1% (3 questions).
 
@@ -141,3 +141,51 @@ Run once by hand on copies of the recorded experiments, not part of the test sui
 - The baseline with every new option written out at its default, compared with the baseline: difference exactly zero, interval [0, 0], no question gained or lost. Its top ten results are identical to the recorded baseline run for all 2,098 questions.
 - The random baseline compared with BM25: −30.5 points of Hit@5, equal to the difference of the two recorded results (18.4% and 48.9%), with an interval of [−33.3, −27.8]. Random order still beats BM25 on 180 questions while losing 819: a net difference hides a lot of movement in both directions.
 - A baseline record changed by one point is detected, and the comparison refuses to run. So does a baseline with different cut-offs.
+
+### Results (run 2026-11-17)
+
+Each single change was run from commit `544f083`, the combination from `5fd1645`; each config and its prediction were committed before its run. All differences are paired, against the baseline, on the same 2,098 train questions.
+
+| Experiment | Hit@5 | Recall@5 | Hit@5 difference | Recall@5 difference | Gained | Lost | Keep rule |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Baseline | 48.9% [46.8, 51.1] | 39.7% [37.7, 41.8] | | | | | |
+| Stemming | 52.6% [50.6, 55.0] | 43.0% [41.0, 45.2] | +3.8 [+2.2, +5.3] | +3.4 [+2.1, +4.7] | 195 | 116 | met |
+| No abstract | 52.0% [49.9, 54.3] | 42.8% [40.7, 44.9] | +3.2 [+2.4, +4.0] | +3.1 [+2.4, +3.9] | 71 | 4 | met |
+| Section names | 50.8% [48.6, 53.0] | 41.4% [39.4, 43.5] | +2.0 [+1.0, +3.0] | +1.8 [+1.0, +2.7] | 72 | 31 | met |
+| **All three combined** | **58.5% [56.4, 60.8]** | **48.4% [46.4, 50.6]** | **+9.7 [+7.8, +11.4]** | **+8.7 [+7.1, +10.3]** | 300 | 97 | met |
+
+Differences are in percentage points. Gained and lost count questions whose Hit@5 changed. Full tables: [results.md](results.md); evidence ranks and the labelled misses in each run: [`rank_changes.md`](../experiments/2026-11-15_bm25-baseline/rank_changes.md).
+
+**Decision.** By rules 5 and 6, all three changes are kept and the combination, which also meets the keep rule, is the BM25 method for week 3: Snowball stemming, section headings in the scored text, the abstract left out of the ranking. The 2026-11-15 baseline stays recorded as the reference.
+
+#### Predictions against results
+
+| Prediction | Result | |
+| --- | --- | --- |
+| Stemming: Hit@5 up by 0.5 to 3 points | +3.8 | wrong, gain underestimated |
+| Stemming: some questions lost | 116 lost | right |
+| Stemming: evidence never returned for fewer than 96 questions | 45 | right |
+| Stemming: at least two of the labelled word-form misses 2, 31, 33, 38 reach the top five | three (2, 31, 38); 33 reaches rank 6 | right |
+| No abstract: about +3.3, almost no question lost | +3.2, 4 lost | right |
+| Section names: within 1.5 points either way | +2.0 | wrong, gain underestimated |
+| Combination: Hit@5 7 to 10 points up, about 56% to 59% | +9.7, 58.5% | right |
+| Combination: more questions lost than any single run (over 116) | 97 | wrong |
+| Combination: evidence never returned for fewer than 45 questions | 34 | right |
+
+Six of nine right. The two changes whose effect could not be computed in advance were both underestimated. The no-abstract prediction was right because it was a calculation, not a guess.
+
+#### What the numbers show
+
+1. **Together the changes add almost ten points.** Hit@5 rises from 48.9% to 58.5% and Recall@5 from 39.7% to 48.4%. Hit@1 rises from 13.7% to 22.1% and Hit@10 from 67.9% to 76.5%, so the gain is not confined to the cut-off at five.
+2. **About a third of the gain is the abstract, and that third measures the metric, not retrieval.** On its own, leaving out the abstract adds 3.2 points while gaining 71 questions and losing 4: it moves the rest of every list up by one place. The abstract is never annotated as evidence, so the metric can only reward its removal. The changes that alter what is retrieved, stemming and section headings, account for roughly the other six points; this split is approximate because the effects do not add exactly.
+3. **Stemming does the most and moves the most.** Its net +3.8 points is 195 questions gained minus 116 lost. Merging word forms recovers evidence that shared no token with the question (never returned: 96 to 45) but also creates new matches with other paragraphs. Of the four labelled misses where only the word form differed, three now reach the top five; in question 38 the evidence goes from never returned to rank 3.
+4. **Section headings help more than expected.** +2.0 points, 72 gained and 31 lost. A heading such as "Datasets" carries the words a question uses to point at a part of the paper.
+5. **The combination loses fewer questions than stemming alone** (97 against 116), contrary to the prediction. A look at the per-question output suggests why: many of stemming's losses are evidence pushed just below the cut-off with the abstract above it, and leaving out the abstract gives some of them back. This has not been recorded as a separate measurement.
+6. **The labelled misses moved as the error analysis expected, but only partly.** With the combination, 14 of the 40 labelled misses of the baseline reach the top five: 5 of 15 wording mismatches, 4 of 9 distractor cases, 4 of 14 questionable annotations and the one generic question. The wording mismatches that remain are mostly the other kind, different words for the same thing (question 28 is at rank 76), which only a method that matches meaning can reach.
+
+#### What the numbers do not show
+
+- **That BM25 is now good.** Four in ten train questions still have no evidence in the top five. The large remaining gap is the reason for dense retrieval in week 3.
+- **Anything about dev or test.** As before, these are train numbers with one annotator for most questions, and the changes were chosen on train.
+- **That every gain is real.** Three single changes were tested, so one could pass by chance; the lowest lower bound of the three Hit@5 intervals is +1.0 points, which makes that unlikely. Questions where a returned paragraph answers but was not marked are still counted as misses, as in the baseline.
+- **Cost.** Stemming makes retrieval slower, 0.83 ms per question for the combination against 0.57 ms, which does not matter at this scale.
