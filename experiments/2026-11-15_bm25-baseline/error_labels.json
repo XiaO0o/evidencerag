@@ -1,0 +1,327 @@
+{
+  "labelled_by": "Claude (AI assistant), 2026-11-17",
+  "reviewed_by_author": false,
+  "how": "Each sampled question was read with its answers, the full text of its evidence paragraphs and the top 5 returned units. One category per question: the main reason no evidence was in the top 5. 'borderline' marks a label the labeller was unsure of. Definitions are in docs/error_analysis.md.",
+  "labels": [
+    {
+      "number": 1,
+      "question_id": "7b2de0109b68f78afa9e6190c82ca9ffaf62f9bd",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "Asks for the size; the evidence gives a count of sentences and never says 'size'. The shared word 'dataset' is everywhere in this dataset paper. Abstract at rank 1."
+    },
+    {
+      "number": 2,
+      "question_id": "f52ec4d68de91dba66668f0affc198706949ff90",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "Evidence has 'observe' and 'correlation'; the question 'observed' and 'correlations'. Without stemming only 'interesting' matches."
+    },
+    {
+      "number": 3,
+      "question_id": "8a276dfe748f07e810b3944f4f324eaf27e4a52c",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "wording mismatch",
+      "borderline": true,
+      "note": "Evidence talks about 'funny' jokes and an upvote cut-off, not 'humorous' or 'evaluate'. Borderline: rank 2 describes human ratings of whether jokes are humorous, used for a baseline."
+    },
+    {
+      "number": 4,
+      "question_id": "0c1663a7f7750b399f40ef7b4bf19d5c598890ff",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "annotation questionable",
+      "borderline": false,
+      "note": "The question copies a sentence of the abstract (rank 1). Rank 4 describes the method: image features fed into a modified language model with the query prefix."
+    },
+    {
+      "number": 5,
+      "question_id": "4e9684fd68a242cb354fa6961b0e3b5c35aae4b6",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "annotation questionable",
+      "borderline": false,
+      "note": "Ranks 2 and 3 state that multimodal models do not outperform textual ones. The annotated paragraph only points to the table that holds the numbers."
+    },
+    {
+      "number": 6,
+      "question_id": "a43c400ae37a8705ff2effb4828f4b0b177a74c4",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "outscored by a distractor",
+      "borderline": false,
+      "note": "Evidence shares 'character', 'joint', 'languages'; the abstract and an experiments paragraph repeat 'languages' and 'representations' more often."
+    },
+    {
+      "number": 7,
+      "question_id": "9bffc9a9c527e938b2a95ba60c483a916dbd1f6b",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "annotation questionable",
+      "borderline": false,
+      "note": "Ranks 1 and 2 both describe the multi-head attention the model uses, which answers yes."
+    },
+    {
+      "number": 8,
+      "question_id": "84d36bca06786070e49d3db784e42a51dd573d36",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "outscored by a distractor",
+      "borderline": false,
+      "note": "Related-work and discussion paragraphs mention 'workers' and 'tasks' many times; rank 5 is about a different task given to other workers."
+    },
+    {
+      "number": 9,
+      "question_id": "5be62428f973a08c303c66018b081ad140c559c8",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "The paper reports HR@10 and NDCG@10, never 'accuracy'. Three of the top 5 are short research-question lines restating 'our model'."
+    },
+    {
+      "number": 10,
+      "question_id": "9aa52b898d029af615b95b18b79078e9bed3d766",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "outscored by a distractor",
+      "borderline": false,
+      "note": "Evidence shares 'compared', 'decoding', 'training'; results and complexity paragraphs repeat these words more. Evidence says 'fastest', the question 'faster'."
+    },
+    {
+      "number": 11,
+      "question_id": "707db46938d16647bf4b6407b2da84b5c7ab4a81",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "outscored by a distractor",
+      "borderline": false,
+      "note": "Evidence describes the table's columns; the F1 numbers are in the table. Methods and results paragraphs repeat 'skip', 'connection', 'F1', 'improved'."
+    },
+    {
+      "number": 12,
+      "question_id": "be7f52c4f2bad20e728785a357c383853d885d94",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "outscored by a distractor",
+      "borderline": false,
+      "note": "The data overview paragraph uses 'size' and 'ACL-ARC'; the evidence says 'dataset', the question 'datasets'."
+    },
+    {
+      "number": 13,
+      "question_id": "43f86cd8aafe930ebb35ca919ada33b74b36c7dd",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "Evidence says 'structuring input', the question 'restructured'. Top results match 'input' and 'way' in unrelated senses."
+    },
+    {
+      "number": 14,
+      "question_id": "a24a7a460fd5e60d71a7e787401c68caa4702df6",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "Evidence says 'monolingual embeddings'; the abstract and conclusion use the question's phrase 'monolingual word representation' without naming the embeddings."
+    },
+    {
+      "number": 15,
+      "question_id": "2e6b7afaf14871ed6db674782b93709910020b06",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "question too generic",
+      "borderline": false,
+      "note": "'Proposed method' and 'baselines' fit many paragraphs and nothing names the measure. Evidence says 'beneficial' and 'improves performances'."
+    },
+    {
+      "number": 16,
+      "question_id": "544e29937e0c972abcdd27c953dc494b2376dd76",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "annotation questionable",
+      "borderline": false,
+      "note": "Rank 3 says the top-performing models used BERT, which answers the question; the evidence describes one team's BERT system."
+    },
+    {
+      "number": 17,
+      "question_id": "f4e17b14318b9f67d60a8a2dad1f6b506a10ab36",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "Evidence describes BLEU and manual checking without 'evaluated' or 'generative'. Its section is named 'Quantitative Evaluation', but section names are not indexed."
+    },
+    {
+      "number": 18,
+      "question_id": "1d9b953a324fe0cfbe8e59dcff7a44a2f93c568d",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "annotation questionable",
+      "borderline": true,
+      "note": "Rank 1 says the API is integrated into a deep learning framework and the abstract says the library integrates with auto-differentiation frameworks. Whether that answers 'other frameworks' is debatable."
+    },
+    {
+      "number": 19,
+      "question_id": "cca74448ab0c518edd5fc53454affd67ac1a201c",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "outscored by a distractor",
+      "borderline": false,
+      "note": "'articles' appears in many paragraphs about the commenting task; the evidence states the count once."
+    },
+    {
+      "number": 20,
+      "question_id": "4d062673b714998800e61f66b6ccbf7eef5be2ac",
+      "group": "near miss (evidence at rank 6-10)",
+      "category": "outscored by a distractor",
+      "borderline": false,
+      "note": "The name 'Moral Choice Machine' appears in many paragraphs; the defining paragraph is in the appendix. Rank 3 gives only a partial description."
+    },
+    {
+      "number": 21,
+      "question_id": "d151327c93b67928313f8fad8079a4ff9ef89314",
+      "group": "far miss (evidence below rank 10)",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "Evidence studies n-gram 'length' and 'performance'; the question has 'longer', 'perform', 'sequences'. No content word in common."
+    },
+    {
+      "number": 22,
+      "question_id": "eddabb24bc6de6451bcdaa7940f708e925010912",
+      "group": "far miss (evidence below rank 10)",
+      "category": "annotation questionable",
+      "borderline": false,
+      "note": "The annotator wrote 'answer with content missing'; the marked paragraph describes sentiment features, not how EAU spans were annotated."
+    },
+    {
+      "number": 23,
+      "question_id": "3b745f086fb5849e7ce7ce2c02ccbde7cfdedda5",
+      "group": "far miss (evidence below rank 10)",
+      "category": "outscored by a distractor",
+      "borderline": false,
+      "note": "The introduction uses the exact phrase 'outperform other models' about earlier work; the evidence says 'outperforming' and 'outperforms'. The answer needs two paragraphs."
+    },
+    {
+      "number": 24,
+      "question_id": "78c010db6413202b4063dc3fb6e3cc59ec16e7e3",
+      "group": "far miss (evidence below rank 10)",
+      "category": "annotation questionable",
+      "borderline": false,
+      "note": "Rank 1 lists the protocol changes, including a third worker who consolidates the annotations, which is the annotated answer."
+    },
+    {
+      "number": 25,
+      "question_id": "29571867fe00346418b1ec36c3b7685f035e22ce",
+      "group": "far miss (evidence below rank 10)",
+      "category": "annotation questionable",
+      "borderline": true,
+      "note": "Ranks 1 and 2 name relation prediction and relation extraction, two of the three tasks; Open IE is missing."
+    },
+    {
+      "number": 26,
+      "question_id": "1baf87437b70cc0375b8b7dc2cfc2830279bc8b5",
+      "group": "far miss (evidence below rank 10)",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "One evidence paragraph describes the Twitter sample without 'source', 'control' or 'corpus'; the other says 'control documents'. Distractors repeat 'control corpus'."
+    },
+    {
+      "number": 27,
+      "question_id": "81dc39ee6cdacf90d5f0f62134bf390a29146c65",
+      "group": "far miss (evidence below rank 10)",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "Evidence says the embeddings are not usable cross-lingually; it never says 'language-neutral' or 'challenges'. Top results repeat 'language-neutral'."
+    },
+    {
+      "number": 28,
+      "question_id": "b85ab5f862221fac819cf2fef239bcb08b9cafc6",
+      "group": "far miss (evidence below rank 10)",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "Evidence speaks of 'localization accuracy', never 'metrics' or 'evaluation'. Four of the top 5 are dialogue lines under 13 tokens matching 'look' and 'what'."
+    },
+    {
+      "number": 29,
+      "question_id": "dcb18516369c3cf9838e83168357aed6643ae1b8",
+      "group": "far miss (evidence below rank 10)",
+      "category": "needs several paragraphs",
+      "borderline": false,
+      "note": "The answer, that no retrieval system was needed, is an inference across three paragraphs. Rank 4 describes the search used to build the contexts, which some readers would accept."
+    },
+    {
+      "number": 30,
+      "question_id": "29d917cc38a56a179395d0f3a2416fca41a01659",
+      "group": "far miss (evidence below rank 10)",
+      "category": "annotation questionable",
+      "borderline": false,
+      "note": "Rank 2 summarises the procedure: the claim is turned into a query and run against a search engine to get potentially relevant documents."
+    },
+    {
+      "number": 31,
+      "question_id": "8e5e03a5f35f0820a3a1651e148dd6faf646fb67",
+      "group": "far miss (evidence below rank 10)",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "Evidence uses 'baselines' and 'estimation'; the question 'baseline' and 'estimate'. Only 'model' matches."
+    },
+    {
+      "number": 32,
+      "question_id": "ace60950ccd6076bf13e12ee2717e50bc038a175",
+      "group": "far miss (evidence below rank 10)",
+      "category": "annotation questionable",
+      "borderline": true,
+      "note": "Rank 5 describes pre-training on the 600,000 unlabelled articles followed by training; fine-tuning is implicit. The evidence paragraphs share no content word with the question."
+    },
+    {
+      "number": 33,
+      "question_id": "7aae4533dbf097992f23fb2e0574ec5c891ca236",
+      "group": "far miss (evidence below rank 10)",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "Evidence says 'we used the data' and 'corpus'; the question 'use' and 'dataset'. No content word in common."
+    },
+    {
+      "number": 34,
+      "question_id": "f1831b2e96ff8ef65b8fde8b4c2ee3e04b7ac4bf",
+      "group": "far miss (evidence below rank 10)",
+      "category": "annotation questionable",
+      "borderline": false,
+      "note": "Rank 2 states that the clusters correspond very well to the tone categories and match the ground truth; the annotated paragraph lacks the numbers, which are in a table."
+    },
+    {
+      "number": 35,
+      "question_id": "fbe149bd76863575b98fafb3679f411d3d21b4a3",
+      "group": "far miss (evidence below rank 10)",
+      "category": "annotation questionable",
+      "borderline": false,
+      "note": "Rank 3 explains that one language pair transfers better because the two languages share tokens."
+    },
+    {
+      "number": 36,
+      "question_id": "4e379d6d5f87554fabf6f7f7b6ed92d2025e7280",
+      "group": "far miss (evidence below rank 10)",
+      "category": "annotation questionable",
+      "borderline": false,
+      "note": "The abstract (rank 1) and rank 5 name the CSKS problem; the annotated paragraph is a 15-token sentence."
+    },
+    {
+      "number": 37,
+      "question_id": "d9c6493e1c3d8d429d4ca608f5acf29e4e7c4c9b",
+      "group": "far miss (evidence below rank 10)",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "Evidence supports realism with statistics but never says 'realistic' or 'justify'; introduction lines that assert 'realistic' rank first."
+    },
+    {
+      "number": 38,
+      "question_id": "baeb6785077931e842079e9d0c9c9040947ffa4e",
+      "group": "far miss (evidence below rank 10)",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "Evidence says the 'dataset ... is utilized'; the question 'datasets' and 'use'. The evidence scores zero and is not returned at all."
+    },
+    {
+      "number": 39,
+      "question_id": "b0799e26152197aeb3aa3b11687a6cc9f6c31011",
+      "group": "far miss (evidence below rank 10)",
+      "category": "outscored by a distractor",
+      "borderline": false,
+      "note": "Evidence shares 'different', 'models', 'multimodal'; results and conclusion paragraphs repeat 'multimodal models', 'detection', 'proposed'."
+    },
+    {
+      "number": 40,
+      "question_id": "cbf1137912a47262314c94d36ced3232d5fa1926",
+      "group": "far miss (evidence below rank 10)",
+      "category": "annotation questionable",
+      "borderline": false,
+      "note": "Rank 3 names the two models, CWE and fastText; the annotated paragraphs share no word with the question."
+    }
+  ]
+}
