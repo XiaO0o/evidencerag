@@ -1,0 +1,25 @@
+{
+  "experiment": "2026-11-17_bm25-no-abstract",
+  "started_at": "2026-11-17T17:55:46+00:00",
+  "git_commit": "544f0836c68f394bf76504c595ae9e1798760497",
+  "uncommitted_code_changes": false,
+  "python": "3.14.6",
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "packages": {
+    "snowballstemmer": "3.1.1"
+  },
+  "data": {
+    "qasper_version": "0.3",
+    "corpus_file": "corpus-train.jsonl",
+    "corpus_sha256": "175c58da9766a38021a5e5fdd22fbf8a7847c17c61ba765dd658b947bf05b186",
+    "annotations_file": "annotations-train.jsonl",
+    "annotations_sha256": "115c9cba83e124e76d4810384762393368a1d948ac42441fcf94e41cc1f40fc9"
+  },
+  "retrieval_seconds_total": 1.1816164864576422,
+  "retrieval_ms_per_question": {
+    "mean": 0.5632109087024033,
+    "p50": 0.5330624990165234,
+    "p95": 1.0356856917496764
+  },
+  "per_question_output": "data/experiments/2026-11-17_bm25-no-abstract/per_question.jsonl"
+}
