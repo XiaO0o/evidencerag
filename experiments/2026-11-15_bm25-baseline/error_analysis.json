@@ -1,0 +1,505 @@
+{
+  "experiment": "2026-11-15_bm25-baseline",
+  "split": "train",
+  "misses": 1073,
+  "automatic": {
+    "questions": 2098,
+    "buckets": {
+      "1-5": 1025,
+      "6-10": 400,
+      "11-20": 342,
+      "21+": 235,
+      "not returned": 96
+    },
+    "hits": {
+      "questions": 1025,
+      "shares_content_word": 0.9785365853658536,
+      "question_has_content_words": 1.0,
+      "abstract_in_top": 0.5912195121951219,
+      "mean_short_units_in_top": 0.12975609756097561,
+      "any_short_unit_in_top": 0.11804878048780487,
+      "gold_tokens_p50": 81.0,
+      "gold_tokens_p10": 21.0,
+      "median_units_in_paper": 44.0
+    },
+    "misses": {
+      "questions": 1073,
+      "shares_content_word": 0.6924510717614166,
+      "question_has_content_words": 1.0,
+      "abstract_in_top": 0.5657036346691519,
+      "mean_short_units_in_top": 0.1407269338303821,
+      "any_short_unit_in_top": 0.11369990680335508,
+      "gold_tokens_p50": 77.0,
+      "gold_tokens_p10": 22.0,
+      "median_units_in_paper": 51.0
+    },
+    "by_first_word": {
+      "what": {
+        "questions": 945,
+        "hit": 0.5015873015873016
+      },
+      "how": {
+        "questions": 514,
+        "hit": 0.4727626459143969
+      },
+      "which": {
+        "questions": 206,
+        "hit": 0.5048543689320388
+      },
+      "do": {
+        "questions": 135,
+        "hit": 0.4740740740740741
+      },
+      "is": {
+        "questions": 70,
+        "hit": 0.5857142857142857
+      },
+      "does": {
+        "questions": 46,
+        "hit": 0.5
+      },
+      "are": {
+        "questions": 35,
+        "hit": 0.4857142857142857
+      },
+      "did": {
+        "questions": 31,
+        "hit": 0.2903225806451613
+      },
+      "by": {
+        "questions": 21,
+        "hit": 0.38095238095238093
+      },
+      "where": {
+        "questions": 17,
+        "hit": 0.35294117647058826
+      },
+      "why": {
+        "questions": 14,
+        "hit": 0.42857142857142855
+      },
+      "was": {
+        "questions": 12,
+        "hit": 0.3333333333333333
+      },
+      "on": {
+        "questions": 10,
+        "hit": 0.3
+      },
+      "in": {
+        "questions": 8,
+        "hit": 0.5
+      },
+      "can": {
+        "questions": 7,
+        "hit": 0.42857142857142855
+      },
+      "who": {
+        "questions": 6,
+        "hit": 0.8333333333333334
+      },
+      "over": {
+        "questions": 2,
+        "hit": 0.5
+      },
+      "has": {
+        "questions": 2,
+        "hit": 0.5
+      },
+      "for": {
+        "questions": 2,
+        "hit": 0.5
+      },
+      "to": {
+        "questions": 2,
+        "hit": 0.0
+      },
+      "have": {
+        "questions": 2,
+        "hit": 0.5
+      },
+      "could": {
+        "questions": 2,
+        "hit": 1.0
+      },
+      "should": {
+        "questions": 1,
+        "hit": 1.0
+      },
+      "from": {
+        "questions": 1,
+        "hit": 1.0
+      },
+      "will": {
+        "questions": 1,
+        "hit": 0.0
+      },
+      "retrieval": {
+        "questions": 1,
+        "hit": 1.0
+      },
+      "according": {
+        "questions": 1,
+        "hit": 0.0
+      },
+      "it": {
+        "questions": 1,
+        "hit": 1.0
+      },
+      "whas": {
+        "questions": 1,
+        "hit": 0.0
+      },
+      "at": {
+        "questions": 1,
+        "hit": 1.0
+      },
+      "so": {
+        "questions": 1,
+        "hit": 0.0
+      }
+    }
+  },
+  "sample_seed": 0,
+  "sample_per_group": 20,
+  "sample": [
+    {
+      "question_id": "7b2de0109b68f78afa9e6190c82ca9ffaf62f9bd",
+      "paper_id": "1911.13087",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 6
+    },
+    {
+      "question_id": "f52ec4d68de91dba66668f0affc198706949ff90",
+      "paper_id": "1906.07668",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 6
+    },
+    {
+      "question_id": "8a276dfe748f07e810b3944f4f324eaf27e4a52c",
+      "paper_id": "1909.00252",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 9
+    },
+    {
+      "question_id": "0c1663a7f7750b399f40ef7b4bf19d5c598890ff",
+      "paper_id": "1910.04887",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 7
+    },
+    {
+      "question_id": "4e9684fd68a242cb354fa6961b0e3b5c35aae4b6",
+      "paper_id": "1910.03814",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 7
+    },
+    {
+      "question_id": "a43c400ae37a8705ff2effb4828f4b0b177a74c4",
+      "paper_id": "1708.09157",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 9
+    },
+    {
+      "question_id": "9bffc9a9c527e938b2a95ba60c483a916dbd1f6b",
+      "paper_id": "1902.09314",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 7
+    },
+    {
+      "question_id": "84d36bca06786070e49d3db784e42a51dd573d36",
+      "paper_id": "1707.06939",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 9
+    },
+    {
+      "question_id": "5be62428f973a08c303c66018b081ad140c559c8",
+      "paper_id": "2001.02214",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 8
+    },
+    {
+      "question_id": "9aa52b898d029af615b95b18b79078e9bed3d766",
+      "paper_id": "1911.08673",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 6
+    },
+    {
+      "question_id": "707db46938d16647bf4b6407b2da84b5c7ab4a81",
+      "paper_id": "1912.10435",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 6
+    },
+    {
+      "question_id": "be7f52c4f2bad20e728785a357c383853d885d94",
+      "paper_id": "1904.01608",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 10
+    },
+    {
+      "question_id": "43f86cd8aafe930ebb35ca919ada33b74b36c7dd",
+      "paper_id": "1909.02635",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 8
+    },
+    {
+      "question_id": "a24a7a460fd5e60d71a7e787401c68caa4702df6",
+      "paper_id": "2002.02427",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 7
+    },
+    {
+      "question_id": "2e6b7afaf14871ed6db674782b93709910020b06",
+      "paper_id": "1712.00609",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 6
+    },
+    {
+      "question_id": "544e29937e0c972abcdd27c953dc494b2376dd76",
+      "paper_id": "1909.07734",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 7
+    },
+    {
+      "question_id": "f4e17b14318b9f67d60a8a2dad1f6b506a10ab36",
+      "paper_id": "1606.01404",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 7
+    },
+    {
+      "question_id": "1d9b953a324fe0cfbe8e59dcff7a44a2f93c568d",
+      "paper_id": "2002.00876",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 6
+    },
+    {
+      "question_id": "cca74448ab0c518edd5fc53454affd67ac1a201c",
+      "paper_id": "1809.04960",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 8
+    },
+    {
+      "question_id": "4d062673b714998800e61f66b6ccbf7eef5be2ac",
+      "paper_id": "1912.05238",
+      "group": "near miss (evidence at rank 6-10)",
+      "best_gold_rank": 8
+    },
+    {
+      "question_id": "d151327c93b67928313f8fad8079a4ff9ef89314",
+      "paper_id": "1906.01840",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": 14
+    },
+    {
+      "question_id": "eddabb24bc6de6451bcdaa7940f708e925010912",
+      "paper_id": "1906.03338",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": 18
+    },
+    {
+      "question_id": "3b745f086fb5849e7ce7ce2c02ccbde7cfdedda5",
+      "paper_id": "2001.00137",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": 12
+    },
+    {
+      "question_id": "78c010db6413202b4063dc3fb6e3cc59ec16e7e3",
+      "paper_id": "1911.03243",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": 11
+    },
+    {
+      "question_id": "29571867fe00346418b1ec36c3b7685f035e22ce",
+      "paper_id": "1907.08937",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": 20
+    },
+    {
+      "question_id": "1baf87437b70cc0375b8b7dc2cfc2830279bc8b5",
+      "paper_id": "1604.05781",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": 13
+    },
+    {
+      "question_id": "81dc39ee6cdacf90d5f0f62134bf390a29146c65",
+      "paper_id": "1911.03310",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": 28
+    },
+    {
+      "question_id": "b85ab5f862221fac819cf2fef239bcb08b9cafc6",
+      "paper_id": "1807.03367",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": 71
+    },
+    {
+      "question_id": "dcb18516369c3cf9838e83168357aed6643ae1b8",
+      "paper_id": "1707.03904",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": 17
+    },
+    {
+      "question_id": "29d917cc38a56a179395d0f3a2416fca41a01659",
+      "paper_id": "1710.00341",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": 24
+    },
+    {
+      "question_id": "8e5e03a5f35f0820a3a1651e148dd6faf646fb67",
+      "paper_id": "2001.07615",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": 19
+    },
+    {
+      "question_id": "ace60950ccd6076bf13e12ee2717e50bc038a175",
+      "paper_id": "1905.01962",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": 14
+    },
+    {
+      "question_id": "7aae4533dbf097992f23fb2e0574ec5c891ca236",
+      "paper_id": "1609.04186",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": 13
+    },
+    {
+      "question_id": "f1831b2e96ff8ef65b8fde8b4c2ee3e04b7ac4bf",
+      "paper_id": "1910.08987",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": 19
+    },
+    {
+      "question_id": "fbe149bd76863575b98fafb3679f411d3d21b4a3",
+      "paper_id": "1910.04519",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": 11
+    },
+    {
+      "question_id": "4e379d6d5f87554fabf6f7f7b6ed92d2025e7280",
+      "paper_id": "1901.03860",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": 12
+    },
+    {
+      "question_id": "d9c6493e1c3d8d429d4ca608f5acf29e4e7c4c9b",
+      "paper_id": "1912.09713",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": 31
+    },
+    {
+      "question_id": "baeb6785077931e842079e9d0c9c9040947ffa4e",
+      "paper_id": "1809.07629",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": null
+    },
+    {
+      "question_id": "b0799e26152197aeb3aa3b11687a6cc9f6c31011",
+      "paper_id": "1910.03814",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": 12
+    },
+    {
+      "question_id": "cbf1137912a47262314c94d36ced3232d5fa1926",
+      "paper_id": "1912.02481",
+      "group": "far miss (evidence below rank 10)",
+      "best_gold_rank": null
+    }
+  ],
+  "labels": {
+    "labelled_by": "Claude (AI assistant), 2026-11-17",
+    "reviewed_by_author": false,
+    "counts": {
+      "wording mismatch": {
+        "near miss (evidence at rank 6-10)": 7,
+        "far miss (evidence below rank 10)": 8
+      },
+      "outscored by a distractor": {
+        "near miss (evidence at rank 6-10)": 7,
+        "far miss (evidence below rank 10)": 2
+      },
+      "slots taken by abstract or short lines": {
+        "near miss (evidence at rank 6-10)": 0,
+        "far miss (evidence below rank 10)": 0
+      },
+      "question too generic": {
+        "near miss (evidence at rank 6-10)": 1,
+        "far miss (evidence below rank 10)": 0
+      },
+      "needs several paragraphs": {
+        "near miss (evidence at rank 6-10)": 0,
+        "far miss (evidence below rank 10)": 1
+      },
+      "annotation questionable": {
+        "near miss (evidence at rank 6-10)": 5,
+        "far miss (evidence below rank 10)": 9
+      },
+      "other": {
+        "near miss (evidence at rank 6-10)": 0,
+        "far miss (evidence below rank 10)": 0
+      }
+    },
+    "borderline": {
+      "wording mismatch": 1,
+      "outscored by a distractor": 0,
+      "slots taken by abstract or short lines": 0,
+      "question too generic": 0,
+      "needs several paragraphs": 0,
+      "annotation questionable": 3,
+      "other": 0
+    },
+    "group_sizes": {
+      "near miss (evidence at rank 6-10)": 400,
+      "far miss (evidence below rank 10)": 673
+    },
+    "estimated_share_of_all_misses": {
+      "wording mismatch": {
+        "estimate": 0.3813606710158434,
+        "ci95": [
+          0.2313606710158434,
+          0.55
+        ]
+      },
+      "outscored by a distractor": {
+        "estimate": 0.19319664492078284,
+        "ci95": [
+          0.08727865796831313,
+          0.3245573159366263
+        ]
+      },
+      "slots taken by abstract or short lines": {
+        "estimate": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "question too generic": {
+        "estimate": 0.01863932898415657,
+        "ci95": [
+          0.0,
+          0.05591798695246971
+        ]
+      },
+      "needs several paragraphs": {
+        "estimate": 0.03136067101584343,
+        "ci95": [
+          0.0,
+          0.09408201304753028
+        ]
+      },
+      "annotation questionable": {
+        "estimate": 0.37544268406337367,
+        "ci95": [
+          0.2313606710158434,
+          0.5322460391425908
+        ]
+      },
+      "other": {
+        "estimate": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      }
+    }
+  }
+}

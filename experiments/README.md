@@ -7,6 +7,8 @@ One folder per experiment, named `<date it was set up>_<short name>`.
 | `config.json` | hand | What to run: split, retrieval method with every parameter, cut-offs, bootstrap settings |
 | `results.json` | `scripts/evaluate_retrieval.py` | Metrics with intervals and counts. Depends only on code, data and config |
 | `run.json` | `scripts/evaluate_retrieval.py` | Git commit, data checksums, start time, speed |
+| `error_analysis.json`, `error_analysis.md` | `scripts/analyse_errors.py` | Optional. Where the misses are ranked, how they differ from hits, which misses were sampled for reading |
+| `error_labels.json` | hand | Optional. A category and a note for each sampled miss, with who labelled them and whether the author reviewed them |
 
 All experiments are summarised in [docs/results.md](../docs/results.md).
 
@@ -35,4 +37,10 @@ Rebuild the summary table:
 
 ```bash
 python scripts/summarise_results.py
+```
+
+Analyse the misses of a recorded experiment (stops if it does not reproduce the recorded number of misses):
+
+```bash
+python scripts/analyse_errors.py experiments/2026-11-15_bm25-baseline
 ```
