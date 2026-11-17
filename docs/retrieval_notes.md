@@ -189,3 +189,32 @@ Six of nine right. The two changes whose effect could not be computed in advance
 - **Anything about dev or test.** As before, these are train numbers with one annotator for most questions, and the changes were chosen on train.
 - **That every gain is real.** Three single changes were tested, so one could pass by chance; the lowest lower bound of the three Hit@5 intervals is +1.0 points, which makes that unlikely. Questions where a returned paragraph answers but was not marked are still counted as misses, as in the baseline.
 - **Cost.** Stemming makes retrieval slower, 0.83 ms per question for the combination against 0.57 ms, which does not matter at this scale.
+
+## Dense retrieval (planned 2026-11-17, before the run)
+
+The combined BM25 still misses four in ten train questions, and what remains of wording mismatch in the labelled sample is mostly different words for the same thing. Dense retrieval compares meaning instead of words: an embedding model turns the question and each paragraph into vectors, and the paper's paragraphs are ranked by cosine similarity to the question. Paragraph vectors do not depend on the question, so they are computed once per split and stored under `data/embeddings/` (not committed); only the question is embedded when it is asked.
+
+Experiment: [`2026-11-17_dense-qwen3`](../experiments/2026-11-17_dense-qwen3/), compared in pairs with [`2026-11-17_bm25-combined`](../experiments/2026-11-17_bm25-combined/).
+
+### Decisions
+
+1. **Model: [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B)** (Apache 2.0, 0.6 billion parameters, 1,024-dimensional vectors), pinned to revision `97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3`. Chosen over `bge-small-en-v1.5` (33 million parameters) for strength, at the cost of speed. The model runs as published: no custom code from the model repository.
+2. **Apple GPU (MPS), float32.** Measured once by hand on 512 random train paragraphs: 33 paragraphs per second on the GPU in float32, 74 in half precision, 7 on the CPU. GPU float32 vectors equal CPU float32 vectors (lowest cosine between the two 1.00000 on 128 paragraphs), so the record can be reproduced on a CPU, only more slowly; half precision would be twice as fast but gives slightly different vectors (lowest cosine 0.998 for bfloat16). Embedding the 47,770 train units takes about 25 minutes.
+3. **Paragraph text only.** Section headings helped BM25; for dense retrieval they would be a separate variant, one change at a time.
+4. **The abstract is left out of the ranking**, as for the combined BM25. Both methods fill the same five slots with body paragraphs, and the answer step will receive the abstract separately.
+5. **Question instruction.** The model expects queries to start with a one-sentence task description, and its card reports 1% to 5% better results with a task-specific one. Written once, not tuned: "Given a question about a scientific paper, retrieve the paragraphs of that paper that answer the question". Paragraphs get no instruction.
+6. **Length limit 1,024 tokens.** 6 train units are longer and are cut short; 84 exceed 512.
+7. **Left padding.** The model takes the vector of the last token, so short texts in a batch are padded on the left, as its card asks. Checked: a text gets the same vector alone and in a batch with a long text.
+8. **Stored vectors are checked.** Each stored vector carries a hash of its paragraph's text, and the store's folder name is derived from every setting that changes the numbers (model, revision, length limit, device, precision). A changed paragraph or setting is an error, not a silent reuse.
+9. **Paired comparison with the combined BM25**, as for the BM25 variants: interval of the difference from 1,000 resamples of papers (seed 0), questions gained and lost.
+10. **Reading after the run.** 20 questions that dense retrieval gets and BM25 misses, and 20 the other way round, drawn with seed 0, labelled by Claude (AI assistant) and reviewed by the author. Categories, fixed now:
+    - BM25 misses, dense hits: wording mismatch, outscored by a distractor, other (as in the error analysis).
+    - Dense misses, BM25 hits: *exact term* (the question hinges on a name, number, acronym or rare term that BM25 matches literally), *similar but not answering* (dense prefers paragraphs on the same topic that do not answer), *annotation questionable* (a returned paragraph answers but was not marked), *other*.
+
+### Prediction, written before the run
+
+Also stored in the experiment's `config.json`.
+
+- Better than the combined BM25: Hit@5 5 to 12 points higher (about 63% to 70%), with the interval of the difference above zero, and Recall@5 up by a similar amount.
+- Many questions move both ways: over 300 gained and over 150 lost, the losses mostly questions that hinge on an exact name, number or acronym.
+- Of the 10 labelled wording-mismatch misses that the combined BM25 still misses (questions 1, 3, 9, 13, 21, 26, 27, 28, 33, 37), at least 5 reach the top five.
