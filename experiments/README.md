@@ -8,6 +8,8 @@ One folder per experiment, named `<date it was set up>_<short name>`.
 | `results.json` | `scripts/evaluate_retrieval.py` | Metrics with intervals and counts. Depends only on code, data and config |
 | `run.json` | `scripts/evaluate_retrieval.py` | Git commit, data checksums, start time, speed |
 | `error_analysis.json`, `error_analysis.md` | `scripts/analyse_errors.py` | Optional. Where the misses are ranked, how they differ from hits, which misses were sampled for reading |
+| `disagreements.json`, `disagreements.md` | `scripts/sample_disagreements.py` | Optional. Where two methods disagree, a fixed sample of those questions, and the counts of any labels in `disagreement_labels.json` |
+| `disagreement_labels.json` | hand | Optional. Why the method that missed did so, for each sampled disagreement |
 | `error_labels.json` | hand | Optional. A category and a note for each sampled miss, with who labelled them and whether the author reviewed them |
 | `rank_changes.json`, `rank_changes.md` | `scripts/track_ranks.py` | Optional, in an experiment with labels. Where the evidence is ranked in each later experiment, and how the labelled misses moved |
 
