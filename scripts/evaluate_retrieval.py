@@ -119,6 +119,41 @@ def headline(results: dict) -> str:
     return "\n".join(lines)
 
 
+def packages(retriever: dict) -> dict:
+    """Versions of the libraries that can change this method's numbers."""
+    names = ["snowballstemmer"]
+    if retriever["method"] == "dense":
+        names += ["torch", "sentence-transformers", "transformers", "numpy"]
+    return {name: version(name) for name in names}
+
+
+def embedding_store(retriever: dict, split: str) -> dict | None:
+    """For dense retrieval: which stored paragraph vectors the run used."""
+    if retriever["method"] != "dense":
+        return None
+    from evidencerag import dense
+
+    parameters = {
+        k: v for k, v in retriever.items() if k not in ("method", "rank_abstract")
+    }
+    settings = dense.Settings(**parameters)
+    directory = dense.EMBEDDINGS_DIR / settings.store_name()
+    manifest = json.loads(
+        (directory / f"{split}.manifest.json").read_text(encoding="utf-8")
+    )
+    return {"directory": directory.as_posix()} | {
+        key: manifest[key]
+        for key in (
+            "built_at",
+            "git_commit",
+            "uncommitted_code_changes",
+            "corpus_sha256",
+            "units_truncated",
+            "seconds",
+        )
+    }
+
+
 def points(value: float) -> str:
     return f"{100 * value:+.1f}"
 
@@ -255,7 +290,7 @@ def main() -> None:
         **state,
         "python": platform.python_version(),
         "platform": platform.platform(),
-        "packages": {"snowballstemmer": version("snowballstemmer")},
+        "packages": packages(config["retriever"]),
         "data": {
             "qasper_version": VERSION,
             "corpus_file": corpus_path.name,
@@ -269,6 +304,9 @@ def main() -> None:
         "retrieval_ms_per_question": milliseconds(records),
         "per_question_output": per_question_path.as_posix(),
     }
+    store = embedding_store(config["retriever"], split)
+    if store is not None:
+        run["embeddings"] = store
     results_path.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     (args.experiment / "run.json").write_text(
         json.dumps(run, indent=2) + "\n", encoding="utf-8"

@@ -1,0 +1,422 @@
+{
+  "experiments": [
+    "2026-11-17_dense-qwen3",
+    "2026-11-17_bm25-combined"
+  ],
+  "split": "train",
+  "outcomes": {
+    "a only": 366,
+    "b only": 288,
+    "both": 940,
+    "neither": 504
+  },
+  "seed": 0,
+  "per_side": 20,
+  "sample": [
+    {
+      "question_id": "7aae4533dbf097992f23fb2e0574ec5c891ca236",
+      "paper_id": "1609.04186",
+      "side": "a only",
+      "rank_a": 1,
+      "rank_b": 7
+    },
+    {
+      "question_id": "8a7bd9579d2783bfa81e055a7a6ebc3935da9d20",
+      "paper_id": "1908.04917",
+      "side": "a only",
+      "rank_a": 2,
+      "rank_b": 11
+    },
+    {
+      "question_id": "0a8bc204a76041a25cee7e9f8e2af332a17da67a",
+      "paper_id": "1911.03350",
+      "side": "a only",
+      "rank_a": 3,
+      "rank_b": 6
+    },
+    {
+      "question_id": "4e4d377b140c149338446ba69737ea191c4328d9",
+      "paper_id": "1704.00177",
+      "side": "a only",
+      "rank_a": 4,
+      "rank_b": 8
+    },
+    {
+      "question_id": "a56fbe90d5d349336f94ef034ba0d46450525d19",
+      "paper_id": "2001.05672",
+      "side": "a only",
+      "rank_a": 2,
+      "rank_b": null
+    },
+    {
+      "question_id": "9ebb2adf92a0f8db99efddcade02a20a219ca7d9",
+      "paper_id": "2001.08051",
+      "side": "a only",
+      "rank_a": 3,
+      "rank_b": 6
+    },
+    {
+      "question_id": "8255f74cae1352e5acb2144fb857758dda69be02",
+      "paper_id": "1906.04571",
+      "side": "a only",
+      "rank_a": 1,
+      "rank_b": 7
+    },
+    {
+      "question_id": "5908d7fb6c48f975c5dfc5b19bb0765581df2b25",
+      "paper_id": "1912.13109",
+      "side": "a only",
+      "rank_a": 3,
+      "rank_b": 12
+    },
+    {
+      "question_id": "9a9338d0e74fd315af643335e733445031bd7656",
+      "paper_id": "1708.05592",
+      "side": "a only",
+      "rank_a": 1,
+      "rank_b": 10
+    },
+    {
+      "question_id": "70f9358dc01fd2db01a6b165e0b4e83e4a9141a7",
+      "paper_id": "1906.01840",
+      "side": "a only",
+      "rank_a": 2,
+      "rank_b": 26
+    },
+    {
+      "question_id": "c5ac07528cf99d353413c9d9ea61a1a699dd783e",
+      "paper_id": "1709.05404",
+      "side": "a only",
+      "rank_a": 1,
+      "rank_b": 6
+    },
+    {
+      "question_id": "43f86cd8aafe930ebb35ca919ada33b74b36c7dd",
+      "paper_id": "1909.02635",
+      "side": "a only",
+      "rank_a": 3,
+      "rank_b": 8
+    },
+    {
+      "question_id": "a45edc04277a458911086752af4f17405501230f",
+      "paper_id": "2002.06053",
+      "side": "a only",
+      "rank_a": 1,
+      "rank_b": 9
+    },
+    {
+      "question_id": "30b5e5293001f65d2fb9e4d1fdf4dc230e8cf320",
+      "paper_id": "1803.02839",
+      "side": "a only",
+      "rank_a": 3,
+      "rank_b": 11
+    },
+    {
+      "question_id": "57388bf2693d71eb966d42fa58ab66d7f595e55f",
+      "paper_id": "2001.01589",
+      "side": "a only",
+      "rank_a": 1,
+      "rank_b": 7
+    },
+    {
+      "question_id": "1af4d56eeaf74460ca2c621a2ad8a5d8dbac491c",
+      "paper_id": "1810.05334",
+      "side": "a only",
+      "rank_a": 1,
+      "rank_b": 10
+    },
+    {
+      "question_id": "d32b6ac003cfe6277f8c2eebc7540605a60a3904",
+      "paper_id": "1611.01400",
+      "side": "a only",
+      "rank_a": 1,
+      "rank_b": 7
+    },
+    {
+      "question_id": "4d4550533edb19c38cb876b1640e62e34e2b88e0",
+      "paper_id": "2004.01670",
+      "side": "a only",
+      "rank_a": 4,
+      "rank_b": 18
+    },
+    {
+      "question_id": "ac148fb921cce9c8e7b559bba36e54b63ef86350",
+      "paper_id": "1908.08566",
+      "side": "a only",
+      "rank_a": 1,
+      "rank_b": 7
+    },
+    {
+      "question_id": "fbb85cbd41de6d2818e77e8f8d4b91e431931faa",
+      "paper_id": "1611.01400",
+      "side": "a only",
+      "rank_a": 4,
+      "rank_b": 24
+    },
+    {
+      "question_id": "4b8257cdd9a60087fa901da1f4250e7d910896df",
+      "paper_id": "2001.00137",
+      "side": "b only",
+      "rank_a": 14,
+      "rank_b": 4
+    },
+    {
+      "question_id": "9174aded45bc36915f2e2adb6f352f3c7d9ada8b",
+      "paper_id": "2003.08529",
+      "side": "b only",
+      "rank_a": 9,
+      "rank_b": 3
+    },
+    {
+      "question_id": "32c149574edf07b1a96d7f6bc49b95081de1abd2",
+      "paper_id": "2001.09332",
+      "side": "b only",
+      "rank_a": 6,
+      "rank_b": 2
+    },
+    {
+      "question_id": "26b5c090f72f6d51e5d9af2e470d06b2d7fc4a98",
+      "paper_id": "1806.00722",
+      "side": "b only",
+      "rank_a": 6,
+      "rank_b": 5
+    },
+    {
+      "question_id": "96c20af8bbef435d0d534d10c42ae15ff2f926f8",
+      "paper_id": "1911.01188",
+      "side": "b only",
+      "rank_a": 8,
+      "rank_b": 5
+    },
+    {
+      "question_id": "d71cb7f3aa585e256ca14eebdc358edfc3a9539c",
+      "paper_id": "1909.13362",
+      "side": "b only",
+      "rank_a": 13,
+      "rank_b": 3
+    },
+    {
+      "question_id": "ffa4d4bfb226382ca4ecde65ecdc44a3d9e0ce81",
+      "paper_id": "2003.10816",
+      "side": "b only",
+      "rank_a": 15,
+      "rank_b": 1
+    },
+    {
+      "question_id": "330f2cdeab689670b68583fc4125f5c0b26615a8",
+      "paper_id": "1808.05902",
+      "side": "b only",
+      "rank_a": 17,
+      "rank_b": 5
+    },
+    {
+      "question_id": "a3c6acf900126bc9bd9c50ce99041ea00761da6a",
+      "paper_id": "1811.08048",
+      "side": "b only",
+      "rank_a": 10,
+      "rank_b": 3
+    },
+    {
+      "question_id": "c0122190119027dc3eb51f0d4b4483d2dbedc696",
+      "paper_id": "1910.05608",
+      "side": "b only",
+      "rank_a": 7,
+      "rank_b": 4
+    },
+    {
+      "question_id": "928828544e38fe26c53d81d1b9c70a9fb1cc3feb",
+      "paper_id": "2003.12218",
+      "side": "b only",
+      "rank_a": 7,
+      "rank_b": 1
+    },
+    {
+      "question_id": "5ea87432b9166d6a4ab8806599cd2b1f9178622f",
+      "paper_id": "1904.04055",
+      "side": "b only",
+      "rank_a": 10,
+      "rank_b": 3
+    },
+    {
+      "question_id": "fc29bb14f251f18862c100e0d3cd1396e8f2c3a1",
+      "paper_id": "1910.05456",
+      "side": "b only",
+      "rank_a": 7,
+      "rank_b": 5
+    },
+    {
+      "question_id": "da4d25dd9de09d16168788bb02ad600f5b0b3ba4",
+      "paper_id": "1908.08593",
+      "side": "b only",
+      "rank_a": 6,
+      "rank_b": 2
+    },
+    {
+      "question_id": "c4a6b727769328333bb48d59d3fc4036a084875d",
+      "paper_id": "1808.09920",
+      "side": "b only",
+      "rank_a": 11,
+      "rank_b": 2
+    },
+    {
+      "question_id": "ec8043290356fcb871c2f5d752a9fe93a94c2f71",
+      "paper_id": "2003.06279",
+      "side": "b only",
+      "rank_a": 20,
+      "rank_b": 1
+    },
+    {
+      "question_id": "79620a2b4b121b6d3edd0f7b1d4a8cc7ada0b516",
+      "paper_id": "1911.11951",
+      "side": "b only",
+      "rank_a": 6,
+      "rank_b": 4
+    },
+    {
+      "question_id": "212977344f4bf2ae8f060bdac0317db2d1801724",
+      "paper_id": "2002.02427",
+      "side": "b only",
+      "rank_a": 14,
+      "rank_b": 5
+    },
+    {
+      "question_id": "f9de9ddea0c70630b360167354004ab8cbfff041",
+      "paper_id": "1909.00324",
+      "side": "b only",
+      "rank_a": 48,
+      "rank_b": 3
+    },
+    {
+      "question_id": "07d7652ad4a0ec92e6b44847a17c378b0d9f57f5",
+      "paper_id": "1905.11901",
+      "side": "b only",
+      "rank_a": 19,
+      "rank_b": 5
+    }
+  ],
+  "labels": {
+    "labelled_by": "Claude (AI assistant), 2026-11-17",
+    "reviewed_by_author": false,
+    "sides": {
+      "a only": {
+        "wording mismatch": {
+          "count": 11,
+          "borderline": 1,
+          "questions": [
+            1,
+            2,
+            5,
+            8,
+            9,
+            10,
+            12,
+            13,
+            16,
+            19,
+            20
+          ],
+          "share": 0.55,
+          "ci95": [
+            0.35,
+            0.8
+          ]
+        },
+        "outscored by a distractor": {
+          "count": 8,
+          "borderline": 1,
+          "questions": [
+            3,
+            4,
+            6,
+            7,
+            11,
+            14,
+            15,
+            17
+          ],
+          "share": 0.4,
+          "ci95": [
+            0.2,
+            0.6
+          ]
+        },
+        "other": {
+          "count": 1,
+          "borderline": 0,
+          "questions": [
+            18
+          ],
+          "share": 0.05,
+          "ci95": [
+            0.0,
+            0.15
+          ]
+        }
+      },
+      "b only": {
+        "exact term": {
+          "count": 0,
+          "borderline": 0,
+          "questions": [],
+          "share": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "similar but not answering": {
+          "count": 10,
+          "borderline": 2,
+          "questions": [
+            21,
+            24,
+            30,
+            31,
+            32,
+            34,
+            35,
+            36,
+            38,
+            40
+          ],
+          "share": 0.5,
+          "ci95": [
+            0.3,
+            0.75
+          ]
+        },
+        "annotation questionable": {
+          "count": 10,
+          "borderline": 5,
+          "questions": [
+            22,
+            23,
+            25,
+            26,
+            27,
+            28,
+            29,
+            33,
+            37,
+            39
+          ],
+          "share": 0.5,
+          "ci95": [
+            0.25,
+            0.7
+          ]
+        },
+        "other": {
+          "count": 0,
+          "borderline": 0,
+          "questions": [],
+          "share": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    }
+  }
+}

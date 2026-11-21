@@ -1,0 +1,327 @@
+{
+  "labelled_by": "Claude (AI assistant), 2026-11-17",
+  "reviewed_by_author": false,
+  "how": "Each question was read with its answers, its evidence paragraphs and both top-five lists. One category per question: why the method that missed did so, from the categories fixed before the run (docs/retrieval_notes.md). 'borderline' marks a label the labeller was unsure of.",
+  "labels": [
+    {
+      "number": 1,
+      "question_id": "7aae4533dbf097992f23fb2e0574ec5c891ca236",
+      "side": "dense hits, BM25 misses",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "Asks which dataset; the evidence says 'the data from the NIST2008 ... Campaign' and never 'dataset'. BM25 ranks paragraphs that contain 'dataset' or 'corpus'."
+    },
+    {
+      "number": 2,
+      "question_id": "8a7bd9579d2783bfa81e055a7a6ebc3935da9d20",
+      "side": "dense hits, BM25 misses",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "Asks for the previous state of the art; the evidence lists the compared methods (WAS, LipCH-Net-seq) without saying 'state of the art' or 'previous'."
+    },
+    {
+      "number": 3,
+      "question_id": "0a8bc204a76041a25cee7e9f8e2af332a17da67a",
+      "side": "dense hits, BM25 misses",
+      "category": "outscored by a distractor",
+      "borderline": false,
+      "note": "The evidence shares 'metrics', but BM25's top paragraphs match the question's phrasing words 'authors' and 'investigate', which are rarer in this paper."
+    },
+    {
+      "number": 4,
+      "question_id": "4e4d377b140c149338446ba69737ea191c4328d9",
+      "side": "dense hits, BM25 misses",
+      "category": "outscored by a distractor",
+      "borderline": true,
+      "note": "The evidence text says 'ACL Anthology Reference Corpus'; 'dataset' is only in its heading, while the test-set paragraphs repeat 'dataset' many times. Wording mismatch also applies."
+    },
+    {
+      "number": 5,
+      "question_id": "a56fbe90d5d349336f94ef034ba0d46450525d19",
+      "side": "dense hits, BM25 misses",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "'DCGs' and 'DCG' are different tokens even after stemming, and the evidence has no other question word, so BM25 never returns it."
+    },
+    {
+      "number": 6,
+      "question_id": "9ebb2adf92a0f8db99efddcade02a20a219ca7d9",
+      "side": "dense hits, BM25 misses",
+      "category": "outscored by a distractor",
+      "borderline": false,
+      "note": "The evidence shares 'score' and 'proficiency' but is outscored by paragraphs that repeat them; 'calculated' is 'computed by summing' in the evidence."
+    },
+    {
+      "number": 7,
+      "question_id": "8255f74cae1352e5acb2144fb857758dda69be02",
+      "side": "dense hits, BM25 misses",
+      "category": "outscored by a distractor",
+      "borderline": false,
+      "note": "'grammaticality' and 'grammatical' share a stem, but paragraphs repeating 'measure' and 'log ratio' about gender stereotyping rank higher."
+    },
+    {
+      "number": 8,
+      "question_id": "5908d7fb6c48f975c5dfc5b19bb0765581df2b25",
+      "side": "dense hits, BM25 misses",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "Asks how big the dataset is; the evidence gives counts of rows and messages. 'dataset' is common in this paper and 'big' has no counterpart."
+    },
+    {
+      "number": 9,
+      "question_id": "9a9338d0e74fd315af643335e733445031bd7656",
+      "side": "dense hits, BM25 misses",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "Asks which dataset; the evidence names the 'AMI IHM meeting corpus'. 'dataset' versus 'corpus'."
+    },
+    {
+      "number": 10,
+      "question_id": "70f9358dc01fd2db01a6b165e0b4e83e4a9141a7",
+      "side": "dense hits, BM25 misses",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "Asks what they compare against; the evidence says 'evaluated our model along with the following strong baselines'. 'embeddings' is in almost every paragraph."
+    },
+    {
+      "number": 11,
+      "question_id": "c5ac07528cf99d353413c9d9ea61a1a699dd783e",
+      "side": "dense hits, BM25 misses",
+      "category": "outscored by a distractor",
+      "borderline": false,
+      "note": "The conclusion contains 'very simple feature sets' and 'used', matching the question's words better than the evidence that names the features."
+    },
+    {
+      "number": 12,
+      "question_id": "43f86cd8aafe930ebb35ca919ada33b74b36c7dd",
+      "side": "dense hits, BM25 misses",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "'restructured' and 'structuring' stem differently (restructur, structur); only 'input' is shared, and it is common."
+    },
+    {
+      "number": 13,
+      "question_id": "a45edc04277a458911086752af4f17405501230f",
+      "side": "dense hits, BM25 misses",
+      "category": "wording mismatch",
+      "borderline": true,
+      "note": "Asks whether datasets are publicly available; the evidence speaks of sharing datasets on GitHub and FAIR principles. Paragraphs with 'publicly available' rank higher."
+    },
+    {
+      "number": 14,
+      "question_id": "30b5e5293001f65d2fb9e4d1fdf4dc230e8cf320",
+      "side": "dense hits, BM25 misses",
+      "category": "outscored by a distractor",
+      "borderline": false,
+      "note": "The evidence and the top two BM25 results all contain 'text classification'; the evidence is long and the others are shorter."
+    },
+    {
+      "number": 15,
+      "question_id": "57388bf2693d71eb966d42fa58ab66d7f595e55f",
+      "side": "dense hits, BM25 misses",
+      "category": "outscored by a distractor",
+      "borderline": false,
+      "note": "Other paragraphs contain the exact phrase 'morphology knowledge'; the evidence describes the method without it."
+    },
+    {
+      "number": 16,
+      "question_id": "1af4d56eeaf74460ca2c621a2ad8a5d8dbac491c",
+      "side": "dense hits, BM25 misses",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "Asks about a crowdsourcing platform; the evidence says the summaries were created manually by two native speakers."
+    },
+    {
+      "number": 17,
+      "question_id": "d32b6ac003cfe6277f8c2eebc7540605a60a3904",
+      "side": "dense hits, BM25 misses",
+      "category": "outscored by a distractor",
+      "borderline": false,
+      "note": "The evidence shares 'baselines', but other paragraphs repeat 'baseline' more often relative to their length."
+    },
+    {
+      "number": 18,
+      "question_id": "4d4550533edb19c38cb876b1640e62e34e2b88e0",
+      "side": "dense hits, BM25 misses",
+      "category": "other",
+      "borderline": false,
+      "note": "Two paragraphs in BM25's top five also name the website hatespeechdata.com but are not marked: an annotation issue on BM25's side, not a retrieval failure."
+    },
+    {
+      "number": 19,
+      "question_id": "ac148fb921cce9c8e7b559bba36e54b63ef86350",
+      "side": "dense hits, BM25 misses",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "Asks which dataset is used for evaluation; the evidence says 'we validate our approach on the Gigaword corpus' and 'test performance'."
+    },
+    {
+      "number": 20,
+      "question_id": "fbb85cbd41de6d2818e77e8f8d4b91e431931faa",
+      "side": "dense hits, BM25 misses",
+      "category": "wording mismatch",
+      "borderline": false,
+      "note": "'crowdsourcing' is one token, 'crowd-sourcing' in the evidence is two, and 'platform' does not occur; the marked answer is that authors were asked directly."
+    },
+    {
+      "number": 21,
+      "question_id": "4b8257cdd9a60087fa901da1f4250e7d910896df",
+      "side": "BM25 hits, dense misses",
+      "category": "similar but not answering",
+      "borderline": false,
+      "note": "Dense ranks paragraphs that mention incorrect words or sentences (contributions, training setup); none defines them as the introduction does."
+    },
+    {
+      "number": 22,
+      "question_id": "9174aded45bc36915f2e2adb6f352f3c7d9ada8b",
+      "side": "BM25 hits, dense misses",
+      "category": "annotation questionable",
+      "borderline": false,
+      "note": "Dense rank 4 ('We down-sampled SST-2 and Snips training sets') names both datasets that are the answer."
+    },
+    {
+      "number": 23,
+      "question_id": "32c149574edf07b1a96d7f6bc49b95081de1abd2",
+      "side": "BM25 hits, dense misses",
+      "category": "annotation questionable",
+      "borderline": true,
+      "note": "Yes/no question; the conclusion in dense's top five reports a performance increase over two other models, which implies an evaluation."
+    },
+    {
+      "number": 24,
+      "question_id": "26b5c090f72f6d51e5d9af2e470d06b2d7fc4a98",
+      "side": "BM25 hits, dense misses",
+      "category": "similar but not answering",
+      "borderline": true,
+      "note": "Dense prefers the ablation-model paragraph that mentions BASE-4L without describing it; the evidence is at rank 6."
+    },
+    {
+      "number": 25,
+      "question_id": "96c20af8bbef435d0d534d10c42ae15ff2f926f8",
+      "side": "BM25 hits, dense misses",
+      "category": "annotation questionable",
+      "borderline": true,
+      "note": "Dense rank 1 names the two effects (shining through and explicitation) as the focus of the analysis, though as an expectation rather than a finding."
+    },
+    {
+      "number": 26,
+      "question_id": "d71cb7f3aa585e256ca14eebdc358edfc3a9539c",
+      "side": "BM25 hits, dense misses",
+      "category": "annotation questionable",
+      "borderline": true,
+      "note": "The conclusion in dense's top five says the proposed model performs at or near the state of the art; the marked answer reads the question as the prior state of the art."
+    },
+    {
+      "number": 27,
+      "question_id": "ffa4d4bfb226382ca4ecde65ecdc44a3d9e0ce81",
+      "side": "BM25 hits, dense misses",
+      "category": "annotation questionable",
+      "borderline": false,
+      "note": "Dense rank 5 (introduction) names paraphrase identification as one of the two tasks studied."
+    },
+    {
+      "number": 28,
+      "question_id": "330f2cdeab689670b68583fc4125f5c0b26615a8",
+      "side": "BM25 hits, dense misses",
+      "category": "annotation questionable",
+      "borderline": false,
+      "note": "Dense rank 5 says the proposed model outperforms all the other approaches, the same kind of advantage as the marked evidence."
+    },
+    {
+      "number": 29,
+      "question_id": "a3c6acf900126bc9bd9c50ce99041ea00761da6a",
+      "side": "BM25 hits, dense misses",
+      "category": "annotation questionable",
+      "borderline": true,
+      "note": "Dense's top five includes the related-work paragraph saying the logical forms are obtained indirectly from workers, a summary of the marked procedure."
+    },
+    {
+      "number": 30,
+      "question_id": "c0122190119027dc3eb51f0d4b4483d2dbedc696",
+      "side": "BM25 hits, dense misses",
+      "category": "similar but not answering",
+      "borderline": false,
+      "note": "Dense returns the conclusion and error-analysis paragraphs about classification difficulty; none names the classifiers."
+    },
+    {
+      "number": 31,
+      "question_id": "928828544e38fe26c53d81d1b9c70a9fb1cc3feb",
+      "side": "BM25 hits, dense misses",
+      "category": "similar but not answering",
+      "borderline": false,
+      "note": "Dense returns the conclusion and metadata paragraphs about the CORD-19-NER dataset; none gives its size."
+    },
+    {
+      "number": 32,
+      "question_id": "5ea87432b9166d6a4ab8806599cd2b1f9178622f",
+      "side": "BM25 hits, dense misses",
+      "category": "similar but not answering",
+      "borderline": false,
+      "note": "Dense returns experiment-setup paragraphs; the evidence is the 'Conclusions' paragraph, which BM25 finds through its heading."
+    },
+    {
+      "number": 33,
+      "question_id": "fc29bb14f251f18862c100e0d3cd1396e8f2c3a1",
+      "side": "BM25 hits, dense misses",
+      "category": "annotation questionable",
+      "borderline": false,
+      "note": "Dense's top five holds the conclusion and the English error analysis, which state the same finding about agglutinative languages as the marked Spanish and Zulu paragraphs."
+    },
+    {
+      "number": 34,
+      "question_id": "da4d25dd9de09d16168788bb02ad600f5b0b3ba4",
+      "side": "BM25 hits, dense misses",
+      "category": "similar but not answering",
+      "borderline": false,
+      "note": "Dense ranks the paragraph defining how heads were disabled; the results paragraph with single heads and whole layers is at rank 6."
+    },
+    {
+      "number": 35,
+      "question_id": "c4a6b727769328333bb48d59d3fc4036a084875d",
+      "side": "BM25 hits, dense misses",
+      "category": "similar but not answering",
+      "borderline": true,
+      "note": "Dense prefers paragraphs about Entity-GCN itself; rank 4 mentions the BiDAF baseline but not the full list. The evidence misspells the name as 'Enitity-GCN'."
+    },
+    {
+      "number": 36,
+      "question_id": "ec8043290356fcb871c2f5d752a9fe93a94c2f71",
+      "side": "BM25 hits, dense misses",
+      "category": "similar but not answering",
+      "borderline": false,
+      "note": "Dense returns paragraphs describing the word embedding methods used; the future-work paragraph is at rank 20."
+    },
+    {
+      "number": 37,
+      "question_id": "79620a2b4b121b6d3edd0f7b1d4a8cc7ada0b516",
+      "side": "BM25 hits, dense misses",
+      "category": "annotation questionable",
+      "borderline": false,
+      "note": "Dense rank 3 (conclusions) states the same claim as the evidence: the RoBERTa-based model is state of the art for stance detection."
+    },
+    {
+      "number": 38,
+      "question_id": "212977344f4bf2ae8f060bdac0317db2d1801724",
+      "side": "BM25 hits, dense misses",
+      "category": "similar but not answering",
+      "borderline": false,
+      "note": "Dense returns the motivation paragraphs on multicultural irony detection; neither they nor the evidence's finding is in its top five."
+    },
+    {
+      "number": 39,
+      "question_id": "f9de9ddea0c70630b360167354004ab8cbfff041",
+      "side": "BM25 hits, dense misses",
+      "category": "annotation questionable",
+      "borderline": true,
+      "note": "Dense's top five holds two baseline descriptions (IAN, ATAE-LSTM), aspect-based models the system is compared with; the one-line marked evidence is at rank 48."
+    },
+    {
+      "number": 40,
+      "question_id": "07d7652ad4a0ec92e6b44847a17c378b0d9f57f5",
+      "side": "BM25 hits, dense misses",
+      "category": "similar but not answering",
+      "borderline": false,
+      "note": "Dense returns general low-resource paragraphs and the conclusion; the result with the BLEU score is at rank 19."
+    }
+  ]
+}

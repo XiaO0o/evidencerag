@@ -117,11 +117,7 @@ def search_bm25(
       "Experiments ::: Datasets") in front of its text for scoring.
     """
     if not rank_abstract:
-        units = [
-            unit
-            for unit in units
-            if unit["paragraph_id"] != abstract_id(unit["paper_id"])
-        ]
+        units = without_abstract(units)
     index = BM25(
         [analyse(indexed_text(unit, index_section_names), stemmer) for unit in units],
         k1=k1,
@@ -149,13 +145,55 @@ def search_random(
     return _results(units, order, [0.0] * len(units))
 
 
+def without_abstract(units: list[dict]) -> list[dict]:
+    return [u for u in units if u["paragraph_id"] != abstract_id(u["paper_id"])]
+
+
+def search_dense(
+    units: list[dict],
+    question: str,
+    top_k: int = 5,
+    *,
+    model: str,
+    revision: str,
+    query_instruction: str,
+    max_length: int,
+    device: str = "cpu",
+    dtype: str = "float32",
+    rank_abstract: bool = True,
+) -> list[dict]:
+    """Rank the units of one paper by cosine similarity of their embeddings to the question's.
+
+    Every unit gets a score, so the result always has min(top_k, units) entries. Ties
+    keep the order of the paper. Paragraph vectors come from the store built by
+    `scripts/build_embeddings.py`; see `evidencerag.dense`.
+    """
+    from evidencerag import dense
+
+    if not rank_abstract:
+        units = without_abstract(units)
+    settings = dense.Settings(
+        model, revision, query_instruction, max_length, device, dtype
+    )
+    scores = dense.similarities(dense.get_backend(settings), units, question)
+    ranked = sorted(range(len(units)), key=lambda i: -scores[i])
+    return _results(units, ranked[:top_k], scores)
+
+
+def _load_dense(parameters: dict) -> None:
+    """Load the model and stored vectors before the first question, not during it."""
+    search_dense([], "", **parameters)
+
+
 @dataclass(frozen=True)
 class Method:
     function: Callable[..., list[dict]]
     required: frozenset[str]
-    # Options added after the first recorded experiments, with their allowed values.
-    # Each defaults to the earlier behaviour, so older configs still run unchanged.
+    # Options with their allowed values. For BM25 these were added after the first
+    # recorded experiments; each defaults to the earlier behaviour.
     options: dict[str, tuple] = field(default_factory=dict)
+    # Called once with the parameters when the retriever is built, to load models.
+    prepare: Callable[[dict], None] | None = None
 
 
 RETRIEVERS: dict[str, Method] = {
@@ -169,6 +207,16 @@ RETRIEVERS: dict[str, Method] = {
         },
     ),
     "random": Method(search_random, frozenset({"seed"})),
+    "dense": Method(
+        search_dense,
+        frozenset({"model", "revision", "query_instruction", "max_length"}),
+        {
+            "device": ("cpu", "mps", "cuda"),
+            "dtype": ("float32", "bfloat16", "float16"),
+            "rank_abstract": (True, False),
+        },
+        prepare=_load_dense,
+    ),
 }
 
 
@@ -203,6 +251,8 @@ def make_retriever(config: dict) -> Callable[..., list[dict]]:
                 f"option {name!r} must be one of {list(method.options[name])}, "
                 f"got {parameters[name]!r}"
             )
+    if method.prepare is not None:
+        method.prepare(parameters)
     return partial(method.function, **parameters)
 
 

@@ -363,6 +363,47 @@ def track(
     return {"questions": questions, "by_category": by_category}
 
 
+def outcomes(rows_a: list[dict], rows_b: list[dict]) -> dict[str, list[str]]:
+    """Question IDs by which of two runs put evidence in the top results."""
+    hit_b = {row["question_id"]: row["hit"] for row in rows_b}
+    if set(hit_b) != {row["question_id"] for row in rows_a}:
+        raise ValueError("the two runs must score the same questions")
+    groups = {"a only": [], "b only": [], "both": [], "neither": []}
+    for row in rows_a:
+        a, b = row["hit"], hit_b[row["question_id"]]
+        key = "both" if a and b else "a only" if a else "b only" if b else "neither"
+        groups[key].append(row["question_id"])
+    return {key: sorted(ids) for key, ids in groups.items()}
+
+
+def draw_disagreements(
+    rows_a: list[dict], rows_b: list[dict], per_side: int, seed: int
+) -> list[dict]:
+    """Choose questions to read: `per_side` hit only by a, and `per_side` hit only by b.
+
+    IDs are sorted before drawing, so the sample depends only on the seed.
+    """
+    groups = outcomes(rows_a, rows_b)
+    rank_a = {row["question_id"]: row["best_gold_rank"] for row in rows_a}
+    rank_b = {row["question_id"]: row["best_gold_rank"] for row in rows_b}
+    paper = {row["question_id"]: row["paper_id"] for row in rows_a}
+    rng = random.Random(seed)
+    sample = []
+    for side in ("a only", "b only"):
+        pool = groups[side]
+        for question_id in rng.sample(pool, min(per_side, len(pool))):
+            sample.append(
+                {
+                    "question_id": question_id,
+                    "paper_id": paper[question_id],
+                    "side": side,
+                    "rank_a": rank_a[question_id],
+                    "rank_b": rank_b[question_id],
+                }
+            )
+    return sample
+
+
 def estimate_shares(
     labels: dict[str, list[str]],
     group_sizes: dict[str, int],
