@@ -218,3 +218,56 @@ Also stored in the experiment's `config.json`.
 - Better than the combined BM25: Hit@5 5 to 12 points higher (about 63% to 70%), with the interval of the difference above zero, and Recall@5 up by a similar amount.
 - Many questions move both ways: over 300 gained and over 150 lost, the losses mostly questions that hinge on an exact name, number or acronym.
 - Of the 10 labelled wording-mismatch misses that the combined BM25 still misses (questions 1, 3, 9, 13, 21, 26, 27, 28, 33, 37), at least 5 reach the top five.
+
+### Results (run 2026-11-17)
+
+Paragraph vectors were built from commit `09f3932` in 22 minutes on the GPU (47,770 units, 6 truncated); the run was made from the same commit, and its config and prediction were committed before it. Record: [`2026-11-17_dense-qwen3`](../experiments/2026-11-17_dense-qwen3/).
+
+| Method | Hit@1 | Hit@5 | Hit@10 | Recall@5 | ms per question |
+| --- | --- | --- | --- | --- | --- |
+| BM25, combined (week 2) | 22.1% | 58.5% [56.4, 60.8] | 76.5% | 48.4% [46.4, 50.6] | 0.83 |
+| Dense, Qwen3-Embedding-0.6B | 27.1% | 62.2% [60.2, 64.5] | 79.6% | 52.5% [50.6, 54.7] | 20.9 |
+| Paired difference, dense minus BM25 | +5.0 [+2.8, +7.0] | **+3.7 [+1.3, +6.1]** | +3.0 [+1.0, +5.1] | +4.1 [+1.9, +6.3] | |
+
+Differences are in percentage points on the same 2,098 train questions. The time per question includes embedding the question on the GPU; paragraph vectors are read from the store.
+
+**Where the two disagree.** Both put evidence in the top five for 940 questions and both miss 504. Dense retrieval alone succeeds on 366 and BM25 alone on 288, so the two methods disagree on 654 questions, almost a third. A method that always chose the right one of the two would reach 76.0% Hit@5. Details: [`disagreements.md`](../experiments/2026-11-17_dense-qwen3/disagreements.md).
+
+#### Predictions against results
+
+| Prediction | Result | |
+| --- | --- | --- |
+| Hit@5 5 to 12 points above the combined BM25, about 63% to 70% | +3.7, 62.2% | wrong, gain overestimated |
+| Interval of the difference above zero | [+1.3, +6.1] | right |
+| Recall@5 up by a similar amount | +4.1 | right |
+| Over 300 questions gained and over 150 lost | 366 gained, 288 lost | right |
+| The losses mostly questions that hinge on an exact name, number or acronym | none of 20 read | wrong |
+| At least 5 of the 10 labelled wording-mismatch misses still missed by BM25 reach the top five | 6 (questions 1, 13, 21, 26, 33, 37) | right |
+
+#### Reading the disagreements
+
+40 questions, 20 from each side, drawn with seed 0 and labelled by Claude (AI assistant) with the categories fixed before the run; not yet reviewed by the author. Labels and a note per question: [`disagreement_labels.json`](../experiments/2026-11-17_dense-qwen3/disagreement_labels.json).
+
+| Side (questions in it) | Why the other method missed | Labelled | Of which borderline |
+| --- | --- | --- | --- |
+| Dense hits, BM25 misses (366) | wording mismatch | 11 | 1 |
+| | outscored by a distractor | 8 | 1 |
+| | other | 1 | 0 |
+| BM25 hits, dense misses (288) | exact term | 0 | 0 |
+| | similar but not answering | 10 | 2 |
+| | annotation questionable | 10 | 5 |
+
+#### What the numbers show
+
+1. **Dense retrieval is better than the combined BM25, by less than expected.** +3.7 points of Hit@5, with an interval clear of zero, and gains at every cut-off, larger in the first places (Hit@1 +5.0, Hit@3 +5.8) than at five or ten, so it also orders the first results better.
+2. **It wins where the error analysis said keyword matching fails.** Of the 20 questions only dense retrieval gets, 11 are wording mismatches (a question about a "dataset" answered by a paragraph about a "corpus" or "the data", in questions 1, 9 and 19) and 8 are distractor cases. Among the 40 labelled misses of the week-2 baseline, dense retrieval brings 22 into the top five against 14 for the combined BM25, including 8 of the 9 distractor cases. Question 28, different words for the same metric, moves from rank 76 to 34 but is still missed.
+3. **Its losses are not about exact terms.** None of the 20 questions that only BM25 gets hinged on a name, number or acronym, contrary to the prediction. Half are *similar but not answering*: dense retrieval returns paragraphs on the topic of the question (the method, the motivation, the experimental setup) instead of the one that answers it, for questions such as "What conclusions are drawn?" or "What classifier do they use?". Reading the question and a paragraph together, as a reranker does, is aimed at exactly this.
+4. **Half of its losses may not be losses.** In the other 10, a paragraph in dense retrieval's top five answers the question but was not marked (5 clearly, 5 borderline); on the other side this happened once in 20. This is the bias anticipated in the error analysis: a method that finds answers worded differently from the marked paragraph is under-credited by single-annotator labels. The +3.7 points are therefore more likely to understate than overstate the difference. This is a direction from 20 questions and one unreviewed labeller, not a correction to apply.
+5. **The two methods fail on different questions.** They disagree on a third of the questions, and the reasons differ: BM25 misses on wording, dense retrieval on topic-versus-answer. This is the case for combining their rankings, the next task.
+6. **The cost is acceptable.** Embedding the train paragraphs takes 22 minutes once; a question then takes 21 ms against under 1 ms for BM25, on a laptop GPU.
+
+#### What the numbers do not show
+
+- **Anything about dev or test**, as before. Dense retrieval was not tuned on train either: one model, one instruction, written before the run.
+- **That this model is the best choice.** Only one embedding model was run. A larger model, or section headings in the embedded text, would each be a separate experiment.
+- **Reviewed reading results.** The 40 labels are one AI labeller's reading; 9 are borderline.
