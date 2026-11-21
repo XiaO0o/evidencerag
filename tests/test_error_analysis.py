@@ -279,3 +279,41 @@ def test_track_labelled_misses_by_hand():
         "x": {"labelled": 2, "new": {"in_top_5": 1, "rank_improved": 2}},
         "y": {"labelled": 1, "new": {"in_top_5": 0, "rank_improved": 0}},
     }  # "z" has no labelled question and is left out
+
+
+def outcome_rows(hits):
+    return [
+        {
+            "question_id": qid,
+            "paper_id": "p",
+            "hit": hit,
+            "best_gold_rank": 1 if hit else 9,
+        }
+        for qid, hit in hits.items()
+    ]
+
+
+def test_outcomes_by_hand():
+    a = outcome_rows({"q1": True, "q2": True, "q3": False, "q4": False})
+    b = outcome_rows({"q1": True, "q2": False, "q3": True, "q4": False})
+    assert ea.outcomes(a, b) == {
+        "a only": ["q2"],
+        "b only": ["q3"],
+        "both": ["q1"],
+        "neither": ["q4"],
+    }
+    with pytest.raises(ValueError, match="same questions"):
+        ea.outcomes(a, b[:3])
+
+
+def test_draw_disagreements_takes_each_side_and_depends_only_on_the_seed():
+    hits_a = {f"q{i:02d}": i % 2 == 0 for i in range(40)}
+    hits_b = {f"q{i:02d}": i % 4 in (1, 2) for i in range(40)}
+    a, b = outcome_rows(hits_a), outcome_rows(hits_b)
+    sample = ea.draw_disagreements(a, b, per_side=3, seed=0)
+    groups = ea.outcomes(a, b)
+    assert [s["side"] for s in sample] == ["a only"] * 3 + ["b only"] * 3
+    assert all(s["question_id"] in groups[s["side"]] for s in sample)
+    assert sample == ea.draw_disagreements(list(reversed(a)), b, per_side=3, seed=0)
+    assert sample != ea.draw_disagreements(a, b, per_side=3, seed=1)
+    assert sample[0]["rank_a"] == 1 and sample[0]["rank_b"] == 9
