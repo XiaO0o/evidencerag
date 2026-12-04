@@ -5,7 +5,8 @@
     "2026-11-17_bm25-no-abstract",
     "2026-11-17_bm25-section-names",
     "2026-11-17_bm25-combined",
-    "2026-11-17_dense-qwen3"
+    "2026-11-17_dense-qwen3",
+    "2026-11-21_fusion-rrf"
   ],
   "split": "train",
   "buckets": {
@@ -50,6 +51,13 @@
       "11-20": 266,
       "21+": 163,
       "not returned": 0
+    },
+    "2026-11-21_fusion-rrf": {
+      "1-5": 1413,
+      "6-10": 339,
+      "11-20": 223,
+      "21+": 123,
+      "not returned": 0
     }
   },
   "tracked": {
@@ -64,7 +72,8 @@
           "2026-11-17_bm25-no-abstract": 5,
           "2026-11-17_bm25-section-names": 7,
           "2026-11-17_bm25-combined": 6,
-          "2026-11-17_dense-qwen3": 2
+          "2026-11-17_dense-qwen3": 2,
+          "2026-11-21_fusion-rrf": 1
         }
       },
       {
@@ -77,7 +86,8 @@
           "2026-11-17_bm25-no-abstract": 5,
           "2026-11-17_bm25-section-names": 6,
           "2026-11-17_bm25-combined": 1,
-          "2026-11-17_dense-qwen3": 1
+          "2026-11-17_dense-qwen3": 1,
+          "2026-11-21_fusion-rrf": 1
         }
       },
       {
@@ -90,7 +100,8 @@
           "2026-11-17_bm25-no-abstract": 8,
           "2026-11-17_bm25-section-names": 9,
           "2026-11-17_bm25-combined": 8,
-          "2026-11-17_dense-qwen3": 8
+          "2026-11-17_dense-qwen3": 8,
+          "2026-11-21_fusion-rrf": 8
         }
       },
       {
@@ -103,7 +114,8 @@
           "2026-11-17_bm25-no-abstract": 5,
           "2026-11-17_bm25-section-names": 7,
           "2026-11-17_bm25-combined": 5,
-          "2026-11-17_dense-qwen3": 4
+          "2026-11-17_dense-qwen3": 4,
+          "2026-11-21_fusion-rrf": 4
         }
       },
       {
@@ -116,7 +128,8 @@
           "2026-11-17_bm25-no-abstract": 6,
           "2026-11-17_bm25-section-names": 7,
           "2026-11-17_bm25-combined": 13,
-          "2026-11-17_dense-qwen3": 22
+          "2026-11-17_dense-qwen3": 22,
+          "2026-11-21_fusion-rrf": 16
         }
       },
       {
@@ -129,7 +142,8 @@
           "2026-11-17_bm25-no-abstract": 8,
           "2026-11-17_bm25-section-names": 11,
           "2026-11-17_bm25-combined": 13,
-          "2026-11-17_dense-qwen3": 2
+          "2026-11-17_dense-qwen3": 2,
+          "2026-11-21_fusion-rrf": 5
         }
       },
       {
@@ -142,7 +156,8 @@
           "2026-11-17_bm25-no-abstract": 7,
           "2026-11-17_bm25-section-names": 8,
           "2026-11-17_bm25-combined": 4,
-          "2026-11-17_dense-qwen3": 2
+          "2026-11-17_dense-qwen3": 2,
+          "2026-11-21_fusion-rrf": 3
         }
       },
       {
@@ -155,7 +170,8 @@
           "2026-11-17_bm25-no-abstract": 9,
           "2026-11-17_bm25-section-names": 9,
           "2026-11-17_bm25-combined": 12,
-          "2026-11-17_dense-qwen3": 2
+          "2026-11-17_dense-qwen3": 2,
+          "2026-11-21_fusion-rrf": 4
         }
       },
       {
@@ -168,7 +184,8 @@
           "2026-11-17_bm25-no-abstract": 8,
           "2026-11-17_bm25-section-names": 8,
           "2026-11-17_bm25-combined": 9,
-          "2026-11-17_dense-qwen3": 8
+          "2026-11-17_dense-qwen3": 8,
+          "2026-11-21_fusion-rrf": 6
         }
       },
       {
@@ -181,7 +198,8 @@
           "2026-11-17_bm25-no-abstract": 6,
           "2026-11-17_bm25-section-names": 7,
           "2026-11-17_bm25-combined": 4,
-          "2026-11-17_dense-qwen3": 1
+          "2026-11-17_dense-qwen3": 1,
+          "2026-11-21_fusion-rrf": 1
         }
       },
       {
@@ -194,7 +212,8 @@
           "2026-11-17_bm25-no-abstract": 5,
           "2026-11-17_bm25-section-names": 6,
           "2026-11-17_bm25-combined": 3,
-          "2026-11-17_dense-qwen3": 4
+          "2026-11-17_dense-qwen3": 4,
+          "2026-11-21_fusion-rrf": 3
         }
       },
       {
@@ -207,7 +226,8 @@
           "2026-11-17_bm25-no-abstract": 9,
           "2026-11-17_bm25-section-names": 8,
           "2026-11-17_bm25-combined": 4,
-          "2026-11-17_dense-qwen3": 1
+          "2026-11-17_dense-qwen3": 1,
+          "2026-11-21_fusion-rrf": 1
         }
       },
       {
@@ -220,7 +240,8 @@
           "2026-11-17_bm25-no-abstract": 7,
           "2026-11-17_bm25-section-names": 8,
           "2026-11-17_bm25-combined": 8,
-          "2026-11-17_dense-qwen3": 3
+          "2026-11-17_dense-qwen3": 3,
+          "2026-11-21_fusion-rrf": 2
         }
       },
       {
@@ -233,7 +254,8 @@
           "2026-11-17_bm25-no-abstract": 7,
           "2026-11-17_bm25-section-names": 5,
           "2026-11-17_bm25-combined": 4,
-          "2026-11-17_dense-qwen3": 6
+          "2026-11-17_dense-qwen3": 6,
+          "2026-11-21_fusion-rrf": 5
         }
       },
       {
@@ -246,7 +268,8 @@
           "2026-11-17_bm25-no-abstract": 4,
           "2026-11-17_bm25-section-names": 7,
           "2026-11-17_bm25-combined": 1,
-          "2026-11-17_dense-qwen3": 1
+          "2026-11-17_dense-qwen3": 1,
+          "2026-11-21_fusion-rrf": 1
         }
       },
       {
@@ -259,7 +282,8 @@
           "2026-11-17_bm25-no-abstract": 6,
           "2026-11-17_bm25-section-names": 7,
           "2026-11-17_bm25-combined": 6,
-          "2026-11-17_dense-qwen3": 6
+          "2026-11-17_dense-qwen3": 6,
+          "2026-11-21_fusion-rrf": 5
         }
       },
       {
@@ -272,7 +296,8 @@
           "2026-11-17_bm25-no-abstract": 6,
           "2026-11-17_bm25-section-names": 6,
           "2026-11-17_bm25-combined": 3,
-          "2026-11-17_dense-qwen3": 8
+          "2026-11-17_dense-qwen3": 8,
+          "2026-11-21_fusion-rrf": 4
         }
       },
       {
@@ -285,7 +310,8 @@
           "2026-11-17_bm25-no-abstract": 5,
           "2026-11-17_bm25-section-names": 6,
           "2026-11-17_bm25-combined": 3,
-          "2026-11-17_dense-qwen3": 10
+          "2026-11-17_dense-qwen3": 10,
+          "2026-11-21_fusion-rrf": 4
         }
       },
       {
@@ -298,7 +324,8 @@
           "2026-11-17_bm25-no-abstract": 8,
           "2026-11-17_bm25-section-names": 8,
           "2026-11-17_bm25-combined": 10,
-          "2026-11-17_dense-qwen3": 22
+          "2026-11-17_dense-qwen3": 22,
+          "2026-11-21_fusion-rrf": 12
         }
       },
       {
@@ -311,7 +338,8 @@
           "2026-11-17_bm25-no-abstract": 7,
           "2026-11-17_bm25-section-names": 2,
           "2026-11-17_bm25-combined": 6,
-          "2026-11-17_dense-qwen3": 4
+          "2026-11-17_dense-qwen3": 4,
+          "2026-11-21_fusion-rrf": 3
         }
       },
       {
@@ -324,7 +352,8 @@
           "2026-11-17_bm25-no-abstract": 13,
           "2026-11-17_bm25-section-names": 14,
           "2026-11-17_bm25-combined": 6,
-          "2026-11-17_dense-qwen3": 2
+          "2026-11-17_dense-qwen3": 2,
+          "2026-11-21_fusion-rrf": 3
         }
       },
       {
@@ -337,7 +366,8 @@
           "2026-11-17_bm25-no-abstract": 17,
           "2026-11-17_bm25-section-names": 18,
           "2026-11-17_bm25-combined": 5,
-          "2026-11-17_dense-qwen3": 12
+          "2026-11-17_dense-qwen3": 12,
+          "2026-11-21_fusion-rrf": 6
         }
       },
       {
@@ -350,7 +380,8 @@
           "2026-11-17_bm25-no-abstract": 11,
           "2026-11-17_bm25-section-names": 10,
           "2026-11-17_bm25-combined": 1,
-          "2026-11-17_dense-qwen3": 4
+          "2026-11-17_dense-qwen3": 4,
+          "2026-11-21_fusion-rrf": 1
         }
       },
       {
@@ -363,7 +394,8 @@
           "2026-11-17_bm25-no-abstract": 9,
           "2026-11-17_bm25-section-names": 15,
           "2026-11-17_bm25-combined": 16,
-          "2026-11-17_dense-qwen3": 2
+          "2026-11-17_dense-qwen3": 2,
+          "2026-11-21_fusion-rrf": 6
         }
       },
       {
@@ -376,7 +408,8 @@
           "2026-11-17_bm25-no-abstract": 16,
           "2026-11-17_bm25-section-names": 20,
           "2026-11-17_bm25-combined": 26,
-          "2026-11-17_dense-qwen3": 9
+          "2026-11-17_dense-qwen3": 9,
+          "2026-11-21_fusion-rrf": 19
         }
       },
       {
@@ -389,7 +422,8 @@
           "2026-11-17_bm25-no-abstract": 12,
           "2026-11-17_bm25-section-names": 8,
           "2026-11-17_bm25-combined": 7,
-          "2026-11-17_dense-qwen3": 5
+          "2026-11-17_dense-qwen3": 5,
+          "2026-11-21_fusion-rrf": 3
         }
       },
       {
@@ -402,7 +436,8 @@
           "2026-11-17_bm25-no-abstract": 27,
           "2026-11-17_bm25-section-names": 30,
           "2026-11-17_bm25-combined": 29,
-          "2026-11-17_dense-qwen3": 17
+          "2026-11-17_dense-qwen3": 17,
+          "2026-11-21_fusion-rrf": 23
         }
       },
       {
@@ -415,7 +450,8 @@
           "2026-11-17_bm25-no-abstract": 70,
           "2026-11-17_bm25-section-names": 74,
           "2026-11-17_bm25-combined": 76,
-          "2026-11-17_dense-qwen3": 34
+          "2026-11-17_dense-qwen3": 34,
+          "2026-11-21_fusion-rrf": 56
         }
       },
       {
@@ -428,7 +464,8 @@
           "2026-11-17_bm25-no-abstract": 16,
           "2026-11-17_bm25-section-names": 17,
           "2026-11-17_bm25-combined": 17,
-          "2026-11-17_dense-qwen3": 2
+          "2026-11-17_dense-qwen3": 2,
+          "2026-11-21_fusion-rrf": 8
         }
       },
       {
@@ -441,7 +478,8 @@
           "2026-11-17_bm25-no-abstract": 22,
           "2026-11-17_bm25-section-names": 24,
           "2026-11-17_bm25-combined": 6,
-          "2026-11-17_dense-qwen3": 6
+          "2026-11-17_dense-qwen3": 6,
+          "2026-11-21_fusion-rrf": 4
         }
       },
       {
@@ -454,7 +492,8 @@
           "2026-11-17_bm25-no-abstract": 19,
           "2026-11-17_bm25-section-names": 20,
           "2026-11-17_bm25-combined": 2,
-          "2026-11-17_dense-qwen3": 20
+          "2026-11-17_dense-qwen3": 20,
+          "2026-11-21_fusion-rrf": 10
         }
       },
       {
@@ -467,7 +506,8 @@
           "2026-11-17_bm25-no-abstract": 14,
           "2026-11-17_bm25-section-names": 14,
           "2026-11-17_bm25-combined": 10,
-          "2026-11-17_dense-qwen3": 3
+          "2026-11-17_dense-qwen3": 3,
+          "2026-11-21_fusion-rrf": 6
         }
       },
       {
@@ -480,7 +520,8 @@
           "2026-11-17_bm25-no-abstract": 13,
           "2026-11-17_bm25-section-names": 14,
           "2026-11-17_bm25-combined": 7,
-          "2026-11-17_dense-qwen3": 1
+          "2026-11-17_dense-qwen3": 1,
+          "2026-11-21_fusion-rrf": 2
         }
       },
       {
@@ -493,7 +534,8 @@
           "2026-11-17_bm25-no-abstract": 18,
           "2026-11-17_bm25-section-names": 19,
           "2026-11-17_bm25-combined": 14,
-          "2026-11-17_dense-qwen3": 11
+          "2026-11-17_dense-qwen3": 11,
+          "2026-11-21_fusion-rrf": 13
         }
       },
       {
@@ -506,7 +548,8 @@
           "2026-11-17_bm25-no-abstract": 12,
           "2026-11-17_bm25-section-names": 11,
           "2026-11-17_bm25-combined": 8,
-          "2026-11-17_dense-qwen3": 8
+          "2026-11-17_dense-qwen3": 8,
+          "2026-11-21_fusion-rrf": 6
         }
       },
       {
@@ -519,7 +562,8 @@
           "2026-11-17_bm25-no-abstract": 11,
           "2026-11-17_bm25-section-names": 14,
           "2026-11-17_bm25-combined": 13,
-          "2026-11-17_dense-qwen3": 9
+          "2026-11-17_dense-qwen3": 9,
+          "2026-11-21_fusion-rrf": 12
         }
       },
       {
@@ -532,7 +576,8 @@
           "2026-11-17_bm25-no-abstract": 29,
           "2026-11-17_bm25-section-names": 15,
           "2026-11-17_bm25-combined": 7,
-          "2026-11-17_dense-qwen3": 4
+          "2026-11-17_dense-qwen3": 4,
+          "2026-11-21_fusion-rrf": 4
         }
       },
       {
@@ -545,7 +590,8 @@
           "2026-11-17_bm25-no-abstract": null,
           "2026-11-17_bm25-section-names": null,
           "2026-11-17_bm25-combined": 3,
-          "2026-11-17_dense-qwen3": 1
+          "2026-11-17_dense-qwen3": 1,
+          "2026-11-21_fusion-rrf": 1
         }
       },
       {
@@ -558,7 +604,8 @@
           "2026-11-17_bm25-no-abstract": 11,
           "2026-11-17_bm25-section-names": 10,
           "2026-11-17_bm25-combined": 8,
-          "2026-11-17_dense-qwen3": 3
+          "2026-11-17_dense-qwen3": 3,
+          "2026-11-21_fusion-rrf": 4
         }
       },
       {
@@ -571,7 +618,8 @@
           "2026-11-17_bm25-no-abstract": null,
           "2026-11-17_bm25-section-names": null,
           "2026-11-17_bm25-combined": null,
-          "2026-11-17_dense-qwen3": 11
+          "2026-11-17_dense-qwen3": 11,
+          "2026-11-21_fusion-rrf": 46
         }
       }
     ],
@@ -597,6 +645,10 @@
         "2026-11-17_dense-qwen3": {
           "in_top_5": 8,
           "rank_improved": 12
+        },
+        "2026-11-21_fusion-rrf": {
+          "in_top_5": 10,
+          "rank_improved": 15
         }
       },
       "outscored by a distractor": {
@@ -618,6 +670,10 @@
           "rank_improved": 6
         },
         "2026-11-17_dense-qwen3": {
+          "in_top_5": 8,
+          "rank_improved": 8
+        },
+        "2026-11-21_fusion-rrf": {
           "in_top_5": 8,
           "rank_improved": 8
         }
@@ -643,6 +699,10 @@
         "2026-11-17_dense-qwen3": {
           "in_top_5": 1,
           "rank_improved": 1
+        },
+        "2026-11-21_fusion-rrf": {
+          "in_top_5": 1,
+          "rank_improved": 1
         }
       },
       "needs several paragraphs": {
@@ -666,6 +726,10 @@
         "2026-11-17_dense-qwen3": {
           "in_top_5": 1,
           "rank_improved": 1
+        },
+        "2026-11-21_fusion-rrf": {
+          "in_top_5": 0,
+          "rank_improved": 1
         }
       },
       "annotation questionable": {
@@ -688,6 +752,10 @@
         },
         "2026-11-17_dense-qwen3": {
           "in_top_5": 4,
+          "rank_improved": 12
+        },
+        "2026-11-21_fusion-rrf": {
+          "in_top_5": 5,
           "rank_improved": 12
         }
       }
