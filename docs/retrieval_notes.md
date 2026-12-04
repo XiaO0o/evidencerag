@@ -300,3 +300,55 @@ No result was approximated in advance: simulating fusion on the recorded top ten
 
 - Unit tests compute fused scores by hand, including the example of a paragraph ranked 3rd and 2nd beating one ranked 1st and 9th.
 - Run once by hand on a copy of the records: dense retrieval fused with itself, compared with dense retrieval, gives a difference of exactly zero with no question gained or lost.
+
+### Results (run 2026-12-04)
+
+Run from commit `d4e5813`, after the config and prediction were committed in `59901cb`. Record: [`2026-11-21_fusion-rrf`](../experiments/2026-11-21_fusion-rrf/).
+
+| Method | Hit@1 | Hit@5 | Hit@10 | Recall@5 | ms per question |
+| --- | --- | --- | --- | --- | --- |
+| BM25, combined | 22.1% | 58.5% [56.4, 60.8] | 76.5% | 48.4% [46.4, 50.6] | 0.83 |
+| Dense, Qwen3-Embedding-0.6B | 27.1% | 62.2% [60.2, 64.5] | 79.6% | 52.5% [50.6, 54.7] | 20.9 |
+| **Fusion of both (RRF, k = 60)** | 29.8% | **67.3% [65.3, 69.7]** | 83.5% | **57.5% [55.3, 59.6]** | 22.0 |
+| Paired difference, fusion minus dense | +2.8 [+1.2, +4.7] | **+5.1 [+3.4, +6.8]** | +4.0 [+2.5, +5.3] | +4.9 [+3.3, +6.4] | |
+
+**Decision.** Fusion meets the keep rule against dense retrieval, so it is the first stage for reranking.
+
+**What fusion keeps.** From [`outcomes.md`](../experiments/2026-11-21_fusion-rrf/outcomes.md):
+
+| Questions where | Questions | Fusion hits |
+| --- | --- | --- |
+| both components hit | 940 | 935 (99.5%) |
+| only dense retrieval hits | 366 | 244 (66.7%) |
+| only BM25 hits | 288 | 193 (67.0%) |
+| both components miss | 504 | 41 (8.1%) |
+
+Against dense retrieval, fusion gains the 193 BM25-only questions and the 41 rescued ones (234) and loses 122 dense-only questions and 5 that both components had (127).
+
+#### Predictions against results
+
+| Prediction | Result | |
+| --- | --- | --- |
+| Hit@5 2 to 6 points above dense retrieval, about 64% to 68% | +5.1, 67.3% | right |
+| Meets the keep rule | Hit@5 interval [+3.4, +6.8], Recall@5 [+3.3, +6.4] | right |
+| Recall@5 up as well | +4.9 | right |
+| Keeps over 95% of the questions both components get | 99.5% | right |
+| Keeps 60% to 80% of the questions only dense retrieval gets | 66.7% | right |
+| Keeps 60% to 80% of the questions only BM25 gets | 67.0% | right |
+| Rescues 5% to 15% of the questions both miss | 8.1% | right |
+
+All seven right, after two runs whose sizes were misjudged. The difference is the information available: this time both components had been recorded and read, so the prediction rested on measured disagreement rather than on expectations about a method.
+
+#### What the numbers show
+
+1. **Combining two methods that fail differently pays off.** Fusion is 5.1 points above dense retrieval and 8.8 above the combined BM25, with no tuning. It closes about a third of the distance between dense retrieval (62.2%) and always choosing the right component for each question (76.0%).
+2. **It keeps two thirds of each side's wins, evenly.** 66.7% of the dense-only questions and 67.0% of the BM25-only ones: neither component dominates the fused ranking. What it gives up on one side it takes on the other, and it almost never loses a question both components had (5 of 940).
+3. **It also finds evidence neither component had in its top five.** 41 of the 504 questions both missed, the case where evidence ranks just outside the top five for both.
+4. **By category of the read disagreements**, fusion keeps all 8 distractor cases and 8 of 11 wording mismatches that only dense retrieval got, and 7 of 10 "similar but not answering" cases that only BM25 got. Of the 40 labelled misses of the week-2 baseline, 24 now reach the top five (14 with the combined BM25, 22 with dense retrieval). Question 28, the clearest case of different words for the same thing, falls back from rank 34 under dense retrieval to 56: when BM25 ranks a paragraph near the bottom, fusion pulls it down.
+5. **Cost**: 22 ms per question, the two components run one after the other.
+
+#### What the numbers do not show
+
+- **Anything about dev or test.** Nothing was tuned, but the method was chosen on train; it will be confirmed once on dev after reranking.
+- **That k = 60 is best**, or that equal weight for the two components is: neither was varied.
+- **That the gains are all real.** As before, a paragraph that answers but was not marked counts as a miss for every method.
