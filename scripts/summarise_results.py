@@ -26,6 +26,9 @@ def signed(value: float) -> str:
 
 def method(retriever: dict) -> str:
     """The method name, its model if it has one, and options changed from their defaults."""
+    if "components" in retriever:
+        parts = " + ".join(c["method"] for c in retriever["components"])
+        return f"{retriever['method']} of {parts}, k={retriever['k']}"
     parts = [retriever["method"]]
     if "model" in retriever:
         parts.append(retriever["model"])

@@ -376,6 +376,20 @@ def outcomes(rows_a: list[dict], rows_b: list[dict]) -> dict[str, list[str]]:
     return {key: sorted(ids) for key, ids in groups.items()}
 
 
+def outcomes_under(
+    rows_a: list[dict], rows_b: list[dict], rows_c: list[dict]
+) -> dict[str, dict]:
+    """For each outcome group of runs a and b, how many questions run c gets."""
+    groups = outcomes(rows_a, rows_b)
+    hit_c = {row["question_id"]: row["hit"] for row in rows_c}
+    if set(hit_c) != {row["question_id"] for row in rows_a}:
+        raise ValueError("the three runs must score the same questions")
+    return {
+        group: {"questions": len(ids), "hit": sum(hit_c[q] for q in ids)}
+        for group, ids in groups.items()
+    }
+
+
 def draw_disagreements(
     rows_a: list[dict], rows_b: list[dict], per_side: int, seed: int
 ) -> list[dict]:

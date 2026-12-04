@@ -148,6 +148,12 @@ Draw the questions where dense retrieval and BM25 disagree, for reading (the sam
 python scripts/sample_disagreements.py experiments/2026-11-17_dense-qwen3 experiments/2026-11-17_bm25-combined
 ```
 
+For a fusion run, count how many questions it gets among those its components agree and disagree on:
+
+```bash
+python scripts/fusion_outcomes.py experiments/2026-11-21_fusion-rrf experiments/2026-11-17_dense-qwen3 experiments/2026-11-17_bm25-combined
+```
+
 ## Repository layout
 
 | Path | Contents |
