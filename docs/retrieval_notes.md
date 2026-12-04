@@ -271,3 +271,32 @@ Differences are in percentage points on the same 2,098 train questions. The time
 - **Anything about dev or test**, as before. Dense retrieval was not tuned on train either: one model, one instruction, written before the run.
 - **That this model is the best choice.** Only one embedding model was run. A larger model, or section headings in the embedded text, would each be a separate experiment.
 - **Reviewed reading results.** The 40 labels are one AI labeller's reading; 9 are borderline.
+
+## Rank fusion (planned 2026-11-21, before the run)
+
+Dense retrieval and the combined BM25 disagree on 654 of 2,098 train questions and fail for different reasons: BM25 on wording, dense retrieval on topic versus answer. Fusion combines their two rankings into one.
+
+Experiment: [`2026-11-21_fusion-rrf`](../experiments/2026-11-21_fusion-rrf/), compared in pairs with [`2026-11-17_dense-qwen3`](../experiments/2026-11-17_dense-qwen3/), the stronger component.
+
+### Decisions
+
+1. **Reciprocal rank fusion with k = 60.** Each unit scores the sum, over the two rankings, of 1 / (60 + its rank). Only ranks are used, because BM25 scores and cosine similarities are on different scales and cannot be added. k = 60 is the value of the method's original paper (Cormack, Clarke and Büttcher, 2009) and a common default in search engines; nothing is tuned. A weighted sum of normalised scores, with the weight tuned on train, was not chosen: tuning and evaluating on the same split would flatter it.
+2. **Components exactly as recorded.** The fusion config contains the full configs of `2026-11-17_bm25-combined` and `2026-11-17_dense-qwen3`, and a test checks that they are identical. Both leave the abstract out of the ranking.
+3. **Whole papers are fused.** Papers have 53.8 units on average (median 46), so each component ranks every unit; a unit that BM25 does not return gets nothing from BM25.
+4. **Keep rule against dense retrieval.** Fusion becomes the first stage for reranking if, against dense retrieval, the interval of its Hit@5 difference lies above zero and that of its Recall@5 difference does not lie entirely below zero. Otherwise dense retrieval stays. The question is whether fusion beats the best single method, so the comparison is with dense retrieval, not BM25.
+5. **No new reading.** Instead, `scripts/fusion_outcomes.py` counts how many questions fusion gets in each of the four groups defined by its components (both hit, only dense, only BM25, neither), and in each labelled category of the 40 read disagreements; `scripts/track_ranks.py` follows the 40 labelled misses of the week-2 baseline.
+6. **The 76.0% of choosing the right method for each question is not a ceiling.** Fusion cannot know which method to trust, but it can also bring in evidence that both rank sixth.
+
+### Prediction, written before the run
+
+Also stored in the experiment's `config.json`.
+
+- Better than dense retrieval alone: Hit@5 2 to 6 points higher (about 64% to 68%), meeting the keep rule, and Recall@5 up as well.
+- Fusion keeps over 95% of the questions both components get, 60% to 80% of the questions only dense retrieval gets and of those only BM25 gets, and rescues 5% to 15% of the questions both miss.
+
+No result was approximated in advance: simulating fusion on the recorded top tens would be most of the experiment.
+
+### Checks of the fusion itself
+
+- Unit tests compute fused scores by hand, including the example of a paragraph ranked 3rd and 2nd beating one ranked 1st and 9th.
+- Run once by hand on a copy of the records: dense retrieval fused with itself, compared with dense retrieval, gives a difference of exactly zero with no question gained or lost.

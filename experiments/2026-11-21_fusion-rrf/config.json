@@ -1,0 +1,40 @@
+{
+  "description": "Reciprocal rank fusion (k = 60) of the combined BM25 and the dense retrieval, each with exactly the settings of its recorded run. Every unit of the paper is ranked by both and the ranks are fused; the abstract is left out by both.",
+  "prediction": "Better than dense retrieval alone: Hit@5 2 to 6 points higher (about 64% to 68%), meeting the keep rule, and Recall@5 up as well. Fusion keeps over 95% of the questions both components get, 60% to 80% of the questions only dense retrieval gets and of those only BM25 gets, and rescues 5% to 15% of the questions both miss.",
+  "split": "train",
+  "retriever": {
+    "method": "fusion",
+    "components": [
+      {
+        "method": "bm25",
+        "k1": 1.5,
+        "b": 0.75,
+        "stemmer": "snowball-english",
+        "rank_abstract": false,
+        "index_section_names": true
+      },
+      {
+        "method": "dense",
+        "model": "Qwen/Qwen3-Embedding-0.6B",
+        "revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+        "query_instruction": "Given a question about a scientific paper, retrieve the paragraphs of that paper that answer the question",
+        "max_length": 1024,
+        "device": "mps",
+        "dtype": "float32",
+        "rank_abstract": false
+      }
+    ],
+    "k": 60
+  },
+  "ks": [
+    1,
+    3,
+    5,
+    10
+  ],
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  },
+  "compare_with": "2026-11-17_dense-qwen3"
+}
