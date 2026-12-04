@@ -317,3 +317,17 @@ def test_draw_disagreements_takes_each_side_and_depends_only_on_the_seed():
     assert sample == ea.draw_disagreements(list(reversed(a)), b, per_side=3, seed=0)
     assert sample != ea.draw_disagreements(a, b, per_side=3, seed=1)
     assert sample[0]["rank_a"] == 1 and sample[0]["rank_b"] == 9
+
+
+def test_outcomes_under_a_third_run():
+    a = outcome_rows({"q1": True, "q2": True, "q3": False, "q4": False})
+    b = outcome_rows({"q1": True, "q2": False, "q3": True, "q4": False})
+    c = outcome_rows({"q1": False, "q2": True, "q3": True, "q4": True})
+    assert ea.outcomes_under(a, b, c) == {
+        "a only": {"questions": 1, "hit": 1},
+        "b only": {"questions": 1, "hit": 1},
+        "both": {"questions": 1, "hit": 0},
+        "neither": {"questions": 1, "hit": 1},
+    }
+    with pytest.raises(ValueError, match="same questions"):
+        ea.outcomes_under(a, b, c[:3])

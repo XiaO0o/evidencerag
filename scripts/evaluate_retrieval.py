@@ -28,7 +28,7 @@ from pathlib import Path
 
 from evidencerag import evaluation as ev
 from evidencerag.qasper_source import VERSION, sha256_of
-from evidencerag.retrieval import load_corpus, make_retriever
+from evidencerag.retrieval import configs_within, load_corpus, make_retriever
 
 CONFIG_KEYS = {"description", "split", "retriever", "ks", "bootstrap"}
 OPTIONAL_CONFIG_KEYS = {"prediction", "compare_with"}
@@ -122,19 +122,31 @@ def headline(results: dict) -> str:
 def packages(retriever: dict) -> dict:
     """Versions of the libraries that can change this method's numbers."""
     names = ["snowballstemmer"]
-    if retriever["method"] == "dense":
+    if any(c["method"] == "dense" for c in configs_within(retriever)):
         names += ["torch", "sentence-transformers", "transformers", "numpy"]
     return {name: version(name) for name in names}
 
 
 def embedding_store(retriever: dict, split: str) -> dict | None:
-    """For dense retrieval: which stored paragraph vectors the run used."""
-    if retriever["method"] != "dense":
+    """For dense retrieval, alone or fused: which stored paragraph vectors were used."""
+    # The same dense config may appear more than once; it uses one store.
+    dense_configs = list(
+        {
+            json.dumps(c, sort_keys=True): c
+            for c in configs_within(retriever)
+            if c["method"] == "dense"
+        }.values()
+    )
+    if not dense_configs:
         return None
+    if len(dense_configs) > 1:
+        raise NotImplementedError("recording several embedding stores")
     from evidencerag import dense
 
     parameters = {
-        k: v for k, v in retriever.items() if k not in ("method", "rank_abstract")
+        k: v
+        for k, v in dense_configs[0].items()
+        if k not in ("method", "rank_abstract")
     }
     settings = dense.Settings(**parameters)
     directory = dense.EMBEDDINGS_DIR / settings.store_name()

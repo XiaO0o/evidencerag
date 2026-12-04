@@ -185,6 +185,62 @@ def _load_dense(parameters: dict) -> None:
     search_dense([], "", **parameters)
 
 
+def reciprocal_rank_fusion(rankings: list[list[str]], k: float) -> dict[str, float]:
+    """Fused score of each paragraph ID: the sum, over rankings, of 1 / (k + rank).
+
+    Only ranks are used, so retrievers whose scores are on different scales (BM25
+    scores, cosine similarities) can be combined. Ranks start at 1; a paragraph that
+    a ranking does not contain gets nothing from it. A larger k flattens the
+    difference between the first places.
+    """
+    scores: dict[str, float] = {}
+    for ranking in rankings:
+        for rank, paragraph_id in enumerate(ranking, start=1):
+            scores[paragraph_id] = scores.get(paragraph_id, 0.0) + 1 / (k + rank)
+    return scores
+
+
+def search_fusion(
+    units: list[dict],
+    question: str,
+    top_k: int = 5,
+    *,
+    retrievers: list[Callable[..., list[dict]]],
+    k: float,
+) -> list[dict]:
+    """Rank the units of one paper by reciprocal rank fusion of several full rankings.
+
+    Each retriever ranks every unit it returns; the fused order is by summed
+    1 / (k + rank). Units no retriever returns are not returned. Ties keep the order
+    of the paper.
+    """
+    rankings = [
+        [r["paragraph_id"] for r in retriever(units, question, top_k=len(units))]
+        for retriever in retrievers
+    ]
+    scores = reciprocal_rank_fusion(rankings, k)
+    position = {unit["paragraph_id"]: i for i, unit in enumerate(units)}
+    ranked = sorted(
+        (position[paragraph_id] for paragraph_id in scores),
+        key=lambda i: (-scores[units[i]["paragraph_id"]], i),
+    )
+    return _results(
+        units, ranked[:top_k], [scores.get(u["paragraph_id"], 0.0) for u in units]
+    )
+
+
+def _build_fusion(parameters: dict) -> Callable[..., list[dict]]:
+    components, k = parameters["components"], parameters["k"]
+    if not isinstance(components, list) or len(components) < 2:
+        raise ValueError("fusion needs a list of at least two retriever configs")
+    if isinstance(k, bool) or not isinstance(k, int | float) or k <= 0:
+        raise ValueError(f"fusion constant k must be a positive number, got {k!r}")
+    # Each component is built, checked and loaded once, here.
+    return partial(
+        search_fusion, retrievers=[make_retriever(c) for c in components], k=k
+    )
+
+
 @dataclass(frozen=True)
 class Method:
     function: Callable[..., list[dict]]
@@ -194,6 +250,8 @@ class Method:
     options: dict[str, tuple] = field(default_factory=dict)
     # Called once with the parameters when the retriever is built, to load models.
     prepare: Callable[[dict], None] | None = None
+    # Builds the retriever from the parameters instead of fixing them on `function`.
+    build: Callable[[dict], Callable[..., list[dict]]] | None = None
 
 
 RETRIEVERS: dict[str, Method] = {
@@ -216,6 +274,10 @@ RETRIEVERS: dict[str, Method] = {
             "rank_abstract": (True, False),
         },
         prepare=_load_dense,
+    ),
+    # Components are complete retriever configs, such as those of recorded runs.
+    "fusion": Method(
+        search_fusion, frozenset({"components", "k"}), build=_build_fusion
     ),
 }
 
@@ -251,9 +313,19 @@ def make_retriever(config: dict) -> Callable[..., list[dict]]:
                 f"option {name!r} must be one of {list(method.options[name])}, "
                 f"got {parameters[name]!r}"
             )
+    if method.build is not None:
+        return method.build(parameters)
     if method.prepare is not None:
         method.prepare(parameters)
     return partial(method.function, **parameters)
+
+
+def configs_within(config: dict) -> list[dict]:
+    """The config and, for fusion, every config it is built from, depth first."""
+    found = [config]
+    for component in config.get("components", []):
+        found += configs_within(component)
+    return found
 
 
 def changed_options(config: dict) -> dict:
