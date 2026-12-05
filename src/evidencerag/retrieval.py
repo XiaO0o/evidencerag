@@ -7,7 +7,6 @@ Every search function has the same shape: (units, question, top_k, ...parameters
 and returns ranked results. `make_retriever` builds one from a config.
 """
 
-import inspect
 import json
 import random
 from collections.abc import Callable
@@ -229,6 +228,58 @@ def search_fusion(
     )
 
 
+def search_rerank(
+    units: list[dict],
+    question: str,
+    top_k: int = 5,
+    *,
+    first_stage: Callable[..., list[dict]],
+    depth: int,
+    scorer,
+) -> list[dict]:
+    """Reorder the first `depth` results of a first-stage retriever by a reranker's scores.
+
+    The first stage ranks the whole paper; the reranker scores only its top `depth`
+    units, which are then ordered by that score (ties keep the first-stage order).
+    Units below `depth` follow in first-stage order, with no reranker score.
+    """
+    candidates = first_stage(units, question, top_k=len(units))
+    head, tail = candidates[:depth], candidates[depth:]
+    scores = scorer.score(question, [c["text"] for c in head])
+    order = sorted(range(len(head)), key=lambda i: (-scores[i], i))
+    ranked = [head[i] | {"score": scores[i]} for i in order]
+    ranked += [c | {"score": None} for c in tail]
+    return [r | {"rank": n} for n, r in enumerate(ranked[:top_k], start=1)]
+
+
+def _positive_int(name: str, value) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(f"{name} must be a positive whole number, got {value!r}")
+    return value
+
+
+def _build_rerank(parameters: dict) -> Callable[..., list[dict]]:
+    from evidencerag import reranking
+
+    options = RETRIEVERS["rerank"].options
+    settings = reranking.Settings(
+        model=parameters["model"],
+        revision=parameters["revision"],
+        instruction=parameters["instruction"],
+        max_length=_positive_int("max_length", parameters["max_length"]),
+        device=parameters.get("device", options["device"][0]),
+        dtype=parameters.get("dtype", options["dtype"][0]),
+    )
+    depth = _positive_int("depth", parameters["depth"])
+    # The first stage is built, checked and loaded once, here, and so is the reranker.
+    return partial(
+        search_rerank,
+        first_stage=make_retriever(parameters["first_stage"]),
+        depth=depth,
+        scorer=reranking.get_scorer(settings),
+    )
+
+
 def _build_fusion(parameters: dict) -> Callable[..., list[dict]]:
     components, k = parameters["components"], parameters["k"]
     if not isinstance(components, list) or len(components) < 2:
@@ -245,8 +296,9 @@ def _build_fusion(parameters: dict) -> Callable[..., list[dict]]:
 class Method:
     function: Callable[..., list[dict]]
     required: frozenset[str]
-    # Options with their allowed values. For BM25 these were added after the first
-    # recorded experiments; each defaults to the earlier behaviour.
+    # Options with their allowed values; the first allowed value is the default. For
+    # BM25 these were added after the first recorded experiments, and each default is
+    # the earlier behaviour.
     options: dict[str, tuple] = field(default_factory=dict)
     # Called once with the parameters when the retriever is built, to load models.
     prepare: Callable[[dict], None] | None = None
@@ -278,6 +330,18 @@ RETRIEVERS: dict[str, Method] = {
     # Components are complete retriever configs, such as those of recorded runs.
     "fusion": Method(
         search_fusion, frozenset({"components", "k"}), build=_build_fusion
+    ),
+    # The first stage is a complete retriever config, such as that of a recorded run.
+    "rerank": Method(
+        search_rerank,
+        frozenset(
+            {"first_stage", "depth", "model", "revision", "instruction", "max_length"}
+        ),
+        {
+            "device": ("cpu", "mps", "cuda"),
+            "dtype": ("float32", "bfloat16", "float16"),
+        },
+        build=_build_rerank,
     ),
 }
 
@@ -325,15 +389,16 @@ def configs_within(config: dict) -> list[dict]:
     found = [config]
     for component in config.get("components", []):
         found += configs_within(component)
+    if "first_stage" in config:
+        found += configs_within(config["first_stage"])
     return found
 
 
 def changed_options(config: dict) -> dict:
     """The options in a retriever config that differ from the method's defaults."""
     method = RETRIEVERS[config["method"]]
-    defaults = inspect.signature(method.function).parameters
     return {
         name: config[name]
-        for name in method.options
-        if name in config and config[name] != defaults[name].default
+        for name, allowed in method.options.items()
+        if name in config and config[name] != allowed[0]
     }
