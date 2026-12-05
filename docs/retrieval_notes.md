@@ -352,3 +352,27 @@ All seven right, after two runs whose sizes were misjudged. The difference is th
 - **Anything about dev or test.** Nothing was tuned, but the method was chosen on train; it will be confirmed once on dev after reranking.
 - **That k = 60 is best**, or that equal weight for the two components is: neither was varied.
 - **That the gains are all real.** As before, a paragraph that answers but was not marked counts as a miss for every method.
+
+## Reranking (planned 2026-12-05, before the run)
+
+Half of dense retrieval's losses were paragraphs on the topic of the question that do not answer it. A reranker (cross-encoder) reads the question and a paragraph together and scores whether the paragraph answers; it cannot be computed in advance, so it reorders only the first results of the fusion.
+
+Experiment: [`2026-12-05_rerank-qwen3`](../experiments/2026-12-05_rerank-qwen3/), compared in pairs with [`2026-11-21_fusion-rrf`](../experiments/2026-11-21_fusion-rrf/).
+
+### Decisions
+
+1. **Model: [Qwen3-Reranker-0.6B](https://huggingface.co/Qwen/Qwen3-Reranker-0.6B)** (Apache 2.0), pinned to revision `e61197ed45024b0ed8a2d74b80b4d909f1255473`, run through sentence-transformers without custom code. Same family as the embedding model, with the same task instruction, written once and not tuned.
+2. **The first 20 fusion results are reranked.** Evidence is in them for 1,975 of 2,098 questions, so Hit@5 can reach at most 94.1% (83.5% with 10).
+3. **Order by the reranker's score alone** within the first 20 (ties keep the fusion order); results below 20 keep the fusion order.
+4. **Apple GPU, float32, 4 pairs per batch.** Checked once by hand: a relevant and an irrelevant paragraph score 7.9 and -5.4; GPU and CPU scores differ by at most 3e-5 on 20 paragraphs; a pair scored alone or in a batch differs by at most 4e-6. About 1 s per question, so a run takes about 35 minutes.
+5. **Keep rule against fusion.** If met, the reranked fusion is the retrieval method confirmed once on dev; otherwise fusion stays.
+6. **No new reading.** `fusion_outcomes.py` counts the reranked run's hits by outcome group of dense retrieval and BM25 and by labelled category of the read disagreements; `track_ranks.py` follows the week-2 labelled misses.
+
+### Prediction, written before the run
+
+Also stored in the experiment's `config.json`.
+
+- Better than fusion: Hit@5 4 to 10 points higher (about 71% to 77%), meeting the keep rule, and Recall@5 up as well.
+- The gain is largest in the first places: Hit@1 rises by more points than Hit@5.
+- Over 100 questions lost against fusion.
+- Of the 10 labelled "similar but not answering" disagreements, at least 8 reach the top five (fusion: 7).
