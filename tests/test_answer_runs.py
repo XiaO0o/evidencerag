@@ -27,8 +27,8 @@ def test_a_complete_config_has_no_problems():
         "budget_usd": 20,
     }
     assert runs.config_problems(CONFIG | optional) == []
-    annotated = {"contexts": {"annotated_evidence": True}, "budget_usd": 2.5}
-    assert runs.config_problems(CONFIG | annotated) == []
+    first = {"retrieval": "retrieval-run", "k": 2, "annotated_first": True}
+    assert runs.config_problems(CONFIG | {"contexts": first, "budget_usd": 2.5}) == []
 
 
 @pytest.mark.parametrize(
@@ -39,8 +39,10 @@ def test_a_complete_config_has_no_problems():
         {"contexts": {"retrieval": "retrieval-run"}},
         {"contexts": {"retrieval": "retrieval-run", "k": 0}},
         {"contexts": {"retrieval": "retrieval-run", "k": True}},
-        {"contexts": {"annotated_evidence": False}},
-        {"contexts": {"annotated_evidence": True, "k": 2}},
+        {"contexts": {"annotated_evidence": True}},
+        {"contexts": {"retrieval": "retrieval-run", "k": 2, "annotated_first": False}},
+        {"contexts": {"retrieval": "retrieval-run", "k": 2, "annotated_first": 1}},
+        {"contexts": {"annotated_first": True, "k": 2}},
         {"bootstrap": {"samples": 1000}},
         {"budget_usd": 0},
         {"budget_usd": True},
@@ -98,12 +100,30 @@ ANNOTATIONS = [
 ]
 
 
-def test_annotated_contexts_join_every_annotator_in_paper_order():
-    assert runs.annotated_contexts(ANNOTATIONS, CORPUS) == {
-        "q1": ["p1:s00:p000", "p1:s01:p000"],
-        "q2": [],
-        "q3": ["p2:s00:p000"],
-    }
+POSITION = {
+    unit["paragraph_id"]: i for units in CORPUS.values() for i, unit in enumerate(units)
+}
+
+
+def test_annotated_first_moves_every_annotators_evidence_to_the_top():
+    q1, q2, _ = ANNOTATIONS
+    # q1's evidence, from two annotators, keeps its order in the ranking.
+    ranked = ["p1:s01:p000", "p1:s00:p001", "p1:s00:p000"]
+    assert runs.annotated_first(ranked, q1, POSITION) == [
+        "p1:s01:p000",
+        "p1:s00:p000",
+        "p1:s00:p001",
+    ]
+    # Evidence the stored ranking does not hold follows in paper order.
+    assert runs.annotated_first(["p1:s00:p001"], q1, POSITION) == [
+        "p1:s00:p000",
+        "p1:s01:p000",
+        "p1:s00:p001",
+    ]
+    # Without text evidence, or with the evidence already first, nothing moves.
+    assert runs.annotated_first(["p2:s00:p000"], q2, POSITION) == ["p2:s00:p000"]
+    leading = ["p1:s00:p000", "p1:s01:p000", "p1:s00:p001"]
+    assert runs.annotated_first(leading, q1, POSITION) == leading
 
 
 def write_processed(tmp_path):
@@ -132,23 +152,6 @@ def write_sample(directory, split="train"):
     }
     (directory / "p2-only.json").write_text(json.dumps(sample), encoding="utf-8")
     return directory
-
-
-def test_load_inputs_with_annotated_evidence_on_a_sample(tmp_path):
-    processed = write_processed(tmp_path)
-    samples_dir = write_sample(tmp_path / "samples")
-    config = CONFIG | {"contexts": runs.ANNOTATED, "sample": "p2-only"}
-    inputs = runs.load_inputs(config, processed, samples_dir)
-
-    assert [q["question_id"] for q in inputs.questions] == ["q2", "q3"]
-    assert [q["question_id"] for q in inputs.split_questions] == ["q1", "q2", "q3"]
-    # The labels do not depend on the sample: q1, outside it, has the most evidence.
-    assert inputs.max_paragraphs == 2
-    assert inputs.contexts_record == {"annotated_evidence": True, "max_paragraphs": 2}
-    q2, q3 = inputs.questions
-    assert inputs.abstract(q3) == unit("p2:abs")
-    assert inputs.context(q2) == []
-    assert inputs.context(q3) == [unit("p2:s00:p000")]
 
 
 def write_contexts(tmp_path, monkeypatch):
@@ -200,6 +203,44 @@ def test_load_inputs_with_the_first_k_ranked_paragraphs(tmp_path, monkeypatch):
     }
 
 
+def test_load_inputs_with_the_annotated_evidence_first(tmp_path, monkeypatch):
+    processed = write_processed(tmp_path)
+    path, manifest = write_contexts(tmp_path, monkeypatch)
+    first = {"retrieval": "retrieval-run", "k": 2, "annotated_first": True}
+    inputs = runs.load_inputs(CONFIG | {"contexts": first}, processed)
+
+    # q1's evidence, ranked first and third, takes the two places; q2 has none.
+    assert inputs.contexts == {
+        "q1": ["p1:s01:p000", "p1:s00:p000"],
+        "q2": ["p2:s00:p000"],
+        "q3": ["p2:s00:p000"],
+    }
+    assert inputs.max_paragraphs == 2
+    assert inputs.contexts_record == {
+        "file": path.as_posix(),
+        "sha256": manifest["contexts_sha256"],
+        "built_at": manifest["built_at"],
+        "git_commit": manifest["git_commit"],
+        "uncommitted_code_changes": False,
+        "annotated_first": True,
+    }
+
+
+def test_load_inputs_on_a_sample(tmp_path, monkeypatch):
+    processed = write_processed(tmp_path)
+    write_contexts(tmp_path, monkeypatch)
+    samples_dir = write_sample(tmp_path / "samples")
+    inputs = runs.load_inputs(CONFIG | {"sample": "p2-only"}, processed, samples_dir)
+
+    assert [q["question_id"] for q in inputs.questions] == ["q2", "q3"]
+    assert [q["question_id"] for q in inputs.split_questions] == ["q1", "q2", "q3"]
+    # The labels do not depend on the sample.
+    assert inputs.max_paragraphs == 2
+    _, q3 = inputs.questions
+    assert inputs.abstract(q3) == unit("p2:abs")
+    assert inputs.context(q3) == [unit("p2:s00:p000")]
+
+
 def test_load_inputs_refuses_more_paragraphs_than_were_stored(tmp_path, monkeypatch):
     processed = write_processed(tmp_path)
     write_contexts(tmp_path, monkeypatch)
@@ -208,12 +249,12 @@ def test_load_inputs_refuses_more_paragraphs_than_were_stored(tmp_path, monkeypa
         runs.load_inputs(config, processed)
 
 
-def test_load_inputs_refuses_a_sample_of_another_split(tmp_path):
+def test_load_inputs_refuses_a_sample_of_another_split(tmp_path, monkeypatch):
     processed = write_processed(tmp_path)
+    write_contexts(tmp_path, monkeypatch)
     samples_dir = write_sample(tmp_path / "samples", split="dev")
-    config = CONFIG | {"contexts": runs.ANNOTATED, "sample": "p2-only"}
     with pytest.raises(ValueError):
-        runs.load_inputs(config, processed, samples_dir)
+        runs.load_inputs(CONFIG | {"sample": "p2-only"}, processed, samples_dir)
 
 
 def test_load_inputs_needs_the_processed_split(tmp_path):

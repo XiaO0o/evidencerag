@@ -4,11 +4,11 @@ Shared by scripts/evaluate_answers.py, which answers and scores, and by
 scripts/generate_answers.py, which sends the requests of a Claude answerer. Both
 therefore build exactly the same requests.
 
-An experiment's contexts are one of two kinds:
-- the first k paragraphs ranked by a recorded retrieval experiment, as stored by
-  scripts/build_contexts.py;
-- the paragraphs annotators gave as evidence, in their order in the paper. This takes
-  retrieval out and gives a ceiling for answering.
+An experiment's context is the first k paragraphs ranked by a recorded retrieval
+experiment, as stored by scripts/build_contexts.py. With `annotated_first`, every
+paragraph an annotator gave as evidence is first moved to the top of that ranking: the
+ranking a perfect ranker would give. Only which paragraphs are among the k, and where
+the evidence stands, then differ from the retrieval experiment's own ranking.
 
 An experiment may be limited to the papers of a committed sample (evidencerag.samples).
 """
@@ -25,7 +25,8 @@ from evidencerag.retrieval import load_corpus
 CONFIG_KEYS = {"description", "split", "contexts", "answerer", "bootstrap"}
 OPTIONAL_CONFIG_KEYS = {"prediction", "compare_with", "sample", "budget_usd"}
 ALLOWED_SPLITS = ("train",)
-ANNOTATED = {"annotated_evidence": True}
+CONTEXT_KEYS = {"retrieval", "k"}
+OPTIONAL_CONTEXT_KEYS = {"annotated_first"}
 
 
 def config_problems(config: dict) -> list[str]:
@@ -44,14 +45,21 @@ def config_problems(config: dict) -> list[str]:
             "evaluation (docs/data_notes.md)."
         )
     contexts = config["contexts"]
-    if isinstance(contexts, dict) and set(contexts) == {"retrieval", "k"}:
+    if (
+        isinstance(contexts, dict)
+        and CONTEXT_KEYS <= set(contexts) <= CONTEXT_KEYS | OPTIONAL_CONTEXT_KEYS
+    ):
         k = contexts["k"]
         if isinstance(k, bool) or not isinstance(k, int) or k < 1:
             problems.append(f"contexts k must be a positive whole number, got {k!r}")
-    elif contexts != ANNOTATED:
+        if contexts.get("annotated_first", True) is not True:
+            problems.append(
+                "contexts annotated_first must be true; leave it out otherwise"
+            )
+    else:
         problems.append(
-            'contexts must be {"retrieval": <experiment>, "k": <number>} '
-            'or {"annotated_evidence": true}'
+            'contexts must be {"retrieval": <experiment>, "k": <number>}, '
+            'optionally with "annotated_first": true'
         )
     if not isinstance(config["bootstrap"], dict) or set(config["bootstrap"]) != {
         "samples",
@@ -73,22 +81,20 @@ def config_problems(config: dict) -> list[str]:
     return problems
 
 
-def annotated_contexts(
-    annotations: list[dict], corpus: dict[str, list[dict]]
-) -> dict[str, list[str]]:
-    """{question ID: every paragraph an annotator gave as evidence, in paper order}.
+def annotated_first(
+    ranked: list[str], question: dict, position: dict[str, int]
+) -> list[str]:
+    """A ranking with every paragraph any annotator gave as evidence moved to the top.
 
-    Questions whose annotators gave no text evidence get no paragraphs.
+    The evidence keeps its order in the ranking. Evidence the ranking does not hold, as
+    it is stored only to some depth, follows in its order in the paper (`position`).
+    The other paragraphs follow in their order. A question without text evidence keeps
+    its ranking, and so does one whose evidence already leads it.
     """
-    contexts = {}
-    for question in annotations:
-        position = {
-            unit["paragraph_id"]: i
-            for i, unit in enumerate(corpus[question["paper_id"]])
-        }
-        given = set().union(*ev.gold_sets(question))
-        contexts[question["question_id"]] = sorted(given, key=position.__getitem__)
-    return contexts
+    evidence = set().union(*ev.gold_sets(question))
+    first = [i for i in ranked if i in evidence]
+    unranked = sorted(evidence - set(ranked), key=position.__getitem__)
+    return first + unranked + [i for i in ranked if i not in evidence]
 
 
 @dataclass(frozen=True)
@@ -116,9 +122,10 @@ def load_inputs(
 ) -> RunInputs:
     """Questions, paragraphs and contexts of an experiment whose config has no problems.
 
-    `max_paragraphs` is the most paragraphs any question of the split can be given:
-    k for retrieval, the largest annotated evidence set otherwise. It does not depend
-    on the sample, so a request is the same in a sample run and in a full run.
+    `max_paragraphs` is k, the most paragraphs any question can be given. It fixes the
+    labels of every request, so a request is the same in a sample run and in a full
+    run, and with `annotated_first` a question whose k paragraphs do not change gets
+    the same request as without it.
     """
     split = config["split"]
     corpus_path = processed / f"corpus-{split}.jsonl"
@@ -134,30 +141,34 @@ def load_inputs(
     question_ids = [q["question_id"] for q in split_questions]
 
     spec = config["contexts"]
-    if spec == ANNOTATED:
-        contexts = annotated_contexts(split_questions, corpus)
-        max_paragraphs = max([1, *(len(ids) for ids in contexts.values())])
-        record = {"annotated_evidence": True, "max_paragraphs": max_paragraphs}
-    else:
-        ranked, manifest = ctx.load(spec["retrieval"], split)
-        if spec["k"] > manifest["depth"]:
-            raise ValueError(
-                f"contexts k exceeds the {manifest['depth']} paragraphs stored"
-            )
-        if not set(question_ids) <= set(ranked):
-            raise ValueError(
-                "the stored contexts do not hold every question of the split"
-            )
-        contexts = {i: ranked[i][: spec["k"]] for i in question_ids}
-        max_paragraphs = spec["k"]
-        contexts_path, _ = ctx.paths(spec["retrieval"], split)
-        record = {
-            "file": contexts_path.as_posix(),
-            "sha256": manifest["contexts_sha256"],
-            "built_at": manifest["built_at"],
-            "git_commit": manifest["git_commit"],
-            "uncommitted_code_changes": manifest["uncommitted_code_changes"],
+    ranked, manifest = ctx.load(spec["retrieval"], split)
+    if spec["k"] > manifest["depth"]:
+        raise ValueError(
+            f"contexts k exceeds the {manifest['depth']} paragraphs stored"
+        )
+    if not set(question_ids) <= set(ranked):
+        raise ValueError("the stored contexts do not hold every question of the split")
+    if spec.get("annotated_first"):
+        position = {
+            unit["paragraph_id"]: i
+            for paper in corpus.values()
+            for i, unit in enumerate(paper)
         }
+        ranked = {
+            q["question_id"]: annotated_first(ranked[q["question_id"]], q, position)
+            for q in split_questions
+        }
+    contexts = {i: ranked[i][: spec["k"]] for i in question_ids}
+    contexts_path, _ = ctx.paths(spec["retrieval"], split)
+    record = {
+        "file": contexts_path.as_posix(),
+        "sha256": manifest["contexts_sha256"],
+        "built_at": manifest["built_at"],
+        "git_commit": manifest["git_commit"],
+        "uncommitted_code_changes": manifest["uncommitted_code_changes"],
+    }
+    if spec.get("annotated_first"):
+        record["annotated_first"] = True
 
     questions = split_questions
     if "sample" in config:
@@ -172,7 +183,7 @@ def load_inputs(
         split_questions=split_questions,
         units=units,
         contexts=contexts,
-        max_paragraphs=max_paragraphs,
+        max_paragraphs=spec["k"],
         corpus_path=corpus_path,
         annotations_path=annotations_path,
         contexts_record=record,

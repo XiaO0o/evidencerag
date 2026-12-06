@@ -4,10 +4,11 @@ One folder per experiment, named `<date it was set up>_<short name>`.
 
 | File | Written by | Contents |
 | --- | --- | --- |
-| `config.json` | hand | What to run: split, retrieval method with every parameter, cut-offs, bootstrap settings. Optionally `compare_with`, a recorded experiment to compare with on the same questions, and `prediction`, written before the run. On dev, `confirms`: the recorded train experiment it repeats unchanged. An answer experiment names instead its contexts (a recorded retrieval experiment and how many of its first paragraphs, `k`, or `{"annotated_evidence": true}`) and its answerer. It may name a `sample` of papers from `samples/`. One whose answerer calls the Claude API sets `budget_usd`, the most it may spend |
+| `config.json` | hand | What to run: split, retrieval method with every parameter, cut-offs, bootstrap settings. Optionally `compare_with`, a recorded experiment to compare with on the same questions, and `prediction`, written before the run. On dev, `confirms`: the recorded train experiment it repeats unchanged. An answer experiment names instead its contexts (a recorded retrieval experiment and how many of its first paragraphs, `k`, optionally with `"annotated_first": true` to move every annotated evidence paragraph to the top of the ranking) and its answerer. It may name a `sample` of papers from `samples/`. One whose answerer calls the Claude API sets `budget_usd`, the most it may spend |
 | `results.json` | `scripts/evaluate_retrieval.py`, `scripts/evaluate_answers.py` | Metrics with intervals and counts; for generated answers also the kinds of reply, tokens and cost. Depends only on code, data, config and, for generated answers, the stored responses |
 | `run.json` | `scripts/evaluate_retrieval.py`, `scripts/evaluate_answers.py` | Git commit, data checksums, start time, speed; for generated answers, the batches the responses came from |
 | `official_check.json` | `scripts/check_official_scores.py` | Optional, in an answer experiment. The official QASPER evaluator's numbers for the same predictions, next to ours, and whether they agree |
+| `comparison_by_group.json` | `scripts/compare_answer_groups.py` | Optional, in an answer experiment with `compare_with`. The paired comparison within the groups of the compared run's questions, and what each group adds to the difference |
 | `error_analysis.json`, `error_analysis.md` | `scripts/analyse_errors.py` | Optional. Where the misses are ranked, how they differ from hits, which misses were sampled for reading |
 | `disagreements.json`, `disagreements.md` | `scripts/sample_disagreements.py` | Optional. Where two methods disagree, a fixed sample of those questions, and the counts of any labels in `disagreement_labels.json` |
 | `disagreement_labels.json` | hand | Optional. Why the method that missed did so, for each sampled disagreement |
@@ -88,6 +89,12 @@ python scripts/generate_answers.py experiments/2026-12-06_answers-opus-v1-sample
 ```
 
 It is then run, verified and checked like any answer experiment, from the stored responses. For an experiment on a sample, the official evaluator is given only the sample's papers.
+
+Pair a recorded answer experiment with the run it is compared with, within the groups of that run's questions (stops if either run's stored predictions do not give its record):
+
+```bash
+python scripts/compare_answer_groups.py experiments/2026-12-06_answers-opus-v1-k10-sample
+```
 
 Draw misses of a recorded answer experiment for reading, and count their labels once `answer_error_labels.json` exists (stops if the stored predictions do not give the recorded results; the sample with paper text goes to `data/experiments/<id>/`, not committed):
 

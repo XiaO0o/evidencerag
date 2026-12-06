@@ -5,9 +5,9 @@ Usage:
     python scripts/evaluate_answers.py experiments/<id> --verify   # re-run, compare, write nothing
 
 An answer experiment gives each question some paragraphs of its paper, and the paper's
-abstract (evidencerag.answer_runs). The paragraphs are either the first k of a
-recorded retrieval experiment's ranking, built by scripts/build_contexts.py, or the
-paragraphs annotators gave as evidence. An answerer returns an answer with citations,
+abstract (evidencerag.answer_runs). The paragraphs are the first k of a recorded
+retrieval experiment's ranking, built by scripts/build_contexts.py, optionally with the
+annotated evidence moved to the top. An answerer returns an answer with citations,
 or a refusal. Every question of the experiment is then scored against every annotator
 with the official QASPER definitions (evidencerag.answer_scoring). The questions are
 all of the split, or those of a committed sample of papers.

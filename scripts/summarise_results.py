@@ -4,7 +4,7 @@ Usage:
     python scripts/summarise_results.py [--experiments experiments] [--out docs/results.md]
 
 Reads config.json, results.json and run.json of each experiment folder, and
-official_check.json where there is one. Folders that have no results.json yet are
+official_check.json and comparison_by_group.json where there are. Folders that have no results.json yet are
 skipped. Retrieval experiments come first, train before dev, then answer experiments.
 """
 
@@ -22,6 +22,13 @@ ANSWER_TYPES = {
     "abstractive": "Abstractive",
     "boolean": "Yes/no",
     "none": "Unanswerable",
+}
+QUESTION_GROUPS = {
+    "evidence_in_context": "Answerable, evidence given",
+    "evidence_not_in_context": "Answerable, evidence not given",
+    "no_text_evidence": "Answerable, no text evidence",
+    "unanswerable": "Unanswerable",
+    "disputed": "Disputed",
 }
 
 
@@ -73,13 +80,16 @@ def load(folder: Path) -> dict:
     def read(name: str) -> dict:
         return json.loads((folder / name).read_text(encoding="utf-8"))
 
-    check = folder / "official_check.json"
+    def optional(name: str) -> dict | None:
+        return read(name) if (folder / name).exists() else None
+
     return {
         "id": folder.name,
         "config": read("config.json"),
         "results": read("results.json"),
         "run": read("run.json"),
-        "official_check": read(check.name) if check.exists() else None,
+        "official_check": optional("official_check.json"),
+        "by_group": optional("comparison_by_group.json"),
     }
 
 
@@ -345,9 +355,10 @@ def answerer_name(answerer: dict) -> str:
 
 
 def context_name(contexts: dict) -> str:
-    if contexts.get("annotated_evidence"):
-        return "annotated evidence"
-    return f"first {contexts['k']} of {contexts['retrieval']}"
+    name = f"first {contexts['k']} of {contexts['retrieval']}"
+    return (
+        f"{name}, annotated evidence first" if contexts.get("annotated_first") else name
+    )
 
 
 def questions_cell(experiment: dict) -> str:
@@ -358,6 +369,15 @@ def questions_cell(experiment: dict) -> str:
 
 def number(value: float | None) -> str:
     return "n/a" if value is None else f"{value:.1f}"
+
+
+def change(group: dict, metric: str) -> str:
+    """A group's mean in the compared run and in this one, then the paired difference."""
+    values = group["values"][metric]
+    return (
+        f"{pct(values['baseline'])} → {pct(values['here'])}, "
+        f"{difference(group['metrics'][metric])}"
+    )
 
 
 def refused_share(group: dict) -> str:
@@ -438,6 +458,49 @@ def render_answers(experiments: list[dict], link_prefix: str) -> list[str]:
                 "Evidence-F1 difference",
                 "Higher",
                 "Lower",
+            ],
+            rows,
+        )
+
+    grouped = [e for e in experiments if e["by_group"]]
+    if grouped:
+        out += [
+            "### Paired comparisons by group",
+            "",
+            "The comparisons above within the groups of the compared run's questions, so that a question stays in one group: answerable ones by whether that run's answerer was given an annotated evidence paragraph, then unanswerable and disputed ones. Each score is the group's mean in the compared run and in this one, then the paired difference with its 95% interval. Same paragraphs counts the questions both runs gave the same paragraphs in the same order. Adds is what the group contributes to the difference over all questions, in points; the contributions of the groups sum to it. Written to `comparison_by_group.json` by `scripts/compare_answer_groups.py`.",
+            "",
+        ]
+        rows = []
+        for e in grouped:
+            for name, label in QUESTION_GROUPS.items():
+                group = e["by_group"]["groups"][name]
+                if not group["questions"]:
+                    continue
+                rows.append(
+                    [
+                        e["id"],
+                        e["by_group"]["compared_with"],
+                        label,
+                        f"{group['questions']:,}",
+                        f"{group['same_context']:,}",
+                        change(group, "answer_f1"),
+                        change(group, "evidence_f1"),
+                        " / ".join(
+                            signed(group["contribution"][metric])
+                            for metric in ("answer_f1", "evidence_f1")
+                        ),
+                    ]
+                )
+        out += table(
+            [
+                "Experiment",
+                "Compared with",
+                "Group in the compared run",
+                "Questions",
+                "Same paragraphs",
+                "Answer-F1",
+                "Evidence-F1",
+                "Adds (Answer-F1 / Evidence-F1)",
             ],
             rows,
         )
