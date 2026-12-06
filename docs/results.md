@@ -185,3 +185,39 @@ These questions have no text evidence that maps to a paragraph, so no retrieval 
 | --- | --- | --- | --- | --- | --- | --- |
 | train | 2,593 | 2,098 | 271 | 139 | 3 | 82 |
 | dev | 1,005 | 888 | 60 | 35 | 4 | 18 |
+
+## Answers
+
+Every question of the split is scored, unanswerable ones included, with the official QASPER definitions ([answer_notes.md](answer_notes.md)): Answer-F1 and Evidence-F1 against the best annotator, figure and table evidence left out. Values are percentages of all questions. Neither metric starts at zero: citing nothing scores Evidence-F1 1 where an annotator gave no text evidence, and declining scores Answer-F1 1 where an annotator said unanswerable. The official evaluator column shows whether `scripts/check_official_scores.py` found the same numbers with the official script on the same predictions.
+
+### Main metrics
+
+| Experiment | Answerer | Context | Split | Questions | Answer-F1 | Evidence-F1 | Official evaluator | Code |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [2026-12-05_answers-refuse](../experiments/2026-12-05_answers-refuse/) | refuse | first 5 of 2026-12-05_rerank-qwen3 | train | 2,593 | 10.7 [9.5, 12.1] | 19.5 [17.7, 21.2] | same | `6fee97c` |
+| [2026-12-05_answers-top-paragraph](../experiments/2026-12-05_answers-top-paragraph/) | top_paragraph | first 5 of 2026-12-05_rerank-qwen3 | train | 2,593 | 8.9 [8.4, 9.5] | 23.3 [21.8, 25.0] | same | `6fee97c` |
+
+### Refusals
+
+Shares refused in the groups fixed in [data_notes.md](data_notes.md): unanswerable if every annotator said so, answerable if none did. Disputed questions are counted and left out. Answerable questions are also split by whether an annotated evidence paragraph was among those given to the answerer. Question counts in parentheses.
+
+| Experiment | Unanswerable | Answerable | Answerable, evidence given | Answerable, evidence not given | Answerable, no text evidence | Disputed (left out) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-05_answers-refuse | 100.0 [100.0, 100.0] (271) | 100.0 [100.0, 100.0] (2,315) | 100.0 (1,563) | 100.0 (529) | 100.0 (223) | 7 |
+| 2026-12-05_answers-top-paragraph | 0.0 [0.0, 0.0] (271) | 0.1 [0.0, 0.4] (2,315) | 0.0 (1,563) | 0.0 (529) | 1.3 (223) | 7 |
+
+### Answer-F1 by type of the best reference
+
+As in the official evaluator, each question counts under the type of the annotation its answer matches best. Question counts in parentheses.
+
+| Experiment | Extractive | Abstractive | Yes/no | Unanswerable |
+| --- | --- | --- | --- | --- |
+| 2026-12-05_answers-refuse | 0.0 (1,310) | 0.0 (609) | 0.0 (396) | 100.0 (278) |
+| 2026-12-05_answers-top-paragraph | 13.1 (1,316) | 9.5 (610) | 0.1 (396) | 0.0 (271) |
+
+### What is answered
+
+| Experiment | Answered | Mean words per answer | Mean paragraphs cited | Mean ms per question |
+| --- | --- | --- | --- | --- |
+| 2026-12-05_answers-refuse | 0.0 | n/a | n/a | 0.00 |
+| 2026-12-05_answers-top-paragraph | 99.9 | 82.7 | 1.0 | 0.00 |
