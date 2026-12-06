@@ -4,16 +4,18 @@ Usage:
     python scripts/summarise_results.py [--experiments experiments] [--out docs/results.md]
 
 Reads config.json, results.json and run.json of each experiment folder. Folders that
-have no results.json yet are skipped.
+have no results.json yet are skipped. Train experiments come first, then dev.
 """
 
 import argparse
 import json
 from pathlib import Path
 
+from evidencerag.evaluation import step_outcome
 from evidencerag.retrieval import changed_options
 
 GROUPS = ("1", "2", "3-5", "6+")
+SPLITS = ("train", "dev")
 
 
 def pct(value: float | None) -> str:
@@ -47,6 +49,11 @@ def method(retriever: dict) -> str:
 def with_interval(metric: dict) -> str:
     low, high = metric["ci95"]
     return f"{pct(metric['value'])} [{pct(low)}, {pct(high)}]"
+
+
+def difference(metric: dict) -> str:
+    low, high = metric["ci95"]
+    return f"{signed(metric['difference'])} [{signed(low)}, {signed(high)}]"
 
 
 def table(header: list[str], rows: list[list]) -> list[str]:
@@ -113,20 +120,18 @@ def render(experiments: list[dict], link_prefix: str) -> str:
         out += [
             "## Paired comparisons",
             "",
-            "Differences in percentage points on the same questions, with 95% intervals from resampling the same papers for both runs. Gained and lost count questions whose Hit@5 changed. The keep rule (decided before the runs, [retrieval_notes.md](retrieval_notes.md)) keeps a change when the Hit@5 interval is above zero and the Recall@5 interval is not entirely below zero.",
+            "Differences in percentage points on the same questions, with 95% intervals from resampling the same papers for both runs. Gained and lost count questions whose Hit@5 changed. Both rules were decided before the runs ([retrieval_notes.md](retrieval_notes.md)). On train, the keep rule keeps a change when the Hit@5 interval is above zero and the Recall@5 interval is not entirely below zero. On dev, a step of the train ranking is confirmed when the Hit@5 interval is above zero, reversed when it is below zero, and not resolved otherwise.",
             "",
         ]
         rows = []
         for e in compared:
             c = e["results"]["comparison"]
-            cells = []
-            for name in ("hit@5", "recall@5"):
-                m = c["metrics"][name]
-                low, high = m["ci95"]
-                cells.append(
-                    f"{signed(m['difference'])} [{signed(low)}, {signed(high)}]"
-                )
+            cells = [difference(c["metrics"][name]) for name in ("hit@5", "recall@5")]
             changes = c["hit@5_changes"]
+            if e["results"]["split"] == "dev":
+                rule = step_outcome(c["metrics"])
+            else:
+                rule = "keep rule " + ("met" if c["meets_keep_rule"] else "not met")
             rows.append(
                 [
                     e["id"],
@@ -134,8 +139,8 @@ def render(experiments: list[dict], link_prefix: str) -> str:
                     *cells,
                     f"{changes['gained']:,}",
                     f"{changes['lost']:,}",
+                    rule,
                 ]
-                + ["met" if c["meets_keep_rule"] else "not met"]
             )
         out += table(
             [
@@ -145,7 +150,46 @@ def render(experiments: list[dict], link_prefix: str) -> str:
                 "Recall@5 difference",
                 "Gained",
                 "Lost",
-                "Keep rule",
+                "Rule",
+            ],
+            rows,
+        )
+
+    confirming = [e for e in experiments if "confirms" in e["config"]]
+    if confirming:
+        by_id = {e["id"]: e for e in experiments}
+        out += [
+            "## Train and dev",
+            "",
+            "Each dev experiment repeats a train experiment unchanged (`confirms` in its config). Most dev questions have two or three annotators and the best one counts, so every method scores higher on dev: compare methods within a split, not the splits with each other. The differences are with the experiment each run is compared with, the previous step of the ranking.",
+            "",
+        ]
+        rows = []
+        for e in confirming:
+            train = by_id[e["config"]["confirms"]]
+            steps = [r["results"].get("comparison") for r in (train, e)]
+            rows.append(
+                [
+                    e["id"],
+                    train["id"],
+                    pct(train["results"]["metrics"]["hit@5"]["value"]),
+                    pct(e["results"]["metrics"]["hit@5"]["value"]),
+                    *[
+                        "" if c is None else difference(c["metrics"]["hit@5"])
+                        for c in steps
+                    ],
+                    "" if steps[1] is None else step_outcome(steps[1]["metrics"]),
+                ]
+            )
+        out += table(
+            [
+                "Dev experiment",
+                "Confirms",
+                "Hit@5 on train",
+                "Hit@5 on dev",
+                "Hit@5 difference on train",
+                "Hit@5 difference on dev",
+                "Outcome on dev",
             ],
             rows,
         )
@@ -276,6 +320,7 @@ def main() -> None:
 
     folders = sorted(p.parent for p in args.experiments.glob("*/results.json"))
     experiments = [load(folder) for folder in folders]
+    experiments.sort(key=lambda e: (SPLITS.index(e["results"]["split"]), e["id"]))
     args.out.write_text(render(experiments, args.link_prefix), encoding="utf-8")
     print(f"wrote {args.out} from {len(experiments)} experiment(s)")
 
