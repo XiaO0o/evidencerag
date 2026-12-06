@@ -329,12 +329,31 @@ def render_retrieval(experiments: list[dict], link_prefix: str) -> list[str]:
 
 
 def answerer_name(answerer: dict) -> str:
-    """The answerer's method, with its parameters if it has any."""
+    """The answerer's method, with its parameters if it has any.
+
+    For Claude: the model and prompt version, and the repeat number after the first.
+    """
+    if answerer["method"] == "claude":
+        name = f"{answerer['model']}, prompt {answerer['prompt']}"
+        repeat = answerer.get("repeat", 1)
+        return name if repeat == 1 else f"{name}, repeat {repeat}"
     parameters = {k: v for k, v in answerer.items() if k != "method"}
     if not parameters:
         return answerer["method"]
     listed = ", ".join(f"{k}={json.dumps(v)}" for k, v in parameters.items())
     return f"{answerer['method']} ({listed})"
+
+
+def context_name(contexts: dict) -> str:
+    if contexts.get("annotated_evidence"):
+        return "annotated evidence"
+    return f"first {contexts['k']} of {contexts['retrieval']}"
+
+
+def questions_cell(experiment: dict) -> str:
+    total = f"{experiment['results']['questions']['total']:,}"
+    sample = experiment["config"].get("sample")
+    return total if sample is None else f"{total} (sample {sample})"
 
 
 def number(value: float | None) -> str:
@@ -364,9 +383,9 @@ def render_answers(experiments: list[dict], link_prefix: str) -> list[str]:
             [
                 f"[{e['id']}]({link_prefix}{e['id']}/)",
                 answerer_name(config["answerer"]),
-                f"first {config['contexts']['k']} of {config['contexts']['retrieval']}",
+                context_name(config["contexts"]),
                 r["split"],
-                f"{r['questions']['total']:,}",
+                questions_cell(e),
                 with_interval(r["metrics"]["answer_f1"]),
                 with_interval(r["metrics"]["evidence_f1"]),
                 "not run"
@@ -480,7 +499,13 @@ def render_answers(experiments: list[dict], link_prefix: str) -> list[str]:
         )
     out += table(["Experiment", *ANSWER_TYPES.values()], rows)
 
+    generated = [e for e in experiments if "generation" in e["results"]]
     out += ["### What is answered", ""]
+    if generated:
+        out += [
+            "Generated answers are read from stored responses, so their time per question is not shown.",
+            "",
+        ]
     rows = []
     for e in experiments:
         answered = e["results"]["answered"]
@@ -490,7 +515,9 @@ def render_answers(experiments: list[dict], link_prefix: str) -> list[str]:
                 pct(answered["share"]),
                 number(answered["mean_answer_words"]),
                 number(answered["mean_cited_paragraphs"]),
-                f"{e['run']['answer_ms_per_question']['mean']:.2f}",
+                "stored"
+                if "generation" in e["results"]
+                else f"{e['run']['answer_ms_per_question']['mean']:.2f}",
             ]
         )
     out += table(
@@ -500,6 +527,56 @@ def render_answers(experiments: list[dict], link_prefix: str) -> list[str]:
             "Mean words per answer",
             "Mean paragraphs cited",
             "Mean ms per question",
+        ],
+        rows,
+    )
+    if generated:
+        out += render_generation(generated)
+    return out
+
+
+def render_generation(experiments: list[dict]) -> list[str]:
+    """Outcomes, tokens and cost of the experiments whose answers Claude generated."""
+    out = [
+        "### Generated answers",
+        "",
+        "Unusable replies (cut off, declined by a safety classifier, not in the schema, citing a label that was not given, or empty) are scored as refusals. Tokens are per question, thinking included in output. The cost is that of the stored responses at the prices recorded in `results.json`.",
+        "",
+    ]
+    rows = []
+    for e in experiments:
+        g, answerer = e["results"]["generation"], e["config"]["answerer"]
+        per_question = g["tokens"]["per_question"]
+        thinking = per_question["thinking_tokens"]
+        rows.append(
+            [
+                e["id"],
+                answerer["model"],
+                answerer["effort"],
+                answerer["prompt"],
+                f"{g['outcomes']['answered']:,}",
+                f"{g['outcomes']['answered_uncited']:,}",
+                f"{g['outcomes']['declined']:,}",
+                f"{g['failures']['count']:,} ({pct(g['failures']['share'])}%)",
+                f"{per_question['input_tokens']:,.0f}",
+                f"{per_question['output_tokens']:,.0f}"
+                + ("" if thinking is None else f" ({thinking:,.0f})"),
+                f"${g['cost_usd']:.2f}",
+            ]
+        )
+    out += table(
+        [
+            "Experiment",
+            "Model",
+            "Effort",
+            "Prompt",
+            "Answered, cited",
+            "Answered, uncited",
+            "Declined",
+            "Unusable",
+            "Input tokens",
+            "Output tokens (thinking)",
+            "Cost",
         ],
         rows,
     )
