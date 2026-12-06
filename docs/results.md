@@ -196,6 +196,15 @@ Every question of the split is scored, unanswerable ones included, with the offi
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [2026-12-05_answers-refuse](../experiments/2026-12-05_answers-refuse/) | refuse | first 5 of 2026-12-05_rerank-qwen3 | train | 2,593 | 10.7 [9.5, 12.1] | 19.5 [17.7, 21.2] | same | `6fee97c` |
 | [2026-12-05_answers-top-paragraph](../experiments/2026-12-05_answers-top-paragraph/) | top_paragraph | first 5 of 2026-12-05_rerank-qwen3 | train | 2,593 | 8.9 [8.4, 9.5] | 23.3 [21.8, 25.0] | same | `6fee97c` |
+| [2026-12-06_answers-opus-v1-sample](../experiments/2026-12-06_answers-opus-v1-sample/) | claude-opus-5-5, prompt v1 | first 5 of 2026-12-05_rerank-qwen3 | train | 291 (sample train-100-papers) | 44.3 [40.6, 48.3] | 54.1 [49.0, 59.4] | same | `e83d69c` |
+
+### Paired comparisons of answers
+
+Differences in percentage points on the same questions, with 95% intervals from resampling the same papers for both runs. Higher and lower count the questions whose Answer-F1 changed.
+
+| Experiment | Compared with | Answer-F1 difference | Evidence-F1 difference | Higher | Lower |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-06_answers-opus-v1-sample | 2026-12-05_answers-top-paragraph | +33.9 [+30.0, +37.9] | +27.1 [+21.7, +32.5] | 203 | 49 |
 
 ### Refusals
 
@@ -205,6 +214,7 @@ Shares refused in the groups fixed in [data_notes.md](data_notes.md): unanswerab
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-05_answers-refuse | 100.0 [100.0, 100.0] (271) | 100.0 [100.0, 100.0] (2,315) | 100.0 (1,563) | 100.0 (529) | 100.0 (223) | 7 |
 | 2026-12-05_answers-top-paragraph | 0.0 [0.0, 0.0] (271) | 0.1 [0.0, 0.4] (2,315) | 0.0 (1,563) | 0.0 (529) | 1.3 (223) | 7 |
+| 2026-12-06_answers-opus-v1-sample | 58.3 [40.9, 77.3] (24) | 12.5 [8.7, 16.2] (265) | 7.4 (188) | 14.0 (50) | 44.4 (27) | 2 |
 
 ### Answer-F1 by type of the best reference
 
@@ -214,10 +224,22 @@ As in the official evaluator, each question counts under the type of the annotat
 | --- | --- | --- | --- | --- |
 | 2026-12-05_answers-refuse | 0.0 (1,310) | 0.0 (609) | 0.0 (396) | 100.0 (278) |
 | 2026-12-05_answers-top-paragraph | 13.1 (1,316) | 9.5 (610) | 0.1 (396) | 0.0 (271) |
+| 2026-12-06_answers-opus-v1-sample | 50.4 (159) | 21.9 (71) | 51.7 (37) | 58.3 (24) |
 
 ### What is answered
+
+Generated answers are read from stored responses, so their time per question is not shown.
 
 | Experiment | Answered | Mean words per answer | Mean paragraphs cited | Mean ms per question |
 | --- | --- | --- | --- | --- |
 | 2026-12-05_answers-refuse | 0.0 | n/a | n/a | 0.00 |
 | 2026-12-05_answers-top-paragraph | 99.9 | 82.7 | 1.0 | 0.00 |
+| 2026-12-06_answers-opus-v1-sample | 83.8 | 14.9 | 1.5 | stored |
+
+### Generated answers
+
+Unusable replies (cut off, declined by a safety classifier, not in the schema, citing a label that was not given, or empty) are scored as refusals. Tokens are per question, thinking included in output. The cost is that of the stored responses at the prices recorded in `results.json`.
+
+| Experiment | Model | Effort | Prompt | Answered, cited | Answered, uncited | Declined | Unusable | Input tokens | Output tokens (thinking) | Cost |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-06_answers-opus-v1-sample | claude-opus-5-5 | medium | v1 | 244 | 0 | 47 | 0 (0.0%) | 2,136 | 117 (50) | $1.69 |
