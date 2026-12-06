@@ -163,3 +163,7 @@ def test_count_labels():
     missing = counted["categories"]["evidence not given"]
     assert (missing["count"], missing["borderline"]) == (1, 1)
     assert sum(c["count"] for c in counted["categories"].values()) == 3
+    # No labels: the upper end is where reading 3 questions finds none 5% of the time.
+    unseen = counted["categories"]["wrong yes/no"]
+    assert (unseen["count"], unseen["share"]) == (0, 0)
+    assert unseen["ci95"] == [0, pytest.approx(1 - 0.05 ** (1 / 3))]

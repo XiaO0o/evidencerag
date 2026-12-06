@@ -418,6 +418,15 @@ def draw_disagreements(
     return sample
 
 
+def none_found_bound(n: int) -> float:
+    """The exact one-sided 95% upper bound on a share when none of n questions has it.
+
+    The share at which reading n questions finds none 5% of the time:
+    1 - 0.05 ** (1 / n), about 3 / n.
+    """
+    return 1 - 0.05 ** (1 / n)
+
+
 def estimate_shares(
     labels: dict[str, list[str]],
     group_sizes: dict[str, int],
@@ -431,9 +440,18 @@ def estimate_shares(
     `group_sizes` maps a group to the number of misses it has in total. Each group's
     proportions are weighted by its size, because the sample takes the same number
     from groups of different size. The interval resamples labels within each group.
+
+    Resampling can only give zero for a category no sampled question has, so its
+    interval would be [0, 0]. Its upper end is instead each group's none_found_bound,
+    weighted like the estimate: exact with one group, on the wide side with several.
+    A category found in some groups but not others keeps the resampled interval,
+    which leaves out the uncertainty of the groups without it.
     """
     total = sum(group_sizes.values())
     weights = {group: group_sizes[group] / total for group in labels}
+    unseen = sum(
+        weights[group] * none_found_bound(len(items)) for group, items in labels.items()
+    )
 
     def shares(drawn: dict[str, list[str]]) -> dict[str, float]:
         return {
@@ -453,13 +471,14 @@ def estimate_shares(
         }
         for category, value in shares(drawn).items():
             resampled[category].append(value)
+
+    def interval(category: str) -> list[float]:
+        if not any(category in items for items in labels.values()):
+            return [0.0, unseen]
+        ordered = sorted(resampled[category])
+        return [quantile(ordered, 0.025), quantile(ordered, 0.975)]
+
     return {
-        category: {
-            "estimate": point[category],
-            "ci95": [
-                quantile(sorted(resampled[category]), 0.025),
-                quantile(sorted(resampled[category]), 0.975),
-            ],
-        }
+        category: {"estimate": point[category], "ci95": interval(category)}
         for category in categories
     }

@@ -29,9 +29,9 @@ Labelled by: Claude (AI assistant), 2026-11-17. Reviewed by the project author: 
 
 | Reason the other method missed | Labelled | Of which borderline | Share of this side [95% interval] | Questions |
 | --- | --- | --- | --- | --- |
-| exact term | 0 | 0 | 0% [0, 0] |  |
+| exact term | 0 | 0 | 0% [0, 14] |  |
 | similar but not answering | 10 | 2 | 50% [30, 75] | 21, 24, 30, 31, 32, 34, 35, 36, 38, 40 |
 | annotation questionable | 10 | 5 | 50% [25, 70] | 22, 23, 25, 26, 27, 28, 29, 33, 37, 39 |
-| other | 0 | 0 | 0% [0, 0] |  |
+| other | 0 | 0 | 0% [0, 14] |  |
 
-Shares are of the sampled side; the interval resamples its labels (1,000 resamples, seed 0) and reflects sampling only.
+Shares are of the sampled side; the interval resamples its labels (1,000 resamples, seed 0) and reflects sampling only. A category with no labels would always resample to zero, so its upper end is the exact one-sided 95% bound instead: the share at which reading 20 questions finds none 5% of the time.

@@ -76,11 +76,11 @@ Labelled by: Claude (AI assistant), 2026-12-06. Reviewed by the project author: 
 | --- | --- | --- | --- | --- |
 | reference questionable | 7 | 5 | 23% [10, 40] | 1, 3, 7, 9, 18, 24, 26 |
 | evidence not given | 7 | 4 | 23% [10, 37] | 2, 4, 10, 12, 16, 25, 27 |
-| answered the unanswerable | 0 | 0 | 0% [0, 0] |  |
-| declined with evidence given | 0 | 0 | 0% [0, 0] |  |
+| answered the unanswerable | 0 | 0 | 0% [0, 10] |  |
+| declined with evidence given | 0 | 0 | 0% [0, 10] |  |
 | wrong yes/no | 1 | 1 | 3% [0, 13] | 11 |
-| wrong with evidence given | 0 | 0 | 0% [0, 0] |  |
+| wrong with evidence given | 0 | 0 | 0% [0, 10] |  |
 | right but too long | 5 | 2 | 17% [3, 30] | 5, 8, 14, 19, 23 |
 | right in other words | 10 | 5 | 33% [17, 50] | 6, 13, 15, 17, 20, 21, 22, 28, 29, 30 |
 
-The interval resamples the labels (1,000 resamples, seed 0) and reflects sampling only.
+The interval resamples the labels (1,000 resamples, seed 0) and reflects sampling only. A category with no labels would always resample to zero, so its upper end is the exact one-sided 95% bound instead: the share at which reading 30 questions finds none 5% of the time.

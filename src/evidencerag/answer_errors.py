@@ -136,7 +136,8 @@ def count_labels(
 ) -> dict:
     """Each category's labels, and its estimated share of all misses with an interval.
 
-    The interval resamples the labels and reflects sampling only.
+    The interval resamples the labels and reflects sampling only. A category with no
+    labels gets the exact upper bound for finding none instead (estimate_shares).
     """
     items = labels["labels"]
     categories = list(CATEGORIES)

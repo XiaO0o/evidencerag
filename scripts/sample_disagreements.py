@@ -162,10 +162,16 @@ def render(result: dict) -> str:
             ],
             rows,
         )
+    read = sorted(
+        {sum(c["count"] for c in cats.values()) for cats in labels["sides"].values()}
+    )
     out += [
         (
             "Shares are of the sampled side; the interval resamples its labels (1,000 "
-            "resamples, seed 0) and reflects sampling only."
+            "resamples, seed 0) and reflects sampling only. A category with no labels "
+            "would always resample to zero, so its upper end is the exact one-sided 95% "
+            "bound instead: the share at which reading "
+            f"{' or '.join(map(str, read))} questions finds none 5% of the time."
         ),
         "",
     ]

@@ -251,7 +251,12 @@ def render(experiment_id: str, analysis: dict) -> str:
                 f"{sizes[ea.FAR]:,} far misses), because both groups contribute 20 questions "
                 "to the sample. The interval resamples labels within each group (1,000 "
                 "resamples, seed 0). It reflects sampling only, not disagreement between "
-                "labellers."
+                "labellers. A category with no labels would always resample to zero, so "
+                "its upper end is instead each group's exact one-sided 95% bound (the "
+                "share at which reading its questions finds none 5% of the time), "
+                "weighted the same way; with two groups this errs on the wide side. A "
+                "category found in one group only keeps the resampled interval, which "
+                "leaves out the other group's uncertainty."
             ),
             "",
         ]

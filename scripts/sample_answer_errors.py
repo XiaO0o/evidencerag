@@ -163,10 +163,13 @@ def render(result: dict) -> str:
         ],
         rows,
     )
+    read = sum(c["count"] for c in labels["categories"].values())
     out += [
         (
             "The interval resamples the labels (1,000 resamples, seed 0) and reflects "
-            "sampling only."
+            "sampling only. A category with no labels would always resample to zero, so "
+            "its upper end is the exact one-sided 95% bound instead: the share at which "
+            f"reading {read} questions finds none 5% of the time."
         ),
         "",
     ]
