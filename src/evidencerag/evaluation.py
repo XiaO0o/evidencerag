@@ -273,6 +273,55 @@ def meets_keep_rule(metrics: dict) -> bool:
     return hit_low > 0 and recall_high >= 0
 
 
+def step_outcome(metrics: dict) -> str:
+    """How one step of the train ranking reads on dev, by the rule fixed before the runs.
+
+    Decided 2026-12-05 (docs/retrieval_notes.md): confirmed when the 95% interval of the
+    Hit@5 difference lies above zero, reversed when it lies below zero, and not
+    resolved when it includes zero.
+    """
+    low, high = metrics[f"hit@{PRIMARY_K}"]["ci95"]
+    if low > 0:
+        return "confirmed"
+    if high < 0:
+        return "reversed"
+    return "not resolved"
+
+
+def confirmation_problems(
+    config: dict, confirmed: dict, baseline: dict | None = None
+) -> list[str]:
+    """Why a dev config does not repeat, unchanged, the train config it confirms.
+
+    `config` names the train experiment in `confirms`; `confirmed` is that experiment's
+    config and `baseline` the config named in `config["compare_with"]`, if any. The
+    paired comparison must mirror the train one: the baseline confirms the experiment
+    the train config was compared with. An empty list means nothing differs.
+    """
+    name = config["confirms"]
+    problems = []
+    if config["split"] != "dev":
+        problems.append(f"split is {config['split']}; a confirmation runs on dev")
+    if confirmed["split"] != "train":
+        problems.append(
+            f"{name} is on {confirmed['split']}; confirm a train experiment"
+        )
+    for key in ("retriever", "ks", "bootstrap"):
+        if config[key] != confirmed[key]:
+            problems.append(f"{key} differs from {name}")
+    expected = confirmed.get("compare_with")
+    found = None if baseline is None else baseline.get("confirms")
+    if found != expected:
+        if expected is None:
+            problems.append(f"{name} is compared with nothing, so this run must not be")
+        else:
+            problems.append(
+                f"{name} is compared with {expected}, so this run must be compared "
+                f"with the dev experiment that confirms {expected}"
+            )
+    return problems
+
+
 def compare(
     records: list[dict],
     baseline: list[dict],

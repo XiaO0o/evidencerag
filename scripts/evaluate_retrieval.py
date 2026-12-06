@@ -14,6 +14,11 @@ first and must reproduce its own record; results.json then also holds the paired
 difference between the two. A config may also hold a `prediction`, written before
 the run.
 
+Dev only confirms what was chosen on train (docs/data_notes.md). A dev config must name
+the recorded train experiment it repeats in `confirms`, and is refused unless its
+retriever, cut-offs and bootstrap settings are identical to that experiment's and its
+`compare_with` mirrors the train one.
+
 A recorded experiment is not overwritten. Run from the repository root.
 """
 
@@ -31,7 +36,7 @@ from evidencerag.qasper_source import VERSION, sha256_of
 from evidencerag.retrieval import configs_within, load_corpus, make_retriever
 
 CONFIG_KEYS = {"description", "split", "retriever", "ks", "bootstrap"}
-OPTIONAL_CONFIG_KEYS = {"prediction", "compare_with"}
+OPTIONAL_CONFIG_KEYS = {"prediction", "compare_with", "confirms"}
 ALLOWED_SPLITS = ("train", "dev")
 CODE_PATHS = ("src", "scripts", "pyproject.toml")
 
@@ -114,8 +119,13 @@ def headline(results: dict) -> str:
             f"    hit@{ev.PRIMARY_K} gained on {changes['gained']:,} questions, "
             f"lost on {changes['lost']:,}"
         )
-        rule = "met" if comparison["meets_keep_rule"] else "not met"
-        lines.append(f"    keep rule: {rule}")
+        if results["split"] == "dev":
+            lines.append(
+                f"    outcome on dev: {ev.step_outcome(comparison['metrics'])}"
+            )
+        else:
+            rule = "met" if comparison["meets_keep_rule"] else "not met"
+            lines.append(f"    keep rule: {rule}")
     return "\n".join(lines)
 
 
@@ -168,6 +178,34 @@ def embedding_store(retriever: dict, split: str) -> dict | None:
 
 def points(value: float) -> str:
     return f"{100 * value:+.1f}"
+
+
+def check_confirmation(config: dict, experiments_dir: Path) -> None:
+    """Stop unless a dev config repeats, unchanged, the train experiment it confirms."""
+    if "confirms" not in config:
+        sys.exit(
+            "A dev experiment only confirms a recorded train experiment, unchanged "
+            "(docs/data_notes.md). Name it in `confirms`."
+        )
+    confirmed_dir = experiments_dir / config["confirms"]
+    if not (confirmed_dir / "results.json").exists():
+        sys.exit(
+            f"{confirmed_dir / 'results.json'} not found: confirm only a recorded run"
+        )
+    confirmed = read_config(confirmed_dir / "config.json")
+    baseline = None
+    if "compare_with" in config:
+        baseline = read_config(experiments_dir / config["compare_with"] / "config.json")
+    problems = ev.confirmation_problems(config, confirmed, baseline)
+    if problems:
+        sys.exit(
+            f"This run does not repeat {config['confirms']} unchanged:\n  "
+            + "\n  ".join(problems)
+        )
+    print(
+        f"Confirms {config['confirms']}: same retriever, cut-offs and bootstrap "
+        "settings, and the same paired comparison."
+    )
 
 
 def compare_with_baseline(
@@ -240,11 +278,8 @@ def main() -> None:
         )
 
     split = config["split"]
-    if split == "dev":
-        print(
-            "Note: dev is for confirming a fixed configuration, not for choosing settings "
-            "(docs/data_notes.md)."
-        )
+    if split == "dev" or "confirms" in config:
+        check_confirmation(config, args.experiment.resolve().parent)
     corpus_path = args.processed / f"corpus-{split}.jsonl"
     annotations_path = args.processed / f"annotations-{split}.jsonl"
     for path in (corpus_path, annotations_path):
