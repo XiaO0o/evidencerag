@@ -1,0 +1,20 @@
+{
+  "description": "Units in random order, the chance level: 2026-11-15_random-baseline run once on dev, unchanged, to check that its place in the train ranking carries over.",
+  "prediction": "Hit@5 higher than on train (18.4%): most dev questions have two or three annotators, and a hit counts for any of them.",
+  "split": "dev",
+  "retriever": {
+    "method": "random",
+    "seed": 0
+  },
+  "ks": [
+    1,
+    3,
+    5,
+    10
+  ],
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  },
+  "confirms": "2026-11-15_random-baseline"
+}

@@ -442,3 +442,41 @@ Four of six right. The size of the gain was predicted well; both wrong predictio
 - **Why the "similar but not answering" cases were not fixed**: nothing was read for this run.
 - **What a larger reranker would add**: only the 0.6B model was run.
 - **That the gains are all real.** As before, a paragraph that answers but was not marked counts as a miss for every method.
+
+## Confirmation on dev (planned 2026-12-05, before the runs)
+
+Every method was chosen on train, and choosing the best of several runs makes train numbers optimistic. Dev influenced no decision. The six main configurations are run on it once, unchanged, to check whether the ranking found on train carries over, the job [data_notes.md](data_notes.md#3-which-split-is-used-for-what) gives to dev.
+
+| Dev experiment | Repeats | Compared with |
+| --- | --- | --- |
+| [`2026-12-05_dev-random`](../experiments/2026-12-05_dev-random/) | `2026-11-15_random-baseline` | |
+| [`2026-12-05_dev-bm25-baseline`](../experiments/2026-12-05_dev-bm25-baseline/) | `2026-11-15_bm25-baseline` | |
+| [`2026-12-05_dev-bm25-combined`](../experiments/2026-12-05_dev-bm25-combined/) | `2026-11-17_bm25-combined` | `2026-12-05_dev-bm25-baseline` |
+| [`2026-12-05_dev-dense-qwen3`](../experiments/2026-12-05_dev-dense-qwen3/) | `2026-11-17_dense-qwen3` | `2026-12-05_dev-bm25-combined` |
+| [`2026-12-05_dev-fusion-rrf`](../experiments/2026-12-05_dev-fusion-rrf/) | `2026-11-21_fusion-rrf` | `2026-12-05_dev-dense-qwen3` |
+| [`2026-12-05_dev-rerank-qwen3`](../experiments/2026-12-05_dev-rerank-qwen3/) | `2026-12-05_rerank-qwen3` | `2026-12-05_dev-fusion-rrf` |
+
+### Decisions
+
+1. **Six configurations, each compared with the previous step as on train.** The three single BM25 changes are not repeated: they were steps toward the combined BM25, and dev cannot resolve differences of 2 to 4 points one by one. Random and the BM25 baseline take seconds and give dev its own reference points, which it needs because dev and train scores cannot be compared.
+2. **Unchanged by construction.** Each dev config names the train experiment it repeats in `confirms`. Before running, `evaluate_retrieval.py` refuses a dev config unless that train experiment is recorded, the retriever, cut-offs and bootstrap settings are identical, and `compare_with` names the dev run that repeats the train run's `compare_with`. A dev config without `confirms` is refused. A test applies the same check to every dev config in the repository.
+3. **Outcome of each step, fixed now.** Confirmed when the 95% interval of the Hit@5 difference lies above zero, reversed when it lies below zero, not resolved when it includes zero. Dev has 888 scored questions against 2,098 on train, so its intervals are about 1.5 times as wide: not resolved does not mean reversed.
+4. **Nothing is changed because of dev.** The reranked fusion stays the retrieval method whatever dev shows. A reversal is reported, and its cause is looked for on train, not fixed on dev. Falling back to fusion after a reversal was considered and rejected: it would be a choice made on dev scores, which data_notes rules out. Test stays untouched until the final evaluation.
+5. **Dev scores are compared within dev only.** 74.0% of dev questions have two or three annotators and the best annotator counts, so every method scores higher on dev. Orderings and paired differences are compared with train; levels are not.
+6. **Main metrics and paired comparisons only.** No outcome counts and no reading of dev questions, which are still needed for the refusal analysis and for reading failure cases later.
+
+Dev paragraph vectors are built once, with the model and settings of the train vectors.
+
+### Prediction, written before the runs
+
+Also stored in each experiment's `config.json`.
+
+- Every method's Hit@5 is higher on dev than on train.
+- The order by Hit@5 is the same as on train: random, BM25 baseline, combined BM25, dense retrieval, fusion, reranked fusion.
+- Reranking against fusion is confirmed, 3 to 9 points higher; the reranked fusion reaches about 78% to 86% Hit@5.
+- Of the four paired steps, three are confirmed. Dense retrieval against the combined BM25, the smallest step on train (+3.7 [+1.3, +6.1]), is not resolved. This is the least certain prediction, close to even odds.
+
+### Checks of the confirmation itself
+
+- Unit tests change each setting of a dev config in turn and check that it is refused, and check the three outcomes at the edges of their intervals.
+- Before the runs, the check was applied to the six configs, all accepted, and to four altered copies, all refused: another reranking depth, no `confirms`, a comparison with the wrong step, and the confirmation of an unrecorded run.

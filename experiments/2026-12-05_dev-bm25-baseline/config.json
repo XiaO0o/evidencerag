@@ -1,0 +1,21 @@
+{
+  "description": "BM25 with default parameters, the week-2 baseline: 2026-11-15_bm25-baseline run once on dev, unchanged, to check that its place in the train ranking carries over.",
+  "prediction": "Hit@5 higher than on train (48.9%): most dev questions have two or three annotators, and a hit counts for any of them. Well above random on dev.",
+  "split": "dev",
+  "retriever": {
+    "method": "bm25",
+    "k1": 1.5,
+    "b": 0.75
+  },
+  "ks": [
+    1,
+    3,
+    5,
+    10
+  ],
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  },
+  "confirms": "2026-11-15_bm25-baseline"
+}
