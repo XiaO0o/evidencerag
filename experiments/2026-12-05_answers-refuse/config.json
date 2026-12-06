@@ -1,0 +1,16 @@
+{
+  "description": "Declines every question: the answer \"Unanswerable\" with no evidence. A floor for answering, and a check of the scorer, because its scores follow from counts of the annotations.",
+  "prediction": "Scores what the annotations imply. Answer-F1 278 / 2,593 = 10.7%, the questions with an annotator who said unanswerable, plus at most a trace from the 3 written answers that contain the word. Evidence-F1 exactly 505 / 2,593 = 19.5%, the questions with an annotator who gave no text evidence. Refuses all 271 unanswerable and all 2,315 answerable questions. The official evaluator gives the same Answer-F1 and Evidence-F1.",
+  "split": "train",
+  "contexts": {
+    "retrieval": "2026-12-05_rerank-qwen3",
+    "k": 5
+  },
+  "answerer": {
+    "method": "refuse"
+  },
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  }
+}
