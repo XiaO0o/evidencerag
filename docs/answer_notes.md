@@ -209,9 +209,9 @@ First experiment: [`2026-12-06_answers-opus-v1-sample`](../experiments/2026-12-0
 2. Opus 5.5, prompt v1, five paragraphs: [`2026-12-06_answers-opus-v1-sample`](../experiments/2026-12-06_answers-opus-v1-sample/). Then 30 of its wrong answers and wrong refusals are read and labelled by kind.
 3. Prompt v2, only if that reading shows a problem the wording can fix. Not run: the reading found 5 of 30 misses the wording can fix, below the 6 set beforehand (see the reading's results below).
 4. Ten paragraphs instead of five: [`2026-12-06_answers-opus-v1-k10-sample`](../experiments/2026-12-06_answers-opus-v1-k10-sample/).
-5. The annotated evidence as the context: what answering reaches when retrieval is perfect. Its gap to the five paragraphs is what retrieval costs.
-6. Sonnet 5.5 and Haiku 5.5.
-7. The first experiment again, as a repeat.
+5. The ten-paragraph experiment again, as a repeat: [`2026-12-06_answers-opus-v1-k10-repeat-sample`](../experiments/2026-12-06_answers-opus-v1-k10-repeat-sample/). Changed on 2026-12-06, after the ten-paragraph run; it was planned as a repeat of the first experiment, run last. Ten paragraphs scored 4.8 points higher in Answer-F1 [+2.1, +7.6] ([`results.md`](results.md)). If that holds, the later runs and the full run use ten paragraphs, so the repeat measures chance for that setting, and every difference is read against it.
+6. The annotated evidence as the context: what answering reaches when retrieval is perfect. Its gap to the five paragraphs is what retrieval costs.
+7. Sonnet 5.5 and Haiku 5.5.
 
 Then one run on all 2,593 train questions with the chosen setting, compared with both floors, reproduced with `--verify` and checked with the official evaluator.
 
@@ -298,4 +298,16 @@ Experiment: [`2026-12-06_answers-opus-v1-k10-sample`](../experiments/2026-12-06_
 - More paragraphs give more to answer from. Claude declines between 36 and 46 of the 291 questions (47 with five), at most 14 of the 24 unanswerable (14 with five), and under 10% of the answerable questions whose evidence was given (7.4% with five).
 - Unusable replies below 1%.
 - About 3,300 input tokens a question (948,489 for the run, by the API's free token counting before it) and 110 to 170 output tokens with thinking: $2.1 to $2.6.
+- The official evaluator, given only the sample's papers, gives the same Answer-F1 and Evidence-F1.
+
+### Prediction for the repeat, written before the run
+
+Experiment: [`2026-12-06_answers-opus-v1-k10-repeat-sample`](../experiments/2026-12-06_answers-opus-v1-k10-repeat-sample/). Also stored in its `config.json`. The ten-paragraph experiment's requests sent again, stored as repeat 2, and compared with the first ten-paragraph run.
+
+- Answer-F1 between 46% and 52%, and Evidence-F1 between 52% and 58% (49.0% and 55.1% in the first run).
+- Against the first run, both differences lie between −3 and +3 points, with paired intervals that include zero. The 4.8-point gain of ten paragraphs over five is then larger than chance moves the scores.
+- Answer-F1 differs on 80 to 150 of the 291 questions. Between five and ten paragraphs, 155 changed; most of them changed by chance.
+- Claude declines between 25 and 40 questions (32 in the first run).
+- Unusable replies below 1%.
+- The requests are the same, so the input tokens are exactly those of the first run (946,573). 110 to 145 output tokens a question with thinking: $2.20 to $2.35.
 - The official evaluator, given only the sample's papers, gives the same Answer-F1 and Evidence-F1.
