@@ -4,7 +4,7 @@ Question answering over English scientific papers, with citations that can be ch
 
 **Goal.** A user picks one paper from a fixed corpus and asks a question about it. The system retrieves the relevant paragraphs from that paper, generates an answer grounded in them, cites the paragraphs it used, and says so when the evidence is insufficient. Retrieval and answers are evaluated against the human annotations in [QASPER](https://arxiv.org/abs/2105.03011).
 
-> **Status: work in progress, week 3 of 8.** Only the rows marked *Implemented* below exist in this repository. The only results so far are retrieval results on the training and dev splits; every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
+> **Status: work in progress, week 4 of 8.** Only the rows marked *Implemented* below exist in this repository. The results so far are retrieval results on the training and dev splits, and two answer floors that need no model, on the training split. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
 
 ## Status
 
@@ -22,6 +22,7 @@ Question answering over English scientific papers, with citations that can be ch
 | Rank fusion (RRF) of BM25 and dense retrieval, with counts of which questions it keeps | Implemented | Week 3 |
 | Reranking of the first 20 fused results (Qwen3-Reranker-0.6B), with counts of which questions it keeps | Implemented | Week 3 |
 | Retrieval ranking confirmed once on dev, each run checked to repeat its train configuration | Implemented | Week 3 |
+| Answer scoring with the official QASPER metrics, checked against the official evaluator; contexts stored from the reranked retrieval; two floors that need no model | Implemented | Week 4 |
 | Answers with citations, insufficient-evidence handling, API | Planned | Week 4 |
 | PostgreSQL/pgvector storage, query logging, error handling | Planned | Week 5 |
 | Web UI, Docker startup | Planned | Week 6 |
@@ -31,7 +32,9 @@ Not planned for the first version: arbitrary PDF upload, OCR, cross-paper synthe
 
 ## Results so far
 
-Retrieval only; no answers are generated yet. Methods were compared and chosen on the training split, then run once on dev, unchanged, to confirm the ranking.
+### Retrieval
+
+Methods were compared and chosen on the training split, then run once on dev, unchanged, to confirm the ranking.
 
 | Method | Hit@5, train | Hit@5, dev | Evidence Recall@5, train | Evidence Recall@5, dev |
 | --- | --- | --- | --- | --- |
@@ -52,6 +55,21 @@ Retrieval only; no answers are generated yet. Methods were compared and chosen o
 - On dev, run once with every setting fixed on train, the ranking carries over: the six methods come in the same order, and each of the four steps (combined BM25 over the baseline, dense retrieval over the combined BM25, fusion over dense retrieval, reranking over fusion) is confirmed, with Hit@5 differences of +4.6 to +6.3 points. Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md#confirmation-on-dev-planned-2026-12-05-before-the-runs).
 - Records: [`experiments/2026-12-05_rerank-qwen3`](experiments/2026-12-05_rerank-qwen3/), [`experiments/2026-11-21_fusion-rrf`](experiments/2026-11-21_fusion-rrf/), [`experiments/2026-11-17_dense-qwen3`](experiments/2026-11-17_dense-qwen3/), [`experiments/2026-11-17_bm25-combined`](experiments/2026-11-17_bm25-combined/), [`experiments/2026-11-15_bm25-baseline`](experiments/2026-11-15_bm25-baseline/), [`experiments/2026-11-15_random-baseline`](experiments/2026-11-15_random-baseline/), one folder for each single change, and one `experiments/2026-12-05_dev-*` folder for each dev confirmation. All tables: [docs/results.md](docs/results.md). Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md).
 - Why BM25 misses: [docs/error_analysis.md](docs/error_analysis.md). For 30.8% of the misses the question shares no content word with any evidence paragraph. In a hand-labelled sample, some misses look like incomplete annotation rather than retrieval failure; those labels were made by an AI assistant and reviewed by the author.
+
+### Answers without a model
+
+No answers are generated yet. Two answerers that need no model show what the answer metrics give for nothing. Both were run on all 2,593 training questions, unanswerable ones included:
+
+| Answerer | Answer-F1 | Evidence-F1 |
+| --- | --- | --- |
+| Declines every question | 10.7% [9.5, 12.1] | 19.5% [17.7, 21.2] |
+| Answers with the first paragraph of the reranked retrieval, and cites it | 8.9% [8.4, 9.5] | 23.3% [21.8, 25.0] |
+
+- **Answer-F1** is the official QASPER token F1 between answer and reference after normalisation. **Evidence-F1** is the F1 between the cited and the annotated evidence paragraphs. Both take the best annotator. On both runs, our scoring gives the same numbers as the official evaluator, by answer type too.
+- Neither metric starts at zero. Declining scores Answer-F1 where an annotator said unanswerable, and citing nothing scores Evidence-F1 where an annotator gave no text evidence.
+- The first paragraph cites annotated evidence for about a third of the questions that have text evidence, yet it scores only 3.8 points of Evidence-F1 more than citing nothing, because it gives up every question where citing nothing was right.
+- A whole paragraph is a poor answer even when it holds the answer: at 82.7 words on average, it scores less Answer-F1 than declining.
+- Records: [`experiments/2026-12-05_answers-refuse`](experiments/2026-12-05_answers-refuse/), [`experiments/2026-12-05_answers-top-paragraph`](experiments/2026-12-05_answers-top-paragraph/). Discussion: [docs/answer_notes.md](docs/answer_notes.md).
 
 ## Development setup
 
@@ -134,6 +152,20 @@ python scripts/evaluate_retrieval.py experiments/2026-11-15_bm25-baseline --veri
 
 A dev experiment only repeats a recorded train experiment, unchanged: its config names that experiment in `confirms`, and the run is refused if anything else differs ([experiments/README.md](experiments/README.md)).
 
+Answer experiments read stored contexts: the first 20 paragraphs that the reranked retrieval ranks for every question. They are built once, checked against the recorded rankings, and written to `data/contexts/`:
+
+```bash
+python scripts/build_contexts.py experiments/2026-12-05_rerank-qwen3
+```
+
+Run and record an answer experiment, re-run it to check, and score its predictions with the official QASPER evaluator:
+
+```bash
+python scripts/evaluate_answers.py experiments/2026-12-05_answers-refuse
+python scripts/evaluate_answers.py experiments/2026-12-05_answers-refuse --verify
+python scripts/check_official_scores.py experiments/2026-12-05_answers-refuse
+```
+
 Rebuild the summary of all experiments in [docs/results.md](docs/results.md):
 
 ```bash
@@ -177,6 +209,7 @@ python scripts/fusion_outcomes.py experiments/2026-12-05_rerank-qwen3 experiment
 | `docs/qasper_processing.md` | Generated counts of the processed corpus and annotations |
 | `docs/retrieval_notes.md` | Retrieval and evaluation design decisions, verification, findings and limitations |
 | `docs/error_analysis.md` | Why the BM25 baseline misses, and what to try next |
+| `docs/answer_notes.md` | Answer scoring and answer design decisions, checks, findings and limitations |
 | `docs/results.md` | Generated summary of all recorded experiments |
 | `experiments/` | One folder per experiment: configuration, results, code and data versions |
 | `docs/weekly/` | Weekly log: what was done, what was found, what is next |

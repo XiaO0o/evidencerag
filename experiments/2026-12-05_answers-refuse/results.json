@@ -1,0 +1,90 @@
+{
+  "experiment": "2026-12-05_answers-refuse",
+  "split": "train",
+  "questions": {
+    "total": 2593,
+    "answerable": 2315,
+    "unanswerable": 271,
+    "disputed": 7
+  },
+  "papers": 888,
+  "metrics": {
+    "answer_f1": {
+      "value": 0.10732753176053703,
+      "ci95": [
+        0.09497129411422894,
+        0.12129368088501132
+      ]
+    },
+    "evidence_f1": {
+      "value": 0.19475510991129966,
+      "ci95": [
+        0.17719504442030087,
+        0.21191786566791898
+      ]
+    }
+  },
+  "answer_f1_by_type": {
+    "extractive": {
+      "questions": 1310,
+      "value": 0.00022922889700188073
+    },
+    "abstractive": {
+      "questions": 609,
+      "value": 0.0
+    },
+    "boolean": {
+      "questions": 396,
+      "value": 0.0
+    },
+    "none": {
+      "questions": 278,
+      "value": 1.0
+    }
+  },
+  "refusals": {
+    "all_questions": 1.0,
+    "unanswerable": {
+      "questions": 271,
+      "refused": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ]
+      }
+    },
+    "answerable": {
+      "questions": 2315,
+      "refused": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ]
+      },
+      "by_context": {
+        "evidence_in_context": {
+          "questions": 1563,
+          "refused": 1.0
+        },
+        "evidence_not_in_context": {
+          "questions": 529,
+          "refused": 1.0
+        },
+        "no_text_evidence": {
+          "questions": 223,
+          "refused": 1.0
+        }
+      }
+    },
+    "disputed": {
+      "questions": 7
+    }
+  },
+  "answered": {
+    "share": 0.0,
+    "mean_answer_words": null,
+    "mean_cited_paragraphs": null
+  }
+}

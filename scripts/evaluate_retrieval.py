@@ -25,20 +25,19 @@ A recorded experiment is not overwritten. Run from the repository root.
 import argparse
 import json
 import platform
-import subprocess
 import sys
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
 
 from evidencerag import evaluation as ev
+from evidencerag.provenance import git_state
 from evidencerag.qasper_source import VERSION, sha256_of
 from evidencerag.retrieval import configs_within, load_corpus, make_retriever
 
 CONFIG_KEYS = {"description", "split", "retriever", "ks", "bootstrap"}
 OPTIONAL_CONFIG_KEYS = {"prediction", "compare_with", "confirms"}
 ALLOWED_SPLITS = ("train", "dev")
-CODE_PATHS = ("src", "scripts", "pyproject.toml")
 
 
 def read_config(path: Path) -> dict:
@@ -58,24 +57,6 @@ def read_config(path: Path) -> dict:
     if set(config["bootstrap"]) != {"samples", "seed"}:
         sys.exit(f"{path}: bootstrap must have exactly the keys ['samples', 'seed']")
     return config
-
-
-def git_state() -> dict:
-    """The commit the code is at, and whether code files differ from that commit."""
-
-    def git(*args: str) -> subprocess.CompletedProcess:
-        return subprocess.run(
-            ["git", *args], capture_output=True, text=True, check=False
-        )
-
-    head = git("rev-parse", "HEAD")
-    if head.returncode != 0:
-        return {"git_commit": None, "uncommitted_code_changes": None}
-    status = git("status", "--porcelain", "--", *CODE_PATHS)
-    return {
-        "git_commit": head.stdout.strip(),
-        "uncommitted_code_changes": bool(status.stdout.strip()),
-    }
 
 
 def milliseconds(records: list[dict]) -> dict:

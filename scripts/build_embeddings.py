@@ -14,7 +14,6 @@ Needs the dense extra: python -m pip install -e ".[dense]". Run from the reposit
 import argparse
 import json
 import platform
-import subprocess
 import sys
 import time
 from datetime import UTC, datetime
@@ -22,27 +21,9 @@ from importlib.metadata import version
 from pathlib import Path
 
 from evidencerag import dense
+from evidencerag.provenance import git_state
 from evidencerag.qasper_source import VERSION, sha256_of
 from evidencerag.retrieval import load_corpus
-
-
-def git_state() -> dict:
-    """The commit, and whether code files differ from it (as in evaluate_retrieval.py)."""
-    head = subprocess.run(
-        ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False
-    )
-    if head.returncode != 0:
-        return {"git_commit": None, "uncommitted_code_changes": None}
-    status = subprocess.run(
-        ["git", "status", "--porcelain", "--", "src", "scripts", "pyproject.toml"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    return {
-        "git_commit": head.stdout.strip(),
-        "uncommitted_code_changes": bool(status.stdout.strip()),
-    }
 
 
 def main() -> None:

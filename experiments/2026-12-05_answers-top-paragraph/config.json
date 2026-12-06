@@ -1,0 +1,16 @@
+{
+  "description": "Answers every question with the full text of the first paragraph of its context, from the reranked fusion chosen on train and confirmed on dev, and cites that paragraph. A floor for answering without a model, and the Evidence-F1 that retrieval alone reaches.",
+  "prediction": "Answer-F1 between 4% and 12%. A paragraph has about five times as many words as a typical answer (median 53 against 9 to 12 after normalisation), so precision stays low even when the paragraph holds the answer, and yes/no and unanswerable references score almost nothing. Evidence-F1 between 15% and 25%, close to the 19.5% of citing nothing: the first paragraph is annotated evidence for about a third of the scored questions (Hit@1 34.5%), and citing anything scores zero where an annotator gave no text evidence. Refuses nothing. The official evaluator gives the same Answer-F1 and Evidence-F1.",
+  "split": "train",
+  "contexts": {
+    "retrieval": "2026-12-05_rerank-qwen3",
+    "k": 5
+  },
+  "answerer": {
+    "method": "top_paragraph"
+  },
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  }
+}
