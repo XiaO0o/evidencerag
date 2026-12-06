@@ -480,3 +480,50 @@ Also stored in each experiment's `config.json`.
 
 - Unit tests change each setting of a dev config in turn and check that it is refused, and check the three outcomes at the edges of their intervals.
 - Before the runs, the check was applied to the six configs, all accepted, and to four altered copies, all refused: another reranking depth, no `confirms`, a comparison with the wrong step, and the confirmation of an unrecorded run.
+
+### Results (run 2026-12-05)
+
+Run from commit `1d4286f`, after the configs and prediction were committed in `381664f`; every run was reproduced with `--verify`. Dev paragraph vectors: 13,547 units in 6.0 minutes, 2 truncated at 1,024 tokens. 888 of the 1,005 dev questions are scored, from 276 papers.
+
+| Method | Hit@5 train | Hit@5 dev | Recall@5 dev | Step on train | Step on dev | Outcome on dev |
+| --- | --- | --- | --- | --- | --- | --- |
+| Random | 18.4% | 21.8% [19.1, 24.5] | 15.3% [13.2, 17.6] | | | |
+| BM25 baseline | 48.9% | 55.9% [52.0, 59.3] | 46.6% [43.3, 49.8] | | | |
+| BM25, combined | 58.5% | 62.2% [58.6, 65.8] | 53.6% [50.4, 57.2] | +9.7 [+7.8, +11.4] | +6.3 [+3.9, +8.9] | confirmed |
+| Dense, Qwen3-Embedding-0.6B | 62.2% | 67.9% [64.7, 71.0] | 58.5% [55.4, 61.7] | +3.7 [+1.3, +6.1] | +5.7 [+1.9, +9.4] | confirmed |
+| Fusion (RRF, k = 60) | 67.3% | 73.1% [70.0, 76.1] | 63.9% [60.8, 67.0] | +5.1 [+3.4, +6.8] | +5.2 [+2.6, +7.8] | confirmed |
+| **Fusion, first 20 reranked** | 74.8% | **77.7% [74.5, 80.6]** | **68.7% [65.7, 71.8]** | +7.4 [+5.6, +9.2] | +4.6 [+2.0, +7.2] | confirmed |
+
+A step is the paired Hit@5 difference with the row above, in points. On dev, the Recall@5 intervals of the four steps lie above zero as well (differences +7.0, +4.9, +5.4 and +4.8).
+
+**Decision.** The ranking found on train carries over to dev, and nothing changes: the reranked fusion is the retrieval method of the answering system.
+
+#### Predictions against results
+
+| Prediction | Result | |
+| --- | --- | --- |
+| Every method's Hit@5 is higher on dev than on train | higher by 2.9 to 7.0 points | right |
+| The same order by Hit@5 as on train | the same order | right |
+| Reranking against fusion is confirmed | interval [+2.0, +7.2] | right |
+| 3 to 9 points higher | +4.6 | right |
+| The reranked fusion reaches about 78% to 86% | 77.7% | wrong, by 0.3 points |
+| Three steps confirmed; dense retrieval against the combined BM25 not resolved | all four confirmed; that step +5.7 [+1.9, +9.4] | wrong |
+
+Four of six right. Both misses are about sizes, not about the ranking: the step from the combined BM25 to dense retrieval was larger on dev than expected, and the reranked fusion landed just under the predicted range.
+
+#### What the numbers show
+
+1. **The ranking carries over.** The six methods come in the same order on dev as on train, and all four steps are confirmed on papers that influenced no decision, by Hit@5 and Recall@5 alike. From the BM25 baseline to the reranked fusion, Hit@5 rises by 25.9 points on train and 21.8 on dev.
+2. **Step sizes move, within their intervals.** Two steps are smaller on dev (the BM25 changes +6.3 against +9.7, reranking +4.6 against +7.4), one is larger (dense retrieval +5.7 against +3.7) and one is the same (fusion +5.2 against +5.1). The train and dev intervals of each step overlap, so none of these shifts is shown to be real.
+3. **Every method scores higher on dev**, by 2.9 to 7.0 points, as expected from the two or three annotators of most dev questions. The dev papers differ too, and the two causes are not separated.
+4. **Dev intervals are 1.4 to 1.6 times as wide as those on train**, as expected from 888 questions against 2,098. The smallest train step was confirmed even so.
+5. **Cost** is as on train: about 1 s per question for the reranked fusion (mean 996 ms on dev), against 21.5 ms for fusion.
+
+#### What the numbers do not show
+
+- **The final quality of the system.** These dev numbers influenced no choice, but they count the best of up to three annotators and cover retrieval only. The final figures come from one run on test, at the end.
+- **Where in the top five reranking helps.** On train its gain was smaller at Hit@1 than at Hit@5 (+4.7 against +7.4); on dev it is larger (+6.5 [+2.8, +10.2] against +4.6). With intervals this wide, neither pattern is established.
+- **Why the step sizes differ between the splits**: nothing was read on dev.
+- **That the gains are all real.** As before, a paragraph that answers but was not marked counts as a miss for every method. Dev's extra annotators make this rarer, not impossible.
+
+**Consequence for later work.** Dev has now been used once for retrieval. If retrieval changes later, a second dev confirmation would no longer be a fresh look, and its record would have to say so.

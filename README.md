@@ -4,7 +4,7 @@ Question answering over English scientific papers, with citations that can be ch
 
 **Goal.** A user picks one paper from a fixed corpus and asks a question about it. The system retrieves the relevant paragraphs from that paper, generates an answer grounded in them, cites the paragraphs it used, and says so when the evidence is insufficient. Retrieval and answers are evaluated against the human annotations in [QASPER](https://arxiv.org/abs/2105.03011).
 
-> **Status: work in progress, week 3 of 8.** Only the rows marked *Implemented* below exist in this repository. The only results so far are retrieval results on the training split; every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
+> **Status: work in progress, week 3 of 8.** Only the rows marked *Implemented* below exist in this repository. The only results so far are retrieval results on the training and dev splits; every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
 
 ## Status
 
@@ -21,7 +21,7 @@ Question answering over English scientific papers, with citations that can be ch
 | Dense retrieval (Qwen3-Embedding-0.6B, stored paragraph vectors) compared in pairs with BM25; reading of 40 disagreements | Implemented | Week 3 |
 | Rank fusion (RRF) of BM25 and dense retrieval, with counts of which questions it keeps | Implemented | Week 3 |
 | Reranking of the first 20 fused results (Qwen3-Reranker-0.6B), with counts of which questions it keeps | Implemented | Week 3 |
-| Final retrieval choice confirmed once on dev | Planned | Week 3 |
+| Retrieval ranking confirmed once on dev, each run checked to repeat its train configuration | Implemented | Week 3 |
 | Answers with citations, insufficient-evidence handling, API | Planned | Week 4 |
 | PostgreSQL/pgvector storage, query logging, error handling | Planned | Week 5 |
 | Web UI, Docker startup | Planned | Week 6 |
@@ -31,25 +31,26 @@ Not planned for the first version: arbitrary PDF upload, OCR, cross-paper synthe
 
 ## Results so far
 
-Retrieval only, on the training split. No answers are generated yet.
+Retrieval only; no answers are generated yet. Methods were compared and chosen on the training split, then run once on dev, unchanged, to confirm the ranking.
 
-| Method | Hit@5 | Evidence Recall@5 | Questions |
-| --- | --- | --- | --- |
-| Reranking: the first 20 results of the row below, reordered by Qwen3-Reranker-0.6B | 74.8% [72.7, 76.8] | 64.9% [62.8, 66.9] | 2,098 |
-| Fusion of the two rows below (reciprocal rank fusion, k = 60) | 67.3% [65.3, 69.7] | 57.5% [55.3, 59.6] | 2,098 |
-| Dense retrieval, Qwen3-Embedding-0.6B, abstract left out of the ranking | 62.2% [60.2, 64.5] | 52.5% [50.6, 54.7] | 2,098 |
-| BM25 with stemming and section headings, abstract left out of the ranking | 58.5% [56.4, 60.8] | 48.4% [46.4, 50.6] | 2,098 |
-| BM25, default parameters (baseline) | 48.9% [46.8, 51.1] | 39.7% [37.7, 41.8] | 2,098 |
-| Random order (chance level) | 18.4% [16.7, 20.1] | 12.5% [11.2, 13.8] | 2,098 |
+| Method | Hit@5, train | Hit@5, dev | Evidence Recall@5, train | Evidence Recall@5, dev |
+| --- | --- | --- | --- | --- |
+| Reranking: the first 20 results of the row below, reordered by Qwen3-Reranker-0.6B | 74.8% [72.7, 76.8] | 77.7% [74.5, 80.6] | 64.9% [62.8, 66.9] | 68.7% [65.7, 71.8] |
+| Fusion of the two rows below (reciprocal rank fusion, k = 60) | 67.3% [65.3, 69.7] | 73.1% [70.0, 76.1] | 57.5% [55.3, 59.6] | 63.9% [60.8, 67.0] |
+| Dense retrieval, Qwen3-Embedding-0.6B, abstract left out of the ranking | 62.2% [60.2, 64.5] | 67.9% [64.7, 71.0] | 52.5% [50.6, 54.7] | 58.5% [55.4, 61.7] |
+| BM25 with stemming and section headings, abstract left out of the ranking | 58.5% [56.4, 60.8] | 62.2% [58.6, 65.8] | 48.4% [46.4, 50.6] | 53.6% [50.4, 57.2] |
+| BM25, default parameters (baseline) | 48.9% [46.8, 51.1] | 55.9% [52.0, 59.3] | 39.7% [37.7, 41.8] | 46.6% [43.3, 49.8] |
+| Random order (chance level) | 18.4% [16.7, 20.1] | 21.8% [19.1, 24.5] | 12.5% [11.2, 13.8] | 15.3% [13.2, 17.6] |
 
 - **Hit@5**: at least one annotated evidence paragraph is among the five returned. **Evidence Recall@5**: share of the annotated evidence paragraphs among the five returned. Brackets are 95% bootstrap intervals over papers.
-- 2,098 of the 2,593 training questions are scored. The other 495 have no text evidence to retrieve (unanswerable, evidence only in figures or tables, or no evidence given) and are counted by reason in [docs/results.md](docs/results.md).
-- These numbers are for comparing retrieval methods. They come from the training split, with one annotator for most questions, and are not the project's final quality figures; those will be measured once on the held-out test split.
+- 2,098 of the 2,593 training questions and 888 of the 1,005 dev questions are scored. The others have no text evidence to retrieve (unanswerable, evidence only in figures or tables, or no evidence given) and are counted by reason in [docs/results.md](docs/results.md).
+- These numbers are for comparing retrieval methods, not the project's final quality figures, which will be measured once on the held-out test split. Do not compare the train and dev columns with each other: most train questions have one annotator, most dev questions two or three, and a hit counts for any of them.
 - About a third of the 9.7-point gain over the baseline comes from leaving the abstract out of the ranking. The abstract is never annotated as evidence, so that part reflects the metric rather than better retrieval; the answer step will receive the abstract separately. Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md#bm25-variants-planned-2026-11-17-before-any-run).
 - Dense retrieval beats the combined BM25 by 3.7 points of Hit@5 [+1.3, +6.1] on the same questions. The two disagree on almost a third of the questions, and in 10 of 20 sampled questions that only BM25 gets (5 of them borderline), dense retrieval had returned a paragraph that answers but was not marked. Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md#dense-retrieval-planned-2026-11-17-before-the-run).
 - Fusing the two rankings adds 5.1 points [+3.4, +6.8] over dense retrieval alone, without tuning: it keeps about two thirds of the questions only one of them gets, and almost all that both get. Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md#rank-fusion-planned-2026-11-21-before-the-run).
 - Reranking the first 20 fused results adds 7.4 points [+5.6, +9.2] over fusion, the largest single step so far, at about 1 s per question instead of 22 ms. Most of the gain is evidence moved up from ranks 6 to 20, including 178 of the 504 questions both components missed (fusion: 41). It did not visibly fix the failure it was chosen for: of 10 questions where dense retrieval had returned on-topic paragraphs that do not answer (labelled by the AI assistant, not yet reviewed by the author), it gets 5 (fusion: 7). Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md#reranking-planned-2026-12-05-before-the-run).
-- Records: [`experiments/2026-12-05_rerank-qwen3`](experiments/2026-12-05_rerank-qwen3/), [`experiments/2026-11-21_fusion-rrf`](experiments/2026-11-21_fusion-rrf/), [`experiments/2026-11-17_dense-qwen3`](experiments/2026-11-17_dense-qwen3/), [`experiments/2026-11-17_bm25-combined`](experiments/2026-11-17_bm25-combined/), [`experiments/2026-11-15_bm25-baseline`](experiments/2026-11-15_bm25-baseline/), [`experiments/2026-11-15_random-baseline`](experiments/2026-11-15_random-baseline/), and one folder for each single change. All tables: [docs/results.md](docs/results.md). Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md).
+- On dev, run once with every setting fixed on train, the ranking carries over: the six methods come in the same order, and each of the four steps (combined BM25 over the baseline, dense retrieval over the combined BM25, fusion over dense retrieval, reranking over fusion) is confirmed, with Hit@5 differences of +4.6 to +6.3 points. Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md#confirmation-on-dev-planned-2026-12-05-before-the-runs).
+- Records: [`experiments/2026-12-05_rerank-qwen3`](experiments/2026-12-05_rerank-qwen3/), [`experiments/2026-11-21_fusion-rrf`](experiments/2026-11-21_fusion-rrf/), [`experiments/2026-11-17_dense-qwen3`](experiments/2026-11-17_dense-qwen3/), [`experiments/2026-11-17_bm25-combined`](experiments/2026-11-17_bm25-combined/), [`experiments/2026-11-15_bm25-baseline`](experiments/2026-11-15_bm25-baseline/), [`experiments/2026-11-15_random-baseline`](experiments/2026-11-15_random-baseline/), one folder for each single change, and one `experiments/2026-12-05_dev-*` folder for each dev confirmation. All tables: [docs/results.md](docs/results.md). Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md).
 - Why BM25 misses: [docs/error_analysis.md](docs/error_analysis.md). For 30.8% of the misses the question shares no content word with any evidence paragraph. In a hand-labelled sample, some misses look like incomplete annotation rather than retrieval failure; those labels were made by an AI assistant and reviewed by the author.
 
 ## Development setup
@@ -118,10 +119,11 @@ Each experiment is a folder in [`experiments/`](experiments/) with a `config.jso
 python scripts/evaluate_retrieval.py experiments/2026-11-15_bm25-baseline
 ```
 
-For dense retrieval, embed the paragraphs of the split once before the first run (the model is downloaded on first use):
+For dense retrieval, embed the paragraphs of each split once before its first run (the model is downloaded on first use):
 
 ```bash
 python scripts/build_embeddings.py experiments/2026-11-17_dense-qwen3
+python scripts/build_embeddings.py experiments/2026-12-05_dev-dense-qwen3
 ```
 
 A recorded experiment is not overwritten. To check that it can be reproduced, re-run it and compare with the record:
@@ -129,6 +131,8 @@ A recorded experiment is not overwritten. To check that it can be reproduced, re
 ```bash
 python scripts/evaluate_retrieval.py experiments/2026-11-15_bm25-baseline --verify
 ```
+
+A dev experiment only repeats a recorded train experiment, unchanged: its config names that experiment in `confirms`, and the run is refused if anything else differs ([experiments/README.md](experiments/README.md)).
 
 Rebuild the summary of all experiments in [docs/results.md](docs/results.md):
 
