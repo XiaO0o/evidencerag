@@ -1,0 +1,94 @@
+{
+  "experiments": [
+    "2026-12-05_rerank-qwen3",
+    "2026-11-17_dense-qwen3",
+    "2026-11-17_bm25-combined"
+  ],
+  "groups": {
+    "a only": {
+      "questions": 366,
+      "hit": 298
+    },
+    "b only": {
+      "questions": 288,
+      "hit": 199
+    },
+    "both": {
+      "questions": 940,
+      "hit": 894
+    },
+    "neither": {
+      "questions": 504,
+      "hit": 178
+    }
+  },
+  "labelled_disagreements": {
+    "labelled_by": "Claude (AI assistant), 2026-11-17",
+    "reviewed_by_author": false,
+    "sides": {
+      "a only": {
+        "wording mismatch": {
+          "labelled": 11,
+          "hit": 10,
+          "questions_hit": [
+            1,
+            2,
+            8,
+            9,
+            10,
+            12,
+            13,
+            16,
+            19,
+            20
+          ]
+        },
+        "outscored by a distractor": {
+          "labelled": 8,
+          "hit": 8,
+          "questions_hit": [
+            3,
+            4,
+            6,
+            7,
+            11,
+            14,
+            15,
+            17
+          ]
+        },
+        "other": {
+          "labelled": 1,
+          "hit": 1,
+          "questions_hit": [
+            18
+          ]
+        }
+      },
+      "b only": {
+        "similar but not answering": {
+          "labelled": 10,
+          "hit": 5,
+          "questions_hit": [
+            30,
+            31,
+            34,
+            35,
+            36
+          ]
+        },
+        "annotation questionable": {
+          "labelled": 10,
+          "hit": 5,
+          "questions_hit": [
+            22,
+            23,
+            25,
+            37,
+            39
+          ]
+        }
+      }
+    }
+  }
+}
