@@ -1,0 +1,217 @@
+{
+  "labelled_by": "Claude (AI assistant), 2026-12-06",
+  "reviewed_by_author": false,
+  "how": "Each of the 30 sampled misses was read in the reading file the sampling script writes (the question, every reference with its evidence, Claude's reply and citations, the abstract, the paragraphs given and the annotated evidence not given) and given the one category nearest the cause, in the order of docs/answer_notes.md. For misses 4, 12, 18 and 26 the paper's other paragraphs were also searched. borderline marks a label where another category nearly fits; its note names that category.",
+  "labels": [
+    {
+      "number": 1,
+      "question_id": "964705a100e53a9181d1a5ac8150696de12ecaf0",
+      "category": "reference questionable",
+      "borderline": true,
+      "note": "The question asks which datasets; the only reference gives the training and test sizes (2,815 and 761 examples) instead of naming one. Claude named the hackathon news corpus and the articles used for the embeddings, both supported by the paragraphs given. Could be right in other words."
+    },
+    {
+      "number": 2,
+      "question_id": "a6b99b7f32fb79a7db996fef76e9d83def05c64b",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "The reference lists four metrics. The one annotated paragraph given (P4) only introduces them; the four paragraphs defining them were not given. Claude named the two that other paragraphs mention, joint and average goal accuracy. Could be wrong with evidence given, since P4 was annotated."
+    },
+    {
+      "number": 3,
+      "question_id": "184e1f28f96babf468f2bb4e1734f69646590cda",
+      "category": "reference questionable",
+      "borderline": true,
+      "note": "The question is vague. The reference describes how the graph prunes the action space (a paragraph not given), which is not about transfer; Claude's answer, seeding the graph from walk-throughs, is what the paragraphs given say about transfer. Could be evidence not given."
+    },
+    {
+      "number": 4,
+      "question_id": "63850ac98a47ae49f0f49c1c1a6e45c6c447272c",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "The reference comes from the introduction, which the annotator marked as missing and which the parsed paper does not have, so no paragraph holds it. Claude gave a finding from the results (ROUGE barely separates the methods) rather than the motivating problem the abstract states. Could be reference questionable."
+    },
+    {
+      "number": 5,
+      "question_id": "c84590ba32df470a7c5343d8b99e541b217f10cf",
+      "category": "right but too long",
+      "borderline": true,
+      "note": "Holds the reference, the Wikipedia Toxic Comments dataset, and adds ConvAI2 and the new adversarial tasks, which the paper also uses. Could be reference questionable, since the single reference looks incomplete."
+    },
+    {
+      "number": 6,
+      "question_id": "ba05a53f5563b9dd51cc2db241c6e9418bc00031",
+      "category": "right in other words",
+      "borderline": true,
+      "note": "Claude gave the difference as the paper's introduction states it: the criterion also penalises competing outputs to reduce cross-speaker errors. The reference gives the permutation detail from paragraphs not given. Could be evidence not given."
+    },
+    {
+      "number": 7,
+      "question_id": "9c4a4dfa7b0b977173e76e2d2f08fa984af86f0e",
+      "category": "reference questionable",
+      "borderline": false,
+      "note": "The question asks about training and inference speed; the reference gives test accuracies. Nothing given mentions speed, and Claude declined."
+    },
+    {
+      "number": 8,
+      "question_id": "73738e42d488b32c9db89ac8adefc75403fa2653",
+      "category": "right but too long",
+      "borderline": false,
+      "note": "Holds the reference scores, 69.10%/78.38%, and adds the scores with K=20 and the gains over the baseline."
+    },
+    {
+      "number": 9,
+      "question_id": "b546f14feaa639e43aa64c799dc61b8ef480fb3d",
+      "category": "reference questionable",
+      "borderline": true,
+      "note": "The single annotator said unanswerable, but the paper's main contribution answers it: a new bias metric based on embedding fine-tuning, which P1 states and Claude gave. Could be answered the unanswerable."
+    },
+    {
+      "number": 10,
+      "question_id": "8a276dfe748f07e810b3944f4f324eaf27e4a52c",
+      "category": "evidence not given",
+      "borderline": false,
+      "note": "The cut-off of 200 upvotes is in paragraphs not given. Claude answered from the introduction (by upvotes) and said the threshold was not stated."
+    },
+    {
+      "number": 11,
+      "question_id": "e8e6986365f899dead0768ecf7b1eca8a2699f2f",
+      "category": "wrong yes/no",
+      "borderline": true,
+      "note": "The reference says No. P1, the annotated paragraph, names ethics and fairness only as future work; Claude read that as Yes. Could be reference questionable, if mentioning ethics as future work counts."
+    },
+    {
+      "number": 12,
+      "question_id": "5699996a7a2bb62c68c1e62e730cabf1e3186eef",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "The reference No rests on the paper having no cross-genre experiment; a search of the paper's paragraphs finds none, and no paragraph can state an absence. Declining was reasonable with what was given. No category fits well; this is the nearest."
+    },
+    {
+      "number": 13,
+      "question_id": "c515269b37cc186f6f82ab9ada5d9ca176335ded",
+      "category": "right in other words",
+      "borderline": false,
+      "note": "Claude gave the gradient analysis showing that verbs tied to the tracked entity matter most, as the reference does, in other words."
+    },
+    {
+      "number": 14,
+      "question_id": "40c2bab4a6bf3c0628079fcf19e8b52f27f51d98",
+      "category": "right but too long",
+      "borderline": false,
+      "note": "Holds the reference, a generative process, and adds the sampling details."
+    },
+    {
+      "number": 15,
+      "question_id": "6b7d76c1e1a2490beb69609ba5652476dde8831b",
+      "category": "right in other words",
+      "borderline": true,
+      "note": "Claude gave the authors' own provisional explanation (P3, broader discourse coherence in context), the reference the cited work's (P4); the content is the same in other words. Claude adds the out-of-context contrast, so could be right but too long."
+    },
+    {
+      "number": 16,
+      "question_id": "ebeedbb8eecdf118d543fdb5224ae610eef212c8",
+      "category": "evidence not given",
+      "borderline": false,
+      "note": "The list of compared methods is in a paragraph not given. Claude named the adversarial baseline the paper extends, the only such method the paragraphs given describe."
+    },
+    {
+      "number": 17,
+      "question_id": "363ddc06db5720786ed440927d7fbb7d0a8078ae",
+      "category": "right in other words",
+      "borderline": true,
+      "note": "The reference names four broad feature types from the conclusion, which was not given; Claude listed the specific feature groups from the features section. A reader would accept it. Could be evidence not given."
+    },
+    {
+      "number": 18,
+      "question_id": "60cb756d382b3594d9e1f4a5e2366db407e378ae",
+      "category": "reference questionable",
+      "borderline": true,
+      "note": "The question treats the desired properties as a way of evaluating. The paper evaluates on link prediction and triplet classification and reads the results in terms of the properties, so both Yes (Claude) and No (the reference) are defensible. Could be wrong yes/no."
+    },
+    {
+      "number": 19,
+      "question_id": "d3839c7acee4f9c8db0a4a475214a8dcbd0bc26f",
+      "category": "right but too long",
+      "borderline": false,
+      "note": "Holds the reference, the 76.58% of links about hip-hop and gangster rap, and adds the share of members posting links and the top terms."
+    },
+    {
+      "number": 20,
+      "question_id": "417dabd43d6266044d38ed88dbcb5fdd7a426b22",
+      "category": "right in other words",
+      "borderline": true,
+      "note": "Claude named the same corpus from BIBREF6, in the wording of the annotated paragraph given (P2); the reference's size details are in a paragraph not given. Could be evidence not given."
+    },
+    {
+      "number": 21,
+      "question_id": "751aa2b1531a17496536887288699cc8d5c3cec9",
+      "category": "right in other words",
+      "borderline": false,
+      "note": "Claude gave the reason in other words: WordPiece splits misspelt words into pieces that poorly represent them. The reference's wording is in a paragraph not given."
+    },
+    {
+      "number": 22,
+      "question_id": "36a9230fadf997d3b0c5fc8af8d89bd48bf04f12",
+      "category": "right in other words",
+      "borderline": false,
+      "note": "Claude said a shared bidirectional GRU encoder, which is an RNN, the second reference. The first reference is marked as content missing."
+    },
+    {
+      "number": 23,
+      "question_id": "313087c69caeab2f58e7abd62664d3bd93618e4e",
+      "category": "right but too long",
+      "borderline": true,
+      "note": "Holds the reference's point, checking that FAR correlates with human preference, and adds the ranking and the Spearman figures. The reference is an awkward cut of P4, so could be reference questionable."
+    },
+    {
+      "number": 24,
+      "question_id": "7ee29d657ccb8eb9d5ec64d4afc3ca8b5f3bcc9f",
+      "category": "reference questionable",
+      "borderline": false,
+      "note": "The abstract calls the crowd-sourced rating task the first experiment, but the reference gives the model's F1 from the second. The paragraphs given hold no results of the rating task, and Claude declined."
+    },
+    {
+      "number": 25,
+      "question_id": "b43fa27270eeba3e80ff2a03754628b5459875d6",
+      "category": "evidence not given",
+      "borderline": false,
+      "note": "The domains are listed only in a table. Claude said so in its answer but did not mark the reply as a refusal."
+    },
+    {
+      "number": 26,
+      "question_id": "e3dc8689d8db31f04797f515fe224f6075f5cb16",
+      "category": "reference questionable",
+      "borderline": true,
+      "note": "The single annotator said unanswerable, perhaps reading kind as event type, which the paper leaves to future work. P3 says MATRES events are all verbs and TB-Dense mixes verbs and nouns, which is Claude's answer. Could be answered the unanswerable."
+    },
+    {
+      "number": 27,
+      "question_id": "8985ead714236458a7496075bc15054df0e3234e",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "The accuracies are only in a table. The annotated paragraph given (P4) holds only the ranking, which Claude reported correctly. Could be right in other words."
+    },
+    {
+      "number": 28,
+      "question_id": "a8e4522ce2ce7336e731286654d6ad0931927a4e",
+      "category": "right in other words",
+      "borderline": false,
+      "note": "Claude gave the PCA finding itself, that a few directions dominate the variance and make the features less discriminative; the reference gives the conclusion the same paragraph draws from it."
+    },
+    {
+      "number": 29,
+      "question_id": "7633be56ae46c163fb21cd1afd018f989eb6b524",
+      "category": "right in other words",
+      "borderline": false,
+      "note": "The same two models as the reference, in other words. Claude cited P3, which also names them, instead of the annotated P2, so its Evidence-F1 is 0."
+    },
+    {
+      "number": 30,
+      "question_id": "52e8f79814736fea96fd9b642881b476243e1698",
+      "category": "right in other words",
+      "borderline": true,
+      "note": "Claude named four of the five systems and called the i-vector baseline only another baseline, as the paragraphs given do; it adds the combination of X1 and X2. Could be right but too long."
+    }
+  ]
+}
