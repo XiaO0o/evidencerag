@@ -207,8 +207,8 @@ First experiment: [`2026-12-06_answers-opus-v1-sample`](../experiments/2026-12-0
 
 1. A pilot of 20 questions of the first experiment, by direct calls: it checks the replies and measures output tokens before the batch. Its responses count towards that experiment.
 2. Opus 5.5, prompt v1, five paragraphs: [`2026-12-06_answers-opus-v1-sample`](../experiments/2026-12-06_answers-opus-v1-sample/). Then 30 of its wrong answers and wrong refusals are read and labelled by kind.
-3. Prompt v2, only if that reading shows a problem the wording can fix.
-4. Ten paragraphs instead of five.
+3. Prompt v2, only if that reading shows a problem the wording can fix. Not run: the reading found 5 of 30 misses the wording can fix, below the 6 set beforehand (see the reading's results below).
+4. Ten paragraphs instead of five: [`2026-12-06_answers-opus-v1-k10-sample`](../experiments/2026-12-06_answers-opus-v1-k10-sample/).
 5. The annotated evidence as the context: what answering reaches when retrieval is perfect. Its gap to the five paragraphs is what retrieval costs.
 6. Sonnet 5.5 and Haiku 5.5.
 7. The first experiment again, as a repeat.
@@ -263,3 +263,39 @@ The scores say how many points are lost, not why. Before the instructions or the
   - Labels of right in other words and reference questionable are points the metric takes, not the answerer; nothing in the answerer changes for them.
   - Thirty labels estimate shares roughly: each count comes with an interval.
 - **Prediction, before reading.** The largest categories are right in other words and evidence not given, about a quarter of the labels each. The three that the wording can fix hold between 4 and 10 labels together.
+
+#### What the reading found (labelled 2026-12-06)
+
+Labelled by Claude (AI assistant), not yet reviewed by the author; 17 of the 30 labels are borderline. Labels with a note each: [`answer_error_labels.json`](../experiments/2026-12-06_answers-opus-v1-sample/answer_error_labels.json). Counts: [`answer_errors.md`](../experiments/2026-12-06_answers-opus-v1-sample/answer_errors.md).
+
+| Category | Labels | Of which borderline | Share of the 168 misses [95% interval] |
+| --- | --- | --- | --- |
+| right in other words | 10 | 5 | 33% [17, 50] |
+| reference questionable | 7 | 5 | 23% [10, 40] |
+| evidence not given | 7 | 4 | 23% [10, 37] |
+| right but too long | 5 | 2 | 17% [3, 30] |
+| wrong yes/no | 1 | 1 | 3% [0, 13] |
+| answered the unanswerable | 0 | 0 | 0% [0, 10] |
+| declined with evidence given | 0 | 0 | 0% [0, 10] |
+| wrong with evidence given | 0 | 0 | 0% [0, 10] |
+
+- **Against the prediction.** Half right: right in other words is the largest category, but at a third, and reference questionable holds as many labels as evidence not given. The three categories the wording can fix hold 5 labels, within 4 to 10.
+- **Decision: no prompt v2.** 5 is below the 6 set beforehand. Two borderline labels, questions 9 and 26, would raise it to 7 as answered the unanswerable. In both, Claude's answer is stated in the paragraph it cited, so wording that made Claude decline them would not improve it.
+- **What it shows.**
+  1. Given the evidence, Claude rarely answers wrongly: no refusal and no wrong answer with the evidence given, and one yes/no answered the other way (question 11).
+  2. 17 of the 30 are points the metric or the references take (right in other words, reference questionable), and 5 more are right answers with extra detail.
+  3. Of the 7 misses without the evidence, 3 are retrieval misses (questions 2, 10, 16). The others cannot be fixed by retrieval: the answer is only in a table (25, 27), the parsed paper lacks its introduction (4), or a "No" rests on an experiment the paper does not have (12). Ten paragraphs are the next run.
+
+### Prediction for ten paragraphs, written before the run
+
+Experiment: [`2026-12-06_answers-opus-v1-k10-sample`](../experiments/2026-12-06_answers-opus-v1-k10-sample/). Also stored in its `config.json`. Everything is as in the first experiment except the context: the first ten paragraphs of the same ranking, so the first five are the same.
+
+- **Counted before the run** from the stored ranking: ten paragraphs hold annotated evidence for 211 of the 265 answerable questions instead of 188. On the 23 that gain it, five paragraphs scored 25% Answer-F1 and no Evidence-F1, with 3 declines.
+- Answer-F1 between 43% and 48%, and Evidence-F1 between 55% and 60% (44.3% and 54.1% with five).
+- Against five paragraphs on the same questions:
+  - Evidence-F1 rises by 1 to 6 points, with a paired interval that excludes zero;
+  - Answer-F1 changes by −1 to +3 points, with an interval that includes zero. The gain is concentrated on 23 questions, small next to how much single answers vary.
+- More paragraphs give more to answer from. Claude declines between 36 and 46 of the 291 questions (47 with five), at most 14 of the 24 unanswerable (14 with five), and under 10% of the answerable questions whose evidence was given (7.4% with five).
+- Unusable replies below 1%.
+- About 3,300 input tokens a question (948,489 for the run, by the API's free token counting before it) and 110 to 170 output tokens with thinking: $2.1 to $2.6.
+- The official evaluator, given only the sample's papers, gives the same Answer-F1 and Evidence-F1.

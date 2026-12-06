@@ -1,0 +1,23 @@
+{
+  "description": "Claude Opus 5.5 answers the development sample as in the first experiment, but from the first ten paragraphs of the same ranking instead of five (prompt v1, effort medium). Compared with five paragraphs on the same questions, it shows what ranks 6 to 10 add: in the reading of the first experiment's misses, the paragraphs given lacked the evidence for 7 of 30.",
+  "prediction": "Answer-F1 between 43% and 48%, and Evidence-F1 between 55% and 60% (44.3% and 54.1% with five paragraphs). Counted before the run from the stored ranking, ten paragraphs hold annotated evidence for 211 of the 265 answerable questions instead of 188; on the 23 that gain it, five paragraphs scored 25% Answer-F1 and no Evidence-F1. Against five paragraphs on the same questions (compare_with), Evidence-F1 rises by 1 to 6 points with a paired interval that excludes zero, and Answer-F1 changes by -1 to +3 points with an interval that includes zero: the gain is concentrated on 23 questions, small next to how much single answers vary. More paragraphs also give more to answer from: Claude declines between 36 and 46 of the 291 questions (47 with five), at most 14 of the 24 unanswerable (14 with five), and under 10% of the answerable questions whose evidence was given (7.4% with five). Unusable replies below 1%. About 3,300 input tokens a question (948,489 for the run, by the API's free token counting before it) and 110 to 170 output tokens with thinking: $2.1 to $2.6. The official evaluator, given the sample's papers, gives the same Answer-F1 and Evidence-F1.",
+  "split": "train",
+  "sample": "train-100-papers",
+  "contexts": {
+    "retrieval": "2026-12-05_rerank-qwen3",
+    "k": 10
+  },
+  "answerer": {
+    "method": "claude",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "prompt": "v1",
+    "max_tokens": 16000
+  },
+  "compare_with": "2026-12-06_answers-opus-v1-sample",
+  "budget_usd": 5,
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  }
+}
