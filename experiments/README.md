@@ -12,6 +12,8 @@ One folder per experiment, named `<date it was set up>_<short name>`.
 | `disagreements.json`, `disagreements.md` | `scripts/sample_disagreements.py` | Optional. Where two methods disagree, a fixed sample of those questions, and the counts of any labels in `disagreement_labels.json` |
 | `disagreement_labels.json` | hand | Optional. Why the method that missed did so, for each sampled disagreement |
 | `outcomes.json`, `outcomes.md` | `scripts/fusion_outcomes.py` | Optional, in a fusion experiment or a reranking of one. How many questions it gets in each outcome group of the fused components |
+| `answer_errors.json`, `answer_errors.md` | `scripts/sample_answer_errors.py` | Optional, in an answer experiment. How its misses split, a fixed sample of them for reading, and the counts of any labels in `answer_error_labels.json` |
+| `answer_error_labels.json` | hand | Optional. A category and a note for each sampled miss of an answer experiment, with who labelled them and whether the author reviewed them |
 | `error_labels.json` | hand | Optional. A category and a note for each sampled miss, with who labelled them and whether the author reviewed them |
 | `rank_changes.json`, `rank_changes.md` | `scripts/track_ranks.py` | Optional, in an experiment with labels. Where the evidence is ranked in each later experiment, and how the labelled misses moved |
 
@@ -86,6 +88,12 @@ python scripts/generate_answers.py experiments/2026-12-06_answers-opus-v1-sample
 ```
 
 It is then run, verified and checked like any answer experiment, from the stored responses. For an experiment on a sample, the official evaluator is given only the sample's papers.
+
+Draw misses of a recorded answer experiment for reading, and count their labels once `answer_error_labels.json` exists (stops if the stored predictions do not give the recorded results; the sample with paper text goes to `data/experiments/<id>/`, not committed):
+
+```bash
+python scripts/sample_answer_errors.py experiments/2026-12-06_answers-opus-v1-sample
+```
 
 Analyse the misses of a recorded experiment (stops if it does not reproduce the recorded number of misses):
 

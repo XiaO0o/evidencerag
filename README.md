@@ -199,6 +199,12 @@ Analyse where a recorded experiment fails (automatic statistics, a fixed random 
 python scripts/analyse_errors.py experiments/2026-11-15_bm25-baseline
 ```
 
+Draw a fixed sample of an answer experiment's misses for reading, and count the hand labels in `answer_error_labels.json`:
+
+```bash
+python scripts/sample_answer_errors.py experiments/2026-12-06_answers-opus-v1-sample
+```
+
 Follow where the evidence is ranked, and what happens to the hand-labelled misses, across later experiments:
 
 ```bash

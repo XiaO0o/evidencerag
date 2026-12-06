@@ -233,3 +233,33 @@ Also stored in its `config.json`.
 - **The request format against the API.** The API's free token counting accepted 20 of the first experiment's requests, schema and thinking included, before any answer was generated.
 - **Nothing else changed.** Both floors still reproduce their records exactly with `--verify`, and the summary table is unchanged.
 - **The official evaluator on a sample.** It scores every question of the file it is given, and a question without a prediction scores 0. `scripts/check_official_scores.py` therefore gives it only the sample's papers. On fake responses, both gave the same numbers.
+
+### Reading the misses of the first experiment (planned 2026-12-06, before reading)
+
+The scores say how many points are lost, not why. Before the instructions or the context change, a fixed sample of the first experiment's misses is read and labelled.
+
+- **A miss** is a question with Answer-F1 below 0.5: a wrong or partly wrong answer, a refusal of an answerable question, or an answer to an unanswerable one. The 2 disputed questions are left out.
+- **The sample.** `scripts/sample_answer_errors.py` first checks that the stored predictions give the recorded results, then draws 30 misses with seed 0. Each is read with:
+  - the question and every reference, with its evidence;
+  - Claude's answer, its citations and the stored reply. The API does not return the thinking text, only its token count;
+  - the abstract and the paragraphs given, marked where they are annotated evidence or cited, and the annotated evidence that was not given.
+- **Categories, fixed before reading.** One per miss, the one nearest the cause: a questionable reference first, then missing evidence, then the reply. `borderline` marks a label the labeller was unsure of.
+
+| Category | Meaning |
+| --- | --- |
+| reference questionable | The references disagree with the paper or with each other, or the question is unclear. |
+| evidence not given | No annotated evidence paragraph was given, and the paragraphs given do not hold the answer: retrieval missed it, or it is only in a figure or table. |
+| answered the unanswerable | Every annotator said unanswerable, but Claude answered. |
+| declined with evidence given | The evidence was given, but Claude declined. |
+| wrong yes/no | A yes/no question answered with the opposite of the reference. |
+| wrong with evidence given | The evidence was given, but the answer is wrong or incomplete: misread, or taken from another paragraph. |
+| right but too long | The answer holds the reference answer but adds explanation or detail. |
+| right in other words | A reader would accept the answer, but its words differ from every reference. |
+
+- **Who labels.** Claude (AI assistant). The labels file records that the author has not yet reviewed them, as for the retrieval labels.
+- **What the counts decide.**
+  - Three categories are ones the wording of the instructions can fix: declined with evidence given, answered the unanswerable, right but too long. If together they hold at least 6 of the 30 labels, a prompt v2 aimed at them runs on the same sample.
+  - Many labels of evidence not given make the run with ten paragraphs the more important comparison.
+  - Labels of right in other words and reference questionable are points the metric takes, not the answerer; nothing in the answerer changes for them.
+  - Thirty labels estimate shares roughly: each count comes with an interval.
+- **Prediction, before reading.** The largest categories are right in other words and evidence not given, about a quarter of the labels each. The three that the wording can fix hold between 4 and 10 labels together.
