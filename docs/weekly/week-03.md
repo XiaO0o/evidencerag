@@ -6,6 +6,7 @@
 - Recorded experiment compared in pairs with the combined BM25 of week 2; prediction and reading categories committed before the run.
 - 40 questions where the two methods disagree read and labelled by Claude (AI assistant); not yet reviewed by me.
 - Reciprocal rank fusion of the combined BM25 and dense retrieval, recorded and compared in pairs with dense retrieval; prediction committed before the run (run on 2026-12-04, after a break from 2026-11-22).
+- Reranking of the first 20 fused results with Qwen3-Reranker-0.6B, recorded and compared in pairs with fusion; prediction committed before the run (run on 2026-12-05).
 
 ## Findings
 
@@ -16,6 +17,9 @@
 - GPU float32 gives the same vectors as the CPU, so using the GPU did not cost reproducibility; half precision would have.
 - Fusion: Hit@5 67.3% [65.3, 69.7], +5.1 points [+3.4, +6.8] over dense retrieval, with no tuning. It keeps 66.7% of the dense-only and 67.0% of the BM25-only questions, 99.5% of those both get, and rescues 8.1% of those both miss.
 - All seven fusion predictions were right, after two runs whose size was misjudged: predicting from measured disagreement is easier than predicting from expectations about a method.
+- Reranking: Hit@5 74.8% [72.7, 76.8], +7.4 points [+5.6, +9.2] over fusion, and Recall@5 +7.4 too. The largest single step so far, at about 1 s per question against 22 ms.
+- Most of the gain is evidence moved up from ranks 6 to 20: 178 of the 504 questions both components missed now hit (fusion: 41). The reranker sides with dense retrieval: it keeps 81.4% of the dense-only questions but 69.1% of the BM25-only ones.
+- Two of six reranking predictions were wrong, both about where it helps: Hit@1 rose less than Hit@5 (+4.7 against +7.4), and of the 10 labelled "similar but not answering" questions it gets 5, fewer than fusion's 7.
 
 ## Blockers
 
@@ -24,4 +28,5 @@
 ## Next
 
 - Review the 40 disagreement labels (`experiments/2026-11-17_dense-qwen3/disagreement_labels.json`).
-- Reranking of the fused top results; then choose the retrieval method on train and confirm it once on dev.
+- Confirm the reranked fusion once on dev, with every setting fixed on train.
+- Week 4: answers with citations and insufficient-evidence handling, behind an API.

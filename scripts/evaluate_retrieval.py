@@ -122,7 +122,7 @@ def headline(results: dict) -> str:
 def packages(retriever: dict) -> dict:
     """Versions of the libraries that can change this method's numbers."""
     names = ["snowballstemmer"]
-    if any(c["method"] == "dense" for c in configs_within(retriever)):
+    if any(c["method"] in ("dense", "rerank") for c in configs_within(retriever)):
         names += ["torch", "sentence-transformers", "transformers", "numpy"]
     return {name: version(name) for name in names}
 
