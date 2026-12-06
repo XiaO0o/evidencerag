@@ -210,6 +210,28 @@ Differences in percentage points on the same questions, with 95% intervals from 
 | 2026-12-06_answers-opus-v1-k10-sample | 2026-12-06_answers-opus-v1-sample | +4.8 [+2.1, +7.6] | +1.1 [-1.5, +3.6] | 87 | 68 |
 | 2026-12-06_answers-opus-v1-sample | 2026-12-05_answers-top-paragraph | +33.9 [+30.0, +37.9] | +27.1 [+21.7, +32.5] | 203 | 49 |
 
+### Paired comparisons by group
+
+The comparisons above within the groups of the compared run's questions, so that a question stays in one group: answerable ones by whether that run's answerer was given an annotated evidence paragraph, then unanswerable and disputed ones. Each score is the group's mean in the compared run and in this one, then the paired difference with its 95% interval. Same paragraphs counts the questions both runs gave the same paragraphs in the same order. Adds is what the group contributes to the difference over all questions, in points; the contributions of the groups sum to it. Written to `comparison_by_group.json` by `scripts/compare_answer_groups.py`.
+
+| Experiment | Compared with | Group in the compared run | Questions | Same paragraphs | Answer-F1 | Evidence-F1 | Adds (Answer-F1 / Evidence-F1) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-06_answers-opus-v1-k10-repeat-sample | 2026-12-06_answers-opus-v1-k10-sample | Answerable, evidence given | 211 | 211 | 53.7 → 53.3, -0.4 [-2.6, +1.8] | 65.6 → 65.8, +0.2 [-1.6, +1.9] | -0.3 / +0.2 |
+| 2026-12-06_answers-opus-v1-k10-repeat-sample | 2026-12-06_answers-opus-v1-k10-sample | Answerable, evidence not given | 27 | 27 | 24.9 → 25.3, +0.4 [-0.5, +1.5] | 0.0 → 0.0, +0.0 [+0.0, +0.0] | +0.0 / +0.0 |
+| 2026-12-06_answers-opus-v1-k10-repeat-sample | 2026-12-06_answers-opus-v1-k10-sample | Answerable, no text evidence | 27 | 27 | 32.7 → 33.2, +0.5 [-1.0, +1.7] | 29.6 → 29.6, +0.0 [+0.0, +0.0] | +0.0 / +0.0 |
+| 2026-12-06_answers-opus-v1-k10-repeat-sample | 2026-12-06_answers-opus-v1-k10-sample | Unanswerable | 24 | 24 | 54.2 → 54.2, +0.0 [-13.0, +11.5] | 54.2 → 54.2, +0.0 [-13.0, +11.5] | +0.0 / +0.0 |
+| 2026-12-06_answers-opus-v1-k10-repeat-sample | 2026-12-06_answers-opus-v1-k10-sample | Disputed | 2 | 2 | 43.8 → 44.8, +0.9 [+0.0, +1.8] | 50.0 → 50.0, +0.0 [+0.0, +0.0] | +0.0 / +0.0 |
+| 2026-12-06_answers-opus-v1-k10-sample | 2026-12-06_answers-opus-v1-sample | Answerable, evidence given | 188 | 1 | 51.5 → 55.0, +3.5 [+0.2, +7.2] | 69.5 → 69.5, -0.0 [-2.5, +2.6] | +2.2 / -0.0 |
+| 2026-12-06_answers-opus-v1-k10-sample | 2026-12-06_answers-opus-v1-sample | Answerable, evidence not given | 50 | 0 | 24.5 → 33.2, +8.7 [-0.0, +17.4] | 0.0 → 15.5, +15.5 [+8.5, +23.1] | +1.5 / +2.7 |
+| 2026-12-06_answers-opus-v1-k10-sample | 2026-12-06_answers-opus-v1-sample | Answerable, no text evidence | 27 | 0 | 19.7 → 32.7, +13.0 [+3.1, +23.9] | 44.4 → 29.6, -14.8 [-29.0, -3.6] | +1.2 / -1.4 |
+| 2026-12-06_answers-opus-v1-k10-sample | 2026-12-06_answers-opus-v1-sample | Unanswerable | 24 | 0 | 58.3 → 54.2, -4.2 [-12.5, +0.0] | 58.3 → 54.2, -4.2 [-12.5, +0.0] | -0.3 / -0.3 |
+| 2026-12-06_answers-opus-v1-k10-sample | 2026-12-06_answers-opus-v1-sample | Disputed | 2 | 0 | 20.4 → 43.8, +23.4 [+1.6, +45.2] | 33.3 → 50.0, +16.7 [+0.0, +33.3] | +0.2 / +0.1 |
+| 2026-12-06_answers-opus-v1-sample | 2026-12-05_answers-top-paragraph | Answerable, evidence given | 188 | 188 | 13.2 → 51.5, +38.3 [+33.3, +43.4] | 41.7 → 69.5, +27.8 [+20.4, +34.8] | +24.8 / +17.9 |
+| 2026-12-06_answers-opus-v1-sample | 2026-12-05_answers-top-paragraph | Answerable, evidence not given | 50 | 50 | 8.2 → 24.5, +16.3 [+7.8, +25.7] | 0.0 → 0.0, +0.0 [+0.0, +0.0] | +2.8 / +0.0 |
+| 2026-12-06_answers-opus-v1-sample | 2026-12-05_answers-top-paragraph | Answerable, no text evidence | 27 | 27 | 4.5 → 19.7, +15.2 [+4.2, +28.6] | 0.0 → 44.4, +44.4 [+26.7, +63.6] | +1.4 / +4.1 |
+| 2026-12-06_answers-opus-v1-sample | 2026-12-05_answers-top-paragraph | Unanswerable | 24 | 24 | 0.0 → 58.3, +58.3 [+40.9, +77.3] | 0.0 → 58.3, +58.3 [+40.9, +77.3] | +4.8 / +4.8 |
+| 2026-12-06_answers-opus-v1-sample | 2026-12-05_answers-top-paragraph | Disputed | 2 | 2 | 9.3 → 20.4, +11.1 [-2.5, +24.6] | 0.0 → 33.3, +33.3 [+0.0, +66.7] | +0.1 / +0.2 |
+
 ### Refusals
 
 Shares refused in the groups fixed in [data_notes.md](data_notes.md): unanswerable if every annotator said so, answerable if none did. Disputed questions are counted and left out. Answerable questions are also split by whether an annotated evidence paragraph was among those given to the answerer. Question counts in parentheses.

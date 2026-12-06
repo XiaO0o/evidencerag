@@ -192,7 +192,8 @@ First experiment: [`2026-12-06_answers-opus-v1-sample`](../experiments/2026-12-0
    - Cite only the paragraphs the answer rests on, usually one or two.
    - Mark the evidence insufficient when no paragraph states what is needed. Use no outside knowledge.
    - A wording is never changed once a response to it is stored; a new wording gets a new version. A unit test holds v1 to its checksum.
-6. **One schema per run.** The labels of the schema run from P1 to the most paragraphs any question of the split can be given: *k*, or the largest annotated evidence set (21 on train) when the context is the annotated evidence. Every request of a run has the same schema, and a question's request is the same in a sample run and in a full run, so the full run reuses the sample's responses when the settings match.
+6. **One schema per run.** The labels of the schema run from P1 to P*k*, the most paragraphs any question can be given. Every request of a run has the same schema, and a question's request is the same in a sample run and in a full run, so the full run reuses the sample's responses when the settings match.
+   - Changed on 2026-12-06, before the sixth run: the annotated evidence alone was planned as a second kind of context, with labels up to its largest set (21 on train). It was replaced by a perfect ranking of ten paragraphs ([below](#a-perfect-ranking-of-ten-paragraphs-planned-2026-12-06-before-the-run)).
 7. **Unusable replies count as refusals, by kind.**
    - The kinds: cut off at `max_tokens`; declined by a safety classifier; context window exceeded; another stop reason; a reply that does not parse; a label the question was not given; an empty answer.
    - Above 1% of a run, the run is investigated before any setting is compared.
@@ -210,7 +211,7 @@ First experiment: [`2026-12-06_answers-opus-v1-sample`](../experiments/2026-12-0
 3. Prompt v2, only if that reading shows a problem the wording can fix. Not run: the reading found 5 of 30 misses the wording can fix, below the 6 set beforehand (see the reading's results below).
 4. Ten paragraphs instead of five: [`2026-12-06_answers-opus-v1-k10-sample`](../experiments/2026-12-06_answers-opus-v1-k10-sample/).
 5. The ten-paragraph experiment again, as a repeat: [`2026-12-06_answers-opus-v1-k10-repeat-sample`](../experiments/2026-12-06_answers-opus-v1-k10-repeat-sample/). Changed on 2026-12-06, after the ten-paragraph run; it was planned as a repeat of the first experiment, run last. Ten paragraphs scored 4.8 points higher in Answer-F1 [+2.1, +7.6] ([`results.md`](results.md)). If that holds, the later runs and the full run use ten paragraphs, so the repeat measures chance for that setting, and every difference is read against it.
-6. The annotated evidence as the context: what answering reaches when retrieval is perfect. Its gap to the paragraphs retrieval gives (ten, since the repeat confirmed them) is what retrieval costs.
+6. A perfect ranking of ten paragraphs: the ten-paragraph run with every annotated evidence paragraph moved to the top of the ranking. Its gap to the ten-paragraph run is what the ranking costs. Changed on 2026-12-06, before the run; it was planned as the annotated evidence alone ([below](#a-perfect-ranking-of-ten-paragraphs-planned-2026-12-06-before-the-run)).
 7. Sonnet 5.5 and Haiku 5.5, with ten paragraphs.
 
 Then one run on all 2,593 train questions with the chosen setting, compared with both floors, reproduced with `--verify` and checked with the official evaluator.
@@ -392,6 +393,7 @@ Repeat: all ten right.
    - Answer-F1 gains 4.8 points [+2.1, +7.6], well outside what chance gives between identical runs.
    - Declines fall from 47 to 32. Five paragraphs declined 17 questions that ten answered; the reverse happened 2 times, against 4 flips in either direction between identical runs.
    - Even questions whose evidence was already among the first five paragraphs are declined less. Five paragraphs declined 14 of those 188 (7.4%). Ten paragraphs declined 6 of the 211 whose evidence they held (2.8%), and those 211 include the 188. More text makes Claude answer more readily, not only when the extra text holds the evidence.
+   - On those 188 questions Answer-F1 rose by 3.5 points [+0.2, +7.2]: 2.2 of the 4.8 points over all questions (paired comparisons by group in [`results.md`](results.md), recorded after this write-up).
    - Evidence-F1 barely moves (+1.1 [−1.5, +3.6]). Answers cite 1.8 paragraphs on average instead of 1.5, which costs precision.
 4. **The prediction for ten paragraphs looked for the gain in the wrong place.** It expected the gain mostly in Evidence-F1, from the 23 questions whose evidence enters at ranks 6 to 10. The gain came in Answer-F1, through fewer refusals on all kinds of questions. Its four wrong claims follow from this: Answer-F1 too low, its difference too small, an Evidence-F1 interval clear of zero, and too many declines.
 5. **Costs are low.** Opus answered with 117 to 125 output tokens a question, about 50 of them thinking. A run costs $1.69 with five paragraphs and $2.26 with ten. At the sample's cost per question, the 2,593 train questions would cost about $20 with ten paragraphs.
@@ -407,3 +409,31 @@ Repeat: all ten right.
 **Consequence for the next runs.**
 - Ten paragraphs are the context for Sonnet 5.5, Haiku 5.5 and the full run. The annotated evidence is compared with ten paragraphs.
 - A difference between settings counts only if its paired interval excludes zero and it is clearly larger than the movement between the two identical runs.
+
+### A perfect ranking of ten paragraphs (planned 2026-12-06, before the run)
+
+The sixth run asks what retrieval costs: how much higher the scores would be if the ranking were perfect.
+
+**The context.** The first ten paragraphs of the reranker's ranking ([`2026-12-05_rerank-qwen3`](../experiments/2026-12-05_rerank-qwen3/)), after every paragraph an annotator gave as evidence has been moved to the top:
+- the evidence keeps its order in the ranking; evidence beyond the 20 stored ranks follows in its order in the paper;
+- with several annotators, the evidence of all of them;
+- the other paragraphs follow in their order, up to ten;
+- a question without text evidence keeps its ten paragraphs, and so does one whose evidence already leads the ranking.
+
+In the config: `"contexts": {"retrieval": "2026-12-05_rerank-qwen3", "k": 10, "annotated_first": true}`.
+
+**Why not the annotated evidence alone, as planned.**
+- **It gives away which questions can be answered.**
+  - The 24 unanswerable questions and the 27 answerable ones without text evidence would get no paragraphs at all, and Claude would decline them.
+  - Declining scores full Answer-F1 where every annotator said unanswerable, and full Evidence-F1 where no annotator gave a paragraph. With ten paragraphs those two groups score 54.2% and 32.7% Answer-F1, and 54.2% and 29.6% Evidence-F1 (paired comparisons by group in [`results.md`](results.md)).
+  - Their change would come from the missing paragraphs, not from better retrieval.
+- **It shortens the context** to the few paragraphs the annotators chose. Length alone changes the scores: on the 188 questions whose evidence was already among five paragraphs, ten paragraphs scored 3.5 points more Answer-F1 [+0.2, +7.2].
+- **A perfect ranking changes one thing**: which paragraphs are among the ten, and where the evidence stands. The length, and every question without text evidence, stay as in the ten-paragraph run.
+
+**Decisions.**
+1. **Settings as in the ten-paragraph run**: Opus 5.5, effort medium, prompt v1, labels P1 to P10, no repeat number. A question whose ten paragraphs do not change gets exactly the request of that run, so it reuses the stored response: no cost, and no chance. Only the others are sent.
+2. **Compared with the first ten-paragraph run** (`compare_with`), also within the groups of its questions (`scripts/compare_answer_groups.py`). The gain should come from the 27 answerable questions whose evidence the ten paragraphs lacked. There they scored 24.9% Answer-F1 and no Evidence-F1, against 53.7% and 65.6% where the evidence was given.
+3. **Read against chance.** Sent again in the repeat, the same requests moved Answer-F1 by −0.4 points [−2.6, +1.8] on the questions whose evidence was given, and by +0.4 [−0.5, +1.5] on those whose evidence was not.
+4. **A question with more than ten evidence paragraphs keeps its first ten**, so that every request keeps the labels P1 to P10.
+5. **The annotated evidence alone was removed from the code.** It was never run.
+
