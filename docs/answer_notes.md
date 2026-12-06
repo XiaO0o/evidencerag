@@ -210,8 +210,8 @@ First experiment: [`2026-12-06_answers-opus-v1-sample`](../experiments/2026-12-0
 3. Prompt v2, only if that reading shows a problem the wording can fix. Not run: the reading found 5 of 30 misses the wording can fix, below the 6 set beforehand (see the reading's results below).
 4. Ten paragraphs instead of five: [`2026-12-06_answers-opus-v1-k10-sample`](../experiments/2026-12-06_answers-opus-v1-k10-sample/).
 5. The ten-paragraph experiment again, as a repeat: [`2026-12-06_answers-opus-v1-k10-repeat-sample`](../experiments/2026-12-06_answers-opus-v1-k10-repeat-sample/). Changed on 2026-12-06, after the ten-paragraph run; it was planned as a repeat of the first experiment, run last. Ten paragraphs scored 4.8 points higher in Answer-F1 [+2.1, +7.6] ([`results.md`](results.md)). If that holds, the later runs and the full run use ten paragraphs, so the repeat measures chance for that setting, and every difference is read against it.
-6. The annotated evidence as the context: what answering reaches when retrieval is perfect. Its gap to the five paragraphs is what retrieval costs.
-7. Sonnet 5.5 and Haiku 5.5.
+6. The annotated evidence as the context: what answering reaches when retrieval is perfect. Its gap to the paragraphs retrieval gives (ten, since the repeat confirmed them) is what retrieval costs.
+7. Sonnet 5.5 and Haiku 5.5, with ten paragraphs.
 
 Then one run on all 2,593 train questions with the chosen setting, compared with both floors, reproduced with `--verify` and checked with the official evaluator.
 
@@ -311,3 +311,99 @@ Experiment: [`2026-12-06_answers-opus-v1-k10-repeat-sample`](../experiments/2026
 - Unusable replies below 1%.
 - The requests are the same, so the input tokens are exactly those of the first run (946,573). 110 to 145 output tokens a question with thinking: $2.20 to $2.35.
 - The official evaluator, given only the sample's papers, gives the same Answer-F1 and Evidence-F1.
+
+### Results of the first three runs on the sample (2026-12-06)
+
+Each config and prediction was committed before its run (`e83d69c`, `1d124bf`, `53e1ded`). Each run was reproduced with `--verify` from the stored responses. The official evaluator, given only the sample's papers, gave the same numbers, by type too. No reply was unusable. All numbers are from [`results.md`](results.md).
+
+| Run | Context | Answer-F1 | Evidence-F1 | Declined (of 291) | Cost |
+| --- | --- | --- | --- | --- | --- |
+| First experiment | 5 paragraphs | 44.3% [40.6, 48.3] | 54.1% [49.0, 59.4] | 47 | $1.69 |
+| Ten paragraphs | 10 paragraphs | 49.0% [45.1, 53.0] | 55.1% [50.1, 60.4] | 32 | $2.26 |
+| Repeat of ten paragraphs | 10 paragraphs | 48.8% [45.1, 52.6] | 55.3% [50.5, 60.3] | 34 | $2.25 |
+
+Paired comparisons on the same questions:
+
+| Comparison | Answer-F1 | Evidence-F1 | Answer-F1 higher / lower |
+| --- | --- | --- | --- |
+| First experiment against the first paragraph | +33.9 [+30.0, +37.9] | +27.1 [+21.7, +32.5] | 203 / 49 |
+| Ten paragraphs against five | +4.8 [+2.1, +7.6] | +1.1 [−1.5, +3.6] | 87 / 68 |
+| Repeat against ten paragraphs | −0.2 [−2.0, +1.4] | +0.2 [−1.4, +1.6] | 70 / 58 |
+
+#### Predictions against results
+
+First experiment: eight of eleven right.
+
+| Prediction | Result | |
+| --- | --- | --- |
+| Answer-F1 between 33% and 48% | 44.3% | right |
+| Evidence-F1 between 35% and 50% | 54.1% | wrong |
+| Above the first paragraph on the same questions, with paired intervals that exclude zero | +33.9 and +27.1 points, both clear of zero | right |
+| Declines most of the 24 unanswerable questions | 14 | right |
+| Declines between 5% and 25% of the 265 answerable ones | 12.5% (33) | right |
+| Mostly where no annotated evidence paragraph was given | 19 of the 33: 7 with the evidence not given, 12 without text evidence | right |
+| Unusable replies below 1% | none | right |
+| About 2,100 input tokens a question | 2,136 | right |
+| 300 to 1,500 output tokens a question with thinking | 117, 50 of them thinking | wrong |
+| $2 to $7, the pilot included | $1.69 | wrong |
+| The official evaluator gives the same numbers | the same, by type too | right |
+
+Ten paragraphs: eight of twelve right.
+
+| Prediction | Result | |
+| --- | --- | --- |
+| Answer-F1 between 43% and 48% | 49.0% | wrong |
+| Evidence-F1 between 55% and 60% | 55.1% | right |
+| Evidence-F1 rises by 1 to 6 points against five paragraphs, with an interval that excludes zero | +1.1 [−1.5, +3.6] | wrong |
+| Answer-F1 changes by −1 to +3 points, with an interval that includes zero | +4.8 [+2.1, +7.6] | wrong |
+| Declines between 36 and 46 questions | 32 | wrong |
+| Declines at most 14 of the 24 unanswerable | 13 | right |
+| Declines under 10% of the answerable questions whose evidence was given | 2.8% of 211 | right |
+| Unusable replies below 1% | none | right |
+| About 3,300 input tokens a question | 3,253 | right |
+| 110 to 170 output tokens a question | 125 | right |
+| $2.1 to $2.6 | $2.26 | right |
+| The official evaluator gives the same numbers | the same, by type too | right |
+
+Repeat: all ten right.
+
+| Prediction | Result | |
+| --- | --- | --- |
+| Answer-F1 between 46% and 52% | 48.8% | right |
+| Evidence-F1 between 52% and 58% | 55.3% | right |
+| Both differences from the first ten-paragraph run between −3 and +3 points, with intervals that include zero | −0.2 [−2.0, +1.4] and +0.2 [−1.4, +1.6] | right |
+| Answer-F1 differs on 80 to 150 questions | 128 | right |
+| Declines between 25 and 40 questions | 34 | right |
+| Unusable replies below 1% | none | right |
+| Exactly the first run's input tokens, 946,573 | 946,573 | right |
+| 110 to 145 output tokens a question | 123 | right |
+| $2.20 to $2.35 | $2.25 | right |
+| The official evaluator gives the same numbers | the same, by type too | right |
+
+#### What the numbers show
+
+1. **Claude is far above both floors.** On the same questions, the first experiment scores 33.9 points more Answer-F1 than the first paragraph and 27.1 more Evidence-F1.
+2. **Chance moves the totals little but single questions a lot.**
+   - Sent twice, the same requests scored within 0.2 points of each other, with paired intervals reaching no more than two points either way.
+   - Yet 128 of the 291 questions changed Answer-F1. Small groups move too: Answer-F1 on the 37 yes/no questions went from 78.5% to 73.1% between the two identical runs.
+   - Totals over the sample can therefore be compared, but single questions and small groups cannot.
+   - Declining is steadier than wording: 31 questions were declined in both runs and 4 in only one.
+3. **Ten paragraphs beat five, through fewer refusals.**
+   - Answer-F1 gains 4.8 points [+2.1, +7.6], well outside what chance gives between identical runs.
+   - Declines fall from 47 to 32. Five paragraphs declined 17 questions that ten answered; the reverse happened 2 times, against 4 flips in either direction between identical runs.
+   - Even questions whose evidence was already among the first five paragraphs are declined less. Five paragraphs declined 14 of those 188 (7.4%). Ten paragraphs declined 6 of the 211 whose evidence they held (2.8%), and those 211 include the 188. More text makes Claude answer more readily, not only when the extra text holds the evidence.
+   - Evidence-F1 barely moves (+1.1 [−1.5, +3.6]). Answers cite 1.8 paragraphs on average instead of 1.5, which costs precision.
+4. **The prediction for ten paragraphs looked for the gain in the wrong place.** It expected the gain mostly in Evidence-F1, from the 23 questions whose evidence enters at ranks 6 to 10. The gain came in Answer-F1, through fewer refusals on all kinds of questions. Its four wrong claims follow from this: Answer-F1 too low, its difference too small, an Evidence-F1 interval clear of zero, and too many declines.
+5. **Costs are low.** Opus answered with 117 to 125 output tokens a question, about 50 of them thinking. A run costs $1.69 with five paragraphs and $2.26 with ten. At the sample's cost per question, the 2,593 train questions would cost about $20 with ten paragraphs.
+
+#### What the numbers do not show
+
+- **Whether ten paragraphs also win on other questions.** One sample of 100 train papers; dev checks later.
+- **Whether more than ten would help further.** Not run.
+- **Whether citations improve with ten paragraphs.** The Evidence-F1 interval includes zero.
+- **Chance for other models.** The repeat measures it for Opus 5.5 with ten paragraphs only.
+- **Why the misses happen in the later runs.** Only the first experiment's misses were read, and those labels are not yet reviewed by the author.
+
+**Consequence for the next runs.**
+- Ten paragraphs are the context for Sonnet 5.5, Haiku 5.5 and the full run. The annotated evidence is compared with ten paragraphs.
+- A difference between settings counts only if its paired interval excludes zero and it is clearly larger than the movement between the two identical runs.
