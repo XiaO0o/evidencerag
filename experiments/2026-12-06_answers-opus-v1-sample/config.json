@@ -1,0 +1,23 @@
+{
+  "description": "Claude Opus 5.5 answers the questions of the development sample from the first five paragraphs of the reranked fusion chosen on train and confirmed on dev. It cites paragraphs by label and declines when they lack the evidence (prompt v1, effort medium). The first generated answers: the settings compared on this sample start from these.",
+  "prediction": "Answer-F1 between 33% and 48%, and Evidence-F1 between 35% and 50%: far above both floors, and above the first paragraph on the same questions (compare_with) with paired intervals that exclude zero. The first five paragraphs hold annotated evidence for about three quarters of the questions that have text evidence (Hit@5 74.8% on train). Where they do, a short answer in the paper's words should share most of its words with a reference, yes/no answers should mostly be right, and the cited paragraph should usually be annotated evidence. Where they do not, Claude should decline, which scores nothing on an answerable question. Declines most of the 24 unanswerable questions and between 5% and 25% of the 265 answerable ones, mostly where no annotated evidence paragraph was given. Unusable replies below 1%: the schema fixes the format, which leaves replies cut off at max_tokens or declined by a safety classifier. About 2,100 input tokens a question (the API's free token counting, before the run) and 300 to 1,500 output tokens with thinking, so the responses cost $2 to $7, the 20-question pilot included. The official evaluator, given the sample's papers, gives the same Answer-F1 and Evidence-F1.",
+  "split": "train",
+  "sample": "train-100-papers",
+  "contexts": {
+    "retrieval": "2026-12-05_rerank-qwen3",
+    "k": 5
+  },
+  "answerer": {
+    "method": "claude",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "prompt": "v1",
+    "max_tokens": 16000
+  },
+  "compare_with": "2026-12-05_answers-top-paragraph",
+  "budget_usd": 8,
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  }
+}

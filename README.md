@@ -87,6 +87,13 @@ Dense retrieval and reranking also need PyTorch and a neural model, kept out of 
 python -m pip install -e ".[dev,dense]"
 ```
 
+Generated answers come from the Claude API. Sending requests needs the Anthropic SDK and a Claude Console account; sign in with the `ant` command-line tool (`brew install anthropics/tap/ant` on macOS), or set an `ANTHROPIC_API_KEY` environment variable. No key is stored in the repository. Scoring reads stored responses, so the tests and CI run without either:
+
+```bash
+python -m pip install -e ".[dev,claude]"
+ant auth login
+```
+
 Run the same checks as CI:
 
 ```bash
@@ -166,6 +173,20 @@ python scripts/evaluate_answers.py experiments/2026-12-05_answers-refuse --verif
 python scripts/check_official_scores.py experiments/2026-12-05_answers-refuse
 ```
 
+An answer experiment whose answerer is Claude needs its responses first. `scripts/generate_answers.py` is the only script that calls the API. It estimates the cost, sends nothing without `--yes` or beyond the config's `budget_usd`, and stores every response under `data/responses/` (not committed). The experiment is then scored from the stored responses, at no cost:
+
+```bash
+python scripts/generate_answers.py experiments/2026-12-06_answers-opus-v1-sample
+python scripts/generate_answers.py experiments/2026-12-06_answers-opus-v1-sample --yes
+python scripts/evaluate_answers.py experiments/2026-12-06_answers-opus-v1-sample
+```
+
+Answer settings are compared on a fixed sample of 100 train papers, drawn once and committed in [`experiments/samples/`](experiments/samples/):
+
+```bash
+python scripts/draw_sample.py --split train --papers 100 --seed 0 --name train-100-papers
+```
+
 Rebuild the summary of all experiments in [docs/results.md](docs/results.md):
 
 ```bash
@@ -211,7 +232,7 @@ python scripts/fusion_outcomes.py experiments/2026-12-05_rerank-qwen3 experiment
 | `docs/error_analysis.md` | Why the BM25 baseline misses, and what to try next |
 | `docs/answer_notes.md` | Answer scoring and answer design decisions, checks, findings and limitations |
 | `docs/results.md` | Generated summary of all recorded experiments |
-| `experiments/` | One folder per experiment: configuration, results, code and data versions |
+| `experiments/` | One folder per experiment: configuration, results, code and data versions. `experiments/samples/` holds fixed samples of papers |
 | `docs/weekly/` | Weekly log: what was done, what was found, what is next |
 | `data/` | Local data files; git-ignored, never committed |
 | `.github/workflows/ci.yml` | Lint and tests on every pull request and every push to `main` |
