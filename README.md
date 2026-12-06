@@ -20,7 +20,8 @@ Question answering over English scientific papers, with citations that can be ch
 | BM25 variants chosen from the error analysis: stemming, section headings, abstract out of the ranking; paired comparison with a keep rule fixed before the runs | Implemented | Week 2 |
 | Dense retrieval (Qwen3-Embedding-0.6B, stored paragraph vectors) compared in pairs with BM25; reading of 40 disagreements | Implemented | Week 3 |
 | Rank fusion (RRF) of BM25 and dense retrieval, with counts of which questions it keeps | Implemented | Week 3 |
-| Reranking, final retrieval choice confirmed once on dev | Planned | Week 3 |
+| Reranking of the first 20 fused results (Qwen3-Reranker-0.6B), with counts of which questions it keeps | Implemented | Week 3 |
+| Final retrieval choice confirmed once on dev | Planned | Week 3 |
 | Answers with citations, insufficient-evidence handling, API | Planned | Week 4 |
 | PostgreSQL/pgvector storage, query logging, error handling | Planned | Week 5 |
 | Web UI, Docker startup | Planned | Week 6 |
@@ -34,6 +35,7 @@ Retrieval only, on the training split. No answers are generated yet.
 
 | Method | Hit@5 | Evidence Recall@5 | Questions |
 | --- | --- | --- | --- |
+| Reranking: the first 20 results of the row below, reordered by Qwen3-Reranker-0.6B | 74.8% [72.7, 76.8] | 64.9% [62.8, 66.9] | 2,098 |
 | Fusion of the two rows below (reciprocal rank fusion, k = 60) | 67.3% [65.3, 69.7] | 57.5% [55.3, 59.6] | 2,098 |
 | Dense retrieval, Qwen3-Embedding-0.6B, abstract left out of the ranking | 62.2% [60.2, 64.5] | 52.5% [50.6, 54.7] | 2,098 |
 | BM25 with stemming and section headings, abstract left out of the ranking | 58.5% [56.4, 60.8] | 48.4% [46.4, 50.6] | 2,098 |
@@ -46,7 +48,8 @@ Retrieval only, on the training split. No answers are generated yet.
 - About a third of the 9.7-point gain over the baseline comes from leaving the abstract out of the ranking. The abstract is never annotated as evidence, so that part reflects the metric rather than better retrieval; the answer step will receive the abstract separately. Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md#bm25-variants-planned-2026-11-17-before-any-run).
 - Dense retrieval beats the combined BM25 by 3.7 points of Hit@5 [+1.3, +6.1] on the same questions. The two disagree on almost a third of the questions, and in 10 of 20 sampled questions that only BM25 gets (5 of them borderline), dense retrieval had returned a paragraph that answers but was not marked. Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md#dense-retrieval-planned-2026-11-17-before-the-run).
 - Fusing the two rankings adds 5.1 points [+3.4, +6.8] over dense retrieval alone, without tuning: it keeps about two thirds of the questions only one of them gets, and almost all that both get. Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md#rank-fusion-planned-2026-11-21-before-the-run).
-- Records: [`experiments/2026-11-21_fusion-rrf`](experiments/2026-11-21_fusion-rrf/), [`experiments/2026-11-17_dense-qwen3`](experiments/2026-11-17_dense-qwen3/), [`experiments/2026-11-17_bm25-combined`](experiments/2026-11-17_bm25-combined/), [`experiments/2026-11-15_bm25-baseline`](experiments/2026-11-15_bm25-baseline/), [`experiments/2026-11-15_random-baseline`](experiments/2026-11-15_random-baseline/), and one folder for each single change. All tables: [docs/results.md](docs/results.md). Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md).
+- Reranking the first 20 fused results adds 7.4 points [+5.6, +9.2] over fusion, the largest single step so far, at about 1 s per question instead of 22 ms. Most of the gain is evidence moved up from ranks 6 to 20, including 178 of the 504 questions both components missed (fusion: 41). It did not visibly fix the failure it was chosen for: of 10 questions where dense retrieval had returned on-topic paragraphs that do not answer (labelled by the AI assistant, not yet reviewed by the author), it gets 5 (fusion: 7). Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md#reranking-planned-2026-12-05-before-the-run).
+- Records: [`experiments/2026-12-05_rerank-qwen3`](experiments/2026-12-05_rerank-qwen3/), [`experiments/2026-11-21_fusion-rrf`](experiments/2026-11-21_fusion-rrf/), [`experiments/2026-11-17_dense-qwen3`](experiments/2026-11-17_dense-qwen3/), [`experiments/2026-11-17_bm25-combined`](experiments/2026-11-17_bm25-combined/), [`experiments/2026-11-15_bm25-baseline`](experiments/2026-11-15_bm25-baseline/), [`experiments/2026-11-15_random-baseline`](experiments/2026-11-15_random-baseline/), and one folder for each single change. All tables: [docs/results.md](docs/results.md). Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md).
 - Why BM25 misses: [docs/error_analysis.md](docs/error_analysis.md). For 30.8% of the misses the question shares no content word with any evidence paragraph. In a hand-labelled sample, some misses look like incomplete annotation rather than retrieval failure; those labels were made by an AI assistant and reviewed by the author.
 
 ## Development setup
@@ -59,7 +62,7 @@ source .venv/bin/activate
 python -m pip install -e ".[dev]"
 ```
 
-Dense retrieval also needs PyTorch and an embedding model, kept out of the default install so that CI and the keyword methods stay light:
+Dense retrieval and reranking also need PyTorch and a neural model, kept out of the default install so that CI and the keyword methods stay light:
 
 ```bash
 python -m pip install -e ".[dev,dense]"
@@ -142,7 +145,7 @@ python scripts/analyse_errors.py experiments/2026-11-15_bm25-baseline
 Follow where the evidence is ranked, and what happens to the hand-labelled misses, across later experiments:
 
 ```bash
-python scripts/track_ranks.py experiments/2026-11-15_bm25-baseline experiments/2026-11-17_bm25-stem experiments/2026-11-17_bm25-no-abstract experiments/2026-11-17_bm25-section-names experiments/2026-11-17_bm25-combined experiments/2026-11-17_dense-qwen3 experiments/2026-11-21_fusion-rrf
+python scripts/track_ranks.py experiments/2026-11-15_bm25-baseline experiments/2026-11-17_bm25-stem experiments/2026-11-17_bm25-no-abstract experiments/2026-11-17_bm25-section-names experiments/2026-11-17_bm25-combined experiments/2026-11-17_dense-qwen3 experiments/2026-11-21_fusion-rrf experiments/2026-12-05_rerank-qwen3
 ```
 
 Draw the questions where dense retrieval and BM25 disagree, for reading (the sample with paper text goes to `data/`, not committed):
@@ -151,10 +154,11 @@ Draw the questions where dense retrieval and BM25 disagree, for reading (the sam
 python scripts/sample_disagreements.py experiments/2026-11-17_dense-qwen3 experiments/2026-11-17_bm25-combined
 ```
 
-For a fusion run, count how many questions it gets among those its components agree and disagree on:
+For a fusion run, or a reranking of one, count how many questions it gets among those the fused components agree and disagree on:
 
 ```bash
 python scripts/fusion_outcomes.py experiments/2026-11-21_fusion-rrf experiments/2026-11-17_dense-qwen3 experiments/2026-11-17_bm25-combined
+python scripts/fusion_outcomes.py experiments/2026-12-05_rerank-qwen3 experiments/2026-11-17_dense-qwen3 experiments/2026-11-17_bm25-combined
 ```
 
 ## Repository layout

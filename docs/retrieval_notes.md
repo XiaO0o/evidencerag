@@ -376,3 +376,69 @@ Also stored in the experiment's `config.json`.
 - The gain is largest in the first places: Hit@1 rises by more points than Hit@5.
 - Over 100 questions lost against fusion.
 - Of the 10 labelled "similar but not answering" disagreements, at least 8 reach the top five (fusion: 7).
+
+### Results (run 2026-12-05)
+
+Run from commit `7b9fa35`, after the config and prediction were committed in `145661e`. Record: [`2026-12-05_rerank-qwen3`](../experiments/2026-12-05_rerank-qwen3/).
+
+| Method | Hit@1 | Hit@5 | Hit@10 | Recall@5 | ms per question |
+| --- | --- | --- | --- | --- | --- |
+| Fusion (RRF, k = 60) | 29.8% | 67.3% [65.3, 69.7] | 83.5% | 57.5% [55.3, 59.6] | 22.0 |
+| **Fusion, first 20 reranked by Qwen3-Reranker-0.6B** | 34.5% | **74.8% [72.7, 76.8]** | 86.9% | **64.9% [62.8, 66.9]** | 999 |
+| Paired difference, reranked minus fusion | +4.7 [+2.4, +6.8] | **+7.4 [+5.6, +9.2]** | +3.4 [+2.0, +4.8] | +7.4 [+5.6, +9.1] | |
+
+Hit@3 rises by 7.2 points [+5.1, +9.5]. Against fusion, the reranked run gains 283 questions and loses 127.
+
+**Decision.** Reranking meets the keep rule against fusion, so the reranked fusion is the retrieval method to confirm once on dev.
+
+**Where the evidence moved.** Best rank of any evidence paragraph, from [`rank_changes.md`](../experiments/2026-11-15_bm25-baseline/rank_changes.md):
+
+| Best evidence rank | Fusion | Reranked |
+| --- | --- | --- |
+| 1-5 | 1,413 | 1,569 |
+| 6-10 | 339 | 254 |
+| 11-20 | 223 | 152 |
+| 21+ | 123 | 123 |
+
+Reranking reorders only the first 20, so the 123 questions with evidence below rank 20 are untouched, as they should be. Of the 1,975 questions with evidence in the first 20, 1,569 (79.4%) now have it in the top five, against 1,413 (71.5%) with fusion.
+
+**What reranking keeps.** By what the two components of fusion did, from [`outcomes.md`](../experiments/2026-12-05_rerank-qwen3/outcomes.md):
+
+| Questions where | Questions | Fusion hits | Reranked hits |
+| --- | --- | --- | --- |
+| both components hit | 940 | 935 (99.5%) | 894 (95.1%) |
+| only dense retrieval hits | 366 | 244 (66.7%) | 298 (81.4%) |
+| only BM25 hits | 288 | 193 (67.0%) | 199 (69.1%) |
+| both components miss | 504 | 41 (8.1%) | 178 (35.3%) |
+
+Against fusion, the reranked run has 137 more hits among the questions both components miss, 54 more among the dense-only ones, 6 more among the BM25-only ones, and 41 fewer among those both components hit.
+
+#### Predictions against results
+
+| Prediction | Result | |
+| --- | --- | --- |
+| Hit@5 4 to 10 points above fusion, about 71% to 77% | +7.4, 74.8% | right |
+| Meets the keep rule | Hit@5 interval [+5.6, +9.2], Recall@5 [+5.6, +9.1] | right |
+| Recall@5 up as well | +7.4 | right |
+| Hit@1 rises by more points than Hit@5 | +4.7 against +7.4 | wrong |
+| Over 100 questions lost against fusion | 127 | right |
+| At least 8 of the 10 labelled "similar but not answering" disagreements in the top five (fusion: 7) | 5 | wrong |
+
+Four of six right. The size of the gain was predicted well; both wrong predictions are about where the reranker helps. It was expected to help most at the very top and on paragraphs that are on the topic but do not answer; it helps most by moving evidence from ranks 6 to 20 into the top five.
+
+#### What the numbers show
+
+1. **Reranking is the largest single step so far.** Hit@5 is 7.4 points above fusion, and Recall@5 as much. Since the week-2 baseline (48.9%), Hit@5 has risen to 74.8% on the same questions.
+2. **The gain comes from evidence just below the top five.** Questions with their best evidence at ranks 6 to 20 fall from 562 to 406, and 178 of the 504 questions both components missed now hit (fusion: 41). In points, the gain is largest at Hit@3 and Hit@5 (+7.2, +7.4) and smaller at Hit@1 (+4.7) and Hit@10 (+3.4), where evidence at ranks 6 to 10 already counted.
+3. **It sides with dense retrieval.** It keeps 81.4% of the dense-only questions but 69.1% of the BM25-only ones, and loses 46 of the 940 questions both components get (fusion: 5). Among the read disagreements, it gets 19 of the 20 that only dense retrieval got (fusion: 16) and 10 of the 20 that only BM25 got (fusion: 12).
+4. **The failure it was chosen for is not visibly fixed.** Of the 10 "similar but not answering" cases it gets 5: it drops 21, 24 and 32, which fusion had, and adds 30. Ten questions, labelled by the AI assistant and not yet reviewed by the author, cannot show much either way, but they do not support the reason the reranker was chosen.
+5. **Of the 40 labelled misses of the week-2 baseline**, 25 now reach the top five (fusion 24, dense retrieval 22, combined BM25 14).
+6. **Cost**: about 1 s per question on the Apple GPU (mean 999 ms, 95th percentile 1,349 ms), 45 times fusion; a train run takes 35 minutes. In the answering system, that second comes before generation starts.
+
+#### What the numbers do not show
+
+- **Anything about dev or test.** Nothing was tuned, but the method was chosen on train; it is confirmed once on dev next.
+- **That 20 is the right depth**, or that the reranker's score alone beats a combination with the fusion rank: neither was varied. A depth of 20 caps Hit@5 at 94.1%.
+- **Why the "similar but not answering" cases were not fixed**: nothing was read for this run.
+- **What a larger reranker would add**: only the 0.6B model was run.
+- **That the gains are all real.** As before, a paragraph that answers but was not marked counts as a miss for every method.
