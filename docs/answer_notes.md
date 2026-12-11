@@ -211,7 +211,7 @@ First experiment: [`2026-12-06_answers-opus-v1-sample`](../experiments/2026-12-0
 3. Prompt v2, only if that reading shows a problem the wording can fix. Not run: the reading found 5 of 30 misses the wording can fix, below the 6 set beforehand (see the reading's results below).
 4. Ten paragraphs instead of five: [`2026-12-06_answers-opus-v1-k10-sample`](../experiments/2026-12-06_answers-opus-v1-k10-sample/).
 5. The ten-paragraph experiment again, as a repeat: [`2026-12-06_answers-opus-v1-k10-repeat-sample`](../experiments/2026-12-06_answers-opus-v1-k10-repeat-sample/). Changed on 2026-12-06, after the ten-paragraph run; it was planned as a repeat of the first experiment, run last. Ten paragraphs scored 4.8 points higher in Answer-F1 [+2.1, +7.6] ([`results.md`](results.md)). If that holds, the later runs and the full run use ten paragraphs, so the repeat measures chance for that setting, and every difference is read against it.
-6. A perfect ranking of ten paragraphs: the ten-paragraph run with every annotated evidence paragraph moved to the top of the ranking. Its gap to the ten-paragraph run is what the ranking costs. Changed on 2026-12-06, before the run; it was planned as the annotated evidence alone ([below](#a-perfect-ranking-of-ten-paragraphs-planned-2026-12-06-before-the-run)).
+6. A perfect ranking of ten paragraphs: [`2026-12-06_answers-opus-v1-k10-annotated-first-sample`](../experiments/2026-12-06_answers-opus-v1-k10-annotated-first-sample/). The ten-paragraph run with every annotated evidence paragraph moved to the top of the ranking; its gap to the ten-paragraph run is what the ranking costs. Changed on 2026-12-06, before the run; it was planned as the annotated evidence alone ([below](#a-perfect-ranking-of-ten-paragraphs-planned-2026-12-06-before-the-run)).
 7. Sonnet 5.5 and Haiku 5.5, with ten paragraphs.
 
 Then one run on all 2,593 train questions with the chosen setting, compared with both floors, reproduced with `--verify` and checked with the official evaluator.
@@ -436,4 +436,30 @@ In the config: `"contexts": {"retrieval": "2026-12-05_rerank-qwen3", "k": 10, "a
 3. **Read against chance.** Sent again in the repeat, the same requests moved Answer-F1 by −0.4 points [−2.6, +1.8] on the questions whose evidence was given, and by +0.4 [−0.5, +1.5] on those whose evidence was not.
 4. **A question with more than ten evidence paragraphs keeps its first ten**, so that every request keeps the labels P1 to P10.
 5. **The annotated evidence alone was removed from the code.** It was never run.
+
+### Prediction for the perfect ranking, written before the run
+
+Experiment: [`2026-12-06_answers-opus-v1-k10-annotated-first-sample`](../experiments/2026-12-06_answers-opus-v1-k10-annotated-first-sample/). Also stored in its `config.json`. Everything is as in the ten-paragraph experiment except where the annotated evidence stands in the ranking.
+
+- **Counted before the run** with the committed code, against the ten-paragraph run:
+  - 120 questions keep their ten paragraphs in the same order: the 24 unanswerable, the 27 without text evidence, 68 whose evidence already led the ranking, and 1 disputed. Their requests are those of the ten-paragraph run, whose responses are stored.
+  - 104 keep their ten paragraphs in another order.
+  - 67 get new paragraphs. For 27 the ten lacked the evidence: it stood at ranks 11 to 20 for 20 of them and beyond the 20 stored ranks for 7. For the other 40 only part of the evidence was among the ten; their evidence paragraphs among the ten go from 69 to 141.
+  - 4 questions have more than ten evidence paragraphs, and 33 have evidence beyond the 20 stored ranks.
+  - So 171 requests are sent. Between the two identical ten-paragraph runs, chance moved those 171 questions by −0.1 points of Answer-F1 [−1.3, +1.0] and −0.7 of Evidence-F1 [−1.7, +0.1], over all 291 questions.
+- **What the ranges rest on**, as the mean of the two ten-paragraph runs:
+  - The 23 questions whose evidence entered at ranks 6 to 10 went from 25.2% Answer-F1 and no Evidence-F1 with five paragraphs to 41.7% and 31.6% with ten. The 27 should do about as well: their evidence now stands first, but the reranker found it harder still to match.
+  - Where the evidence was given, the scores fall with its rank: 60.1% Answer-F1 and 78.9% Evidence-F1 where it stood first (88 questions), 50.4% and 61.9% at ranks 2 to 5 (100), 41.7% and 31.6% at ranks 6 to 10 (23). Part of that is the question rather than the position, since evidence that is easy to match is ranked first. How much moving the evidence to the top adds is therefore uncertain, and the ranges for those questions are wide.
+- **Against the ten-paragraph run** on the same questions:
+  - Evidence-F1 rises by 2 to 9 points, to between 57% and 64%, with a paired interval that excludes zero.
+  - Answer-F1 rises by 0 to 4 points, to between 49% and 53%. Whether its interval excludes zero is left open: chance alone moves the questions sent again by about a point either way, and the gain is concentrated on few questions.
+- **Within the groups of the ten-paragraph run** (`comparison_by_group.json`):
+  - The 27 whose evidence it lacked: Answer-F1 from 24.9% to between 32% and 52%, and Evidence-F1 from 0 to between 20% and 50%, both with intervals that exclude zero. They add more than half of the gain in Answer-F1.
+  - The 211 whose evidence it gave: Answer-F1 changes by −3 to +4 points, and Evidence-F1 by 0 to +9.
+  - A check rather than a prediction: the 120 questions whose paragraphs do not change score exactly as in the ten-paragraph run, so the 27 without text evidence and the 24 unanswerable do not change at all.
+- Claude declines between 24 and 34 questions (32 in the ten-paragraph run), 22 of them in the reused responses.
+- Unusable replies below 1%.
+- About 944,600 input tokens: 383,472 in the 120 stored responses, and about 561,130 for the 171 sent, by the API's free token counting before the run. 105 to 130 output tokens a question with thinking.
+- The 171 sent cost $1.28 to $1.40. The cost recorded with the run counts every stored response, so it is $2.18 to $2.30, of which $0.90 was paid in the ten-paragraph run.
+- The official evaluator, given only the sample's papers, gives the same Answer-F1 and Evidence-F1.
 
