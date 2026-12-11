@@ -214,7 +214,7 @@ First experiment: [`2026-12-06_answers-opus-v1-sample`](../experiments/2026-12-0
 6. A perfect ranking of ten paragraphs: [`2026-12-06_answers-opus-v1-k10-annotated-first-sample`](../experiments/2026-12-06_answers-opus-v1-k10-annotated-first-sample/). The ten-paragraph run with every annotated evidence paragraph moved to the top of the ranking; its gap to the ten-paragraph run is what the ranking costs. Changed on 2026-12-06, before the run; it was planned as the annotated evidence alone ([below](#a-perfect-ranking-of-ten-paragraphs-planned-2026-12-06-before-the-run)).
 7. Sonnet 5.5 and Haiku 5.5, with ten paragraphs: [`2026-12-11_answers-sonnet-v1-k10-sample`](../experiments/2026-12-11_answers-sonnet-v1-k10-sample/) and [`2026-12-11_answers-haiku-v1-k10-sample`](../experiments/2026-12-11_answers-haiku-v1-k10-sample/).
 
-Then one run on all 2,593 train questions with the chosen setting, compared with both floors, reproduced with `--verify` and checked with the official evaluator. Its model is picked by a rule set before the seventh runs ([below](#sonnet-55-and-haiku-55-with-ten-paragraphs-planned-2026-12-11-before-the-runs)).
+Then one run on all 2,593 train questions with the chosen setting, compared with both floors, reproduced with `--verify` and checked with the official evaluator: [`2026-12-11_answers-opus-v1-k10`](../experiments/2026-12-11_answers-opus-v1-k10/). Its model is picked by a rule set before the seventh runs ([below](#sonnet-55-and-haiku-55-with-ten-paragraphs-planned-2026-12-11-before-the-runs)).
 
 ### Prediction for the first experiment, written before the run
 
@@ -628,4 +628,41 @@ Thirteen of seventeen right: five of eight for Sonnet, seven of eight for Haiku,
 - **Chance for these models.** No repeat was run; the paired intervals carry it.
 
 **Consequence for the next runs.** The full train run uses Opus 5.5 on the reranker's first ten paragraphs, prompt v1, effort medium, at about $20.
+
+### The full train run (planned 2026-12-11, before the run)
+
+Experiment: [`2026-12-11_answers-opus-v1-k10`](../experiments/2026-12-11_answers-opus-v1-k10/).
+
+**Decisions.**
+1. **The setting chosen on the sample**: Opus 5.5 on the reranker's first ten paragraphs, prompt v1, effort medium, as kept by the rule. The labels run from P1 to P10, as on the sample, so the 291 questions of the sample get exactly the requests of the ten-paragraph sample run and reuse its stored responses. The other 2,302 are sent as one batch.
+2. **Compared with the first-paragraph floor** on the same questions (`compare_with`). The refusing floor stands in the same table of [`results.md`](results.md), unpaired.
+3. **Cost.** The API's free token counting puts the 2,302 requests at $17.24. With the $2.26 of the stored responses, the run stays within its budget of $25.
+
+**Counted before the run**, from the stored ranking, the annotations and the stored predictions, with no API calls:
+
+| Questions | Train | Sample | Sample, ten paragraphs: Answer-F1 / Evidence-F1 |
+| --- | --- | --- | --- |
+| Evidence ranked first | 723 (27.9%) | 88 (30.2%) | 60.3% / 77.2% |
+| First evidence at ranks 2 to 5 | 840 (32.4%) | 100 (34.4%) | 50.4% / 62.7% |
+| First evidence at ranks 6 to 10 | 254 (9.8%) | 23 (7.9%) | 43.0% / 33.8% |
+| Evidence not among the ten | 275 (10.6%) | 27 (9.3%) | 24.9% / 0.0% |
+| No text evidence | 223 (8.6%) | 27 (9.3%) | 32.7% / 29.6% |
+| Unanswerable | 271 (10.5%) | 24 (8.2%) | 54.2% / 54.2% |
+| Disputed | 7 (0.3%) | 2 (0.7%) | 43.8% / 50.0% |
+
+- **Train is slightly harder than the sample.** Its evidence is ranked first less often and missing from the ten more often, and more of its questions are unanswerable. The first-paragraph floor agrees: 8.9% Answer-F1 and 23.3% Evidence-F1 on train, against 10.4% and 26.9% on the sample.
+- **Weighting the sample's scores** in each group by the group's share in train gives 48.6% Answer-F1 [44.7, 52.8] and 53.5% Evidence-F1 [49.2, 57.6]. The intervals come from resampling the sample's papers.
+
+### Prediction for the full train run, written before the run
+
+Also stored in its `config.json`.
+
+- Answer-F1 between 45% and 53%, and Evidence-F1 between 49% and 58% (49.0% and 55.1% on the sample). Each 95% interval is narrower than 4 points; the sample's were 7.9 and 10.3 points wide, on about nine times fewer papers.
+- Against the first-paragraph floor, Answer-F1 is higher by 36 to 44 points and Evidence-F1 by 26 to 35, with paired intervals that exclude zero.
+- A check rather than a prediction: the 291 questions of the sample are answered exactly as in the ten-paragraph sample run.
+- Claude declines between 250 and 380 of the 2,593 questions (12.2% after weighting, 11.0% on the sample), and between 40% and 70% of the 271 unanswerable ones (54.2% of 24 on the sample).
+- Unusable replies below 1%.
+- About 8,160,000 input tokens: 946,573 in the stored responses, and about 7,213,448 for the 2,302 sent, by the API's free token counting. 110 to 140 output tokens a question with thinking.
+- The 2,302 sent cost $16.60 to $18.00. The cost recorded with the run counts every stored response, so it is $18.80 to $20.30, of which $2.26 was paid in the ten-paragraph sample run.
+- The official evaluator gives the same Answer-F1 and Evidence-F1.
 
