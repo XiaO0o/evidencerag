@@ -8,7 +8,9 @@ Usage:
 This is the only script that calls the Claude API. It builds each question's request
 exactly as scripts/evaluate_answers.py will look it up (evidencerag.answer_runs,
 evidencerag.claude_answers). It skips requests whose response is already stored under
-data/responses/ (evidencerag.responses).
+data/responses/ (evidencerag.responses). When two questions make the same request, such
+as one question asked twice about the same paper, it sends the request once and both
+read its response.
 
 Before sending anything, it estimates the cost of the rest:
 - input tokens from the API's free token counting on up to 20 of the requests, scaled
@@ -337,11 +339,12 @@ def main() -> None:
         print(f"collecting batch {path.stem}, sent earlier", flush=True)
         collect_batch(api, store, path, args.poll_seconds)
 
-    missing = [key for key in run if key not in store]
+    distinct = len(set(run))
+    missing = store.missing(run)
     scope = f"pilot of {len(run):,}" if args.pilot else f"{len(run):,}"
     print(
-        f"{experiment_id}: {scope} requests; {len(run) - len(missing):,} "
-        f"already stored, {len(missing):,} to send"
+        f"{experiment_id}: {scope} questions, {distinct:,} distinct requests; "
+        f"{distinct - len(missing):,} already stored, {len(missing):,} to send"
     )
     spent, stored = spent_usd(store, settings.model, list(requests))
     print(

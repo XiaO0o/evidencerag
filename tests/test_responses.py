@@ -72,6 +72,14 @@ def test_a_repeat_is_stored_beside_the_first_response(tmp_path):
     assert store.get(second)["batch_id"] == "msgbatch_01"
 
 
+def test_the_missing_keys_come_once_each_in_their_first_order(tmp_path):
+    store = rs.ResponseStore(tmp_path)
+    stored = store.put(REQUEST, 1, RESPONSE, "direct")
+    first, second = rs.request_key(REQUEST, 2), rs.request_key(REQUEST, 3)
+    assert store.missing([second, stored, first, second]) == [second, first]
+    assert store.missing(iter([stored])) == []
+
+
 def test_nothing_is_stored_under_an_unknown_key(tmp_path):
     store = rs.ResponseStore(tmp_path)
     assert "0" * 64 not in store

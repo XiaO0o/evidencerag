@@ -13,7 +13,7 @@ replaced. The files hold paper text, so they are not committed.
 import hashlib
 import json
 import os
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -52,6 +52,15 @@ class ResponseStore:
         if not path.exists():
             return None
         return json.loads(path.read_text(encoding="utf-8"))
+
+    def missing(self, keys: Iterable[str]) -> list[str]:
+        """The keys not stored yet, each once, in the order they first appear.
+
+        Two questions can make the same request, such as one question asked twice
+        about the same paper. Its key then appears twice, but the request is sent once
+        and both questions read the one response.
+        """
+        return [key for key in dict.fromkeys(keys) if key not in self]
 
     def put(
         self,
