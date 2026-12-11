@@ -567,3 +567,65 @@ Experiments: [`2026-12-11_answers-sonnet-v1-k10-sample`](../experiments/2026-12-
   - Haiku uses 100 to 800, since its model page says it thinks even when told to answer directly: $0.05 to $0.11.
 - The official evaluator, given only the sample's papers, gives the same Answer-F1 and Evidence-F1 for both.
 
+### Results of Sonnet 5.5 and Haiku 5.5 (run 2026-12-11)
+
+Both configs and predictions were committed before the runs (`f46c8c4`). Each batch returned all 291 responses. Both runs were reproduced with `--verify`, and the official evaluator, given only the sample's papers, gave the same numbers, by type too. No reply was unusable. All numbers are from [`results.md`](results.md).
+
+| Run | Model | Answer-F1 | Evidence-F1 | Declined (of 291) | Output tokens a question (thinking) | Cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| Ten paragraphs | Opus 5.5 | 49.0% [45.1, 53.0] | 55.1% [50.1, 60.4] | 32 | 125 (51) | $2.26 |
+| Sonnet | Sonnet 5.5 | 41.4% [37.5, 45.2] | 53.7% [48.5, 59.0] | 54 | 77 (1) | $1.06 |
+| Haiku | Haiku 5.5 | 39.7% [35.6, 43.8] | 52.3% [47.1, 58.4] | 49 | 111 (45) | $0.06 |
+
+Against Opus on the same questions:
+
+| Run | Answer-F1 | Evidence-F1 | Answer-F1 higher / lower |
+| --- | --- | --- | --- |
+| Sonnet | −7.6 [−10.4, −5.0] | −1.4 [−4.7, +1.9] | 60 / 119 |
+| Haiku | −9.4 [−12.8, −6.1] | −2.8 [−6.3, +0.4] | 74 / 109 |
+
+**The rule keeps Opus.** Neither model stays within 2 points of Opus in Answer-F1: Sonnet loses 7.6 and Haiku 9.4. Both fall far beyond the threshold, so no repeat is run. Opus 5.5 is the model of the full train run and, at first, of the API.
+
+#### Predictions against results
+
+Thirteen of seventeen right: five of eight for Sonnet, seven of eight for Haiku, and the rule.
+
+| Prediction | Result | |
+| --- | --- | --- |
+| Sonnet: Answer-F1 differs from Opus by −4 to +2 points, with an interval that includes zero | −7.6 [−10.4, −5.0] | wrong |
+| Sonnet: Evidence-F1 differs by −4 to +2 points, with an interval that includes zero | −1.4 [−4.7, +1.9] | right |
+| Sonnet: declines between 25 and 45 questions | 54 | wrong |
+| Sonnet: unusable replies below 1% | none | right |
+| Sonnet: exactly 946,573 input tokens | 946,573 | right |
+| Sonnet: 100 to 300 output tokens a question | 77, 1 of them thinking | wrong |
+| Sonnet: $1.05 to $1.40 | $1.06 | right |
+| Sonnet: the official evaluator gives the same numbers | the same, by type too | right |
+| Haiku: Answer-F1 lower by 1 to 10 points, with an interval that excludes zero | −9.4 [−12.8, −6.1] | right |
+| Haiku: Evidence-F1 lower by 2 to 15 points, with an interval that excludes zero | −2.8 [−6.3, +0.4] | wrong |
+| Haiku: declines between 25 and 55 questions | 49 | right |
+| Haiku: unusable replies below 1% | none | right |
+| Haiku: exactly 946,573 input tokens | 946,573 | right |
+| Haiku: 100 to 800 output tokens a question | 111, 45 of them thinking | right |
+| Haiku: $0.05 to $0.11 | $0.06 | right |
+| Haiku: the official evaluator gives the same numbers | the same, by type too | right |
+| The rule picks Sonnet or keeps Opus, not Haiku | keeps Opus | right |
+
+#### What the numbers show
+
+1. **At the same settings, Opus answers clearly better.** Sonnet scores 7.6 points less Answer-F1 and Haiku 9.4, with intervals far from zero. Their Evidence-F1 is closer: −1.4 and −2.8 points, with intervals that include zero.
+2. **Yes/no questions make most of the gap.** On the 37 questions whose best reference is yes or no, Answer-F1 is 78.5% with Opus, 43.5% with Sonnet and 35.2% with Haiku. That accounts for 4.4 of Sonnet's 7.6 points and 5.5 of Haiku's 9.4.
+3. **The smaller models decline more.** Sonnet declined 23 questions that Opus answered, and Opus 1 that Sonnet answered; for Haiku, 20 and 3. Where the evidence was given, Sonnet declined 9.5% of the questions and Haiku 8.1%, against 2.8% with Opus.
+4. **Their citations are worse where the evidence was given.** There Evidence-F1 fell by 4.3 points with Sonnet [−7.7, −1.4] and 5.3 with Haiku [−9.4, −1.6]. Over all questions the fall is smaller, because declining a question without text evidence scores full Evidence-F1: on those 27 questions Evidence-F1 rose by 14.8 and 11.1 points, with intervals that include zero.
+5. **Sonnet barely thought at effort medium**: 1 thinking token a question, against 51 for Opus and 45 for Haiku. Haiku thought about as much as Opus and lost even more, so the gap is not only a matter of thinking.
+6. **The prediction put Sonnet close to Opus.** It did not foresee the declines and the lost yes/no answers, which make its two main misses: Sonnet's Answer-F1 (−7.6 against −4 to +2) and its declines (54 against at most 45). Sonnet also used fewer output tokens than the 100 predicted, as it barely thought, and Haiku's Evidence-F1 interval reaches zero (+0.4).
+7. **The savings are small in dollars.** The sample cost $2.26 with Opus, $1.06 with Sonnet and $0.06 with Haiku. The full train run with Opus should cost about $20.
+
+#### What the numbers do not show
+
+- **Why the yes/no questions fall.** The records give Answer-F1 by type, not whether those answers were declined, wrong or too long.
+- **Sonnet at its default effort, high.** The plan allowed a run of Sonnet at high only if it fell just short; it fell 5.6 points beyond the threshold.
+- **Other prompts.** Prompt v1 was not changed after the reading of Opus's misses. A prompt written for the smaller models might narrow the gap.
+- **Chance for these models.** No repeat was run; the paired intervals carry it.
+
+**Consequence for the next runs.** The full train run uses Opus 5.5 on the reranker's first ten paragraphs, prompt v1, effort medium, at about $20.
+
