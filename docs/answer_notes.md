@@ -212,9 +212,9 @@ First experiment: [`2026-12-06_answers-opus-v1-sample`](../experiments/2026-12-0
 4. Ten paragraphs instead of five: [`2026-12-06_answers-opus-v1-k10-sample`](../experiments/2026-12-06_answers-opus-v1-k10-sample/).
 5. The ten-paragraph experiment again, as a repeat: [`2026-12-06_answers-opus-v1-k10-repeat-sample`](../experiments/2026-12-06_answers-opus-v1-k10-repeat-sample/). Changed on 2026-12-06, after the ten-paragraph run; it was planned as a repeat of the first experiment, run last. Ten paragraphs scored 4.8 points higher in Answer-F1 [+2.1, +7.6] ([`results.md`](results.md)). If that holds, the later runs and the full run use ten paragraphs, so the repeat measures chance for that setting, and every difference is read against it.
 6. A perfect ranking of ten paragraphs: [`2026-12-06_answers-opus-v1-k10-annotated-first-sample`](../experiments/2026-12-06_answers-opus-v1-k10-annotated-first-sample/). The ten-paragraph run with every annotated evidence paragraph moved to the top of the ranking; its gap to the ten-paragraph run is what the ranking costs. Changed on 2026-12-06, before the run; it was planned as the annotated evidence alone ([below](#a-perfect-ranking-of-ten-paragraphs-planned-2026-12-06-before-the-run)).
-7. Sonnet 5.5 and Haiku 5.5, with ten paragraphs.
+7. Sonnet 5.5 and Haiku 5.5, with ten paragraphs: [`2026-12-11_answers-sonnet-v1-k10-sample`](../experiments/2026-12-11_answers-sonnet-v1-k10-sample/) and [`2026-12-11_answers-haiku-v1-k10-sample`](../experiments/2026-12-11_answers-haiku-v1-k10-sample/).
 
-Then one run on all 2,593 train questions with the chosen setting, compared with both floors, reproduced with `--verify` and checked with the official evaluator.
+Then one run on all 2,593 train questions with the chosen setting, compared with both floors, reproduced with `--verify` and checked with the official evaluator. Its model is picked by a rule set before the seventh runs ([below](#sonnet-55-and-haiku-55-with-ten-paragraphs-planned-2026-12-11-before-the-runs)).
 
 ### Prediction for the first experiment, written before the run
 
@@ -529,4 +529,41 @@ The check held: the 120 questions whose paragraphs did not change scored exactly
 **Consequence for the next runs.**
 - The perfect ranking uses the annotations, so it is a ceiling, not a setting. Sonnet 5.5, Haiku 5.5 and the full run keep the reranker's first ten paragraphs.
 - Retrieval is not where most of the remaining points are: finding every annotated evidence paragraph adds 3.3 points of Answer-F1 on this sample.
+
+### Sonnet 5.5 and Haiku 5.5 with ten paragraphs (planned 2026-12-11, before the runs)
+
+The perfect ranking showed that retrieval costs 3.3 points of Answer-F1 at ten paragraphs. The next question is what the model costs: whether a cheaper model answers as well as Opus 5.5.
+
+**Checked before the runs** (2026-12-11):
+- The Claude API documentation lists Sonnet 5.5 and Haiku 5.5 with everything the requests use: adaptive thinking, the five effort levels, structured outputs, Message Batches and token counting.
+  - Their prices per million input and output tokens are those in the code: Sonnet 5.5 $2 and $10, Haiku 5.5 $0.10 and $0.50, against $4 and $20 for Opus 5.5. A batch costs half.
+  - Sonnet's default effort is high; Opus's and Haiku's is medium.
+- The API's free token counting accepted the ten-paragraph requests for both models. On four requests checked one by one, the three models counted the same tokens, and as many as the Opus run used.
+
+**Decisions.**
+1. **Only the model changes.** Everything else is as in the ten-paragraph run: the reranker's first ten paragraphs, prompt v1, effort medium, `max_tokens` 16,000, labels P1 to P10, the same sample. Effort stays medium for every model, below Sonnet's default, so that one thing changes at a time. A run of Sonnet at high can follow if it falls just short.
+2. **Compared with the Opus ten-paragraph run** (`compare_with`), also within its groups (`scripts/compare_answer_groups.py`). The paragraphs are the same, so the groups are too.
+3. **No pilot.** The token counting accepted the requests. Each budget covers an estimate that assumes 800 output tokens a request: $2.11 for Sonnet against a budget of $3, and $0.11 for Haiku against $0.50.
+4. **No repeat.** The paired intervals hold the chance of both runs; between the two identical Opus runs they reached about two points either way. A repeat is run only if a result falls near the threshold of the rule below.
+5. **The rule that picks the model, set before the runs.** The full train run, and at first the API, use the cheapest model that, against Opus on the same questions, loses no more than 2 points of Answer-F1 and no more than 2 of Evidence-F1, with unusable replies below 1%. Otherwise they use Opus.
+   - Two points is about how far the paired intervals reached between the two identical Opus runs.
+   - At the sample's cost per question, the 2,593 train questions would cost about $20 with Opus in a batch. Sonnet's prices are half of Opus's, and Haiku's a fortieth.
+6. **Labels in other capitals.** The documentation says structured outputs do not guarantee the capitals of string enum values, so a reply could cite "p3". The reader stays strict: such a reply is unusable and counted by kind. If a model's unusable replies reach 1%, they are read before its result is used.
+7. **No code changes.** The code already holds the three models and their prices.
+
+### Predictions for Sonnet 5.5 and Haiku 5.5, written before the runs
+
+Experiments: [`2026-12-11_answers-sonnet-v1-k10-sample`](../experiments/2026-12-11_answers-sonnet-v1-k10-sample/) and [`2026-12-11_answers-haiku-v1-k10-sample`](../experiments/2026-12-11_answers-haiku-v1-k10-sample/). Also stored in their `config.json`.
+
+- **What they rest on.** No answer from either model has been seen.
+  - Opus reached 49.0% Answer-F1 and 55.1% Evidence-F1 with the reranker's ten paragraphs, and 52.3% and 62.1% with a perfect ranking. There is little room above Opus, so a smaller model can lose more than it can gain.
+  - 17 of the 30 misses read in the first experiment were points the metric or the references take, not the answerer (labels not yet reviewed by the author).
+- **Sonnet 5.5.** Answer-F1 and Evidence-F1 each differ from Opus by −4 to +2 points, to between 45% and 51% and between 51% and 57%, with intervals that include zero. It declines between 25 and 45 questions (32 with Opus).
+- **Haiku 5.5.** Answer-F1 is lower by 1 to 10 points, at between 39% and 48%, and Evidence-F1 by 2 to 15, at between 40% and 53%, both with intervals that exclude zero. It declines between 25 and 55 questions.
+- **The rule** picks Sonnet or keeps Opus; it does not pick Haiku.
+- Unusable replies below 1% for both.
+- Both send exactly the 946,573 input tokens of the Opus run.
+  - Sonnet uses 100 to 300 output tokens a question with thinking: $1.05 to $1.40.
+  - Haiku uses 100 to 800, since its model page says it thinks even when told to answer directly: $0.05 to $0.11.
+- The official evaluator, given only the sample's papers, gives the same Answer-F1 and Evidence-F1 for both.
 
