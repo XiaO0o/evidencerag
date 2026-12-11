@@ -463,3 +463,70 @@ Experiment: [`2026-12-06_answers-opus-v1-k10-annotated-first-sample`](../experim
 - The 171 sent cost $1.28 to $1.40. The cost recorded with the run counts every stored response, so it is $2.18 to $2.30, of which $0.90 was paid in the ten-paragraph run.
 - The official evaluator, given only the sample's papers, gives the same Answer-F1 and Evidence-F1.
 
+### Results of the perfect ranking (run 2026-12-11)
+
+The config and prediction were committed before the run (`5d536ff`); the experiment keeps the date it was planned. The 171 requests went as one batch, and the other 120 reused the stored responses of the ten-paragraph run. The run was reproduced with `--verify`, and the official evaluator, given only the sample's papers, gave the same numbers, by type too. No reply was unusable. All numbers are from [`results.md`](results.md).
+
+| Run | Context | Answer-F1 | Evidence-F1 | Declined (of 291) | Cost |
+| --- | --- | --- | --- | --- | --- |
+| Ten paragraphs | 10 paragraphs | 49.0% [45.1, 53.0] | 55.1% [50.1, 60.4] | 32 | $2.26 |
+| Perfect ranking | the same, annotated evidence first | 52.3% [48.5, 56.3] | 62.1% [57.4, 67.1] | 30 | $2.24 |
+
+The cost recorded with the run counts all 291 stored responses. $0.90 of it is the 120 reused responses, paid in the ten-paragraph run (as `generate_answers.py` reported before sending), so the run spent $1.34.
+
+Against the ten-paragraph run on the same questions, Answer-F1 rose by 3.3 points [+1.5, +5.2] and Evidence-F1 by 6.9 [+4.2, +10.0]. Answer-F1 was higher on 66 questions and lower on 44. By group of the ten-paragraph run:
+
+| Group | Questions | Same paragraphs | Answer-F1 | Evidence-F1 | Adds (Answer-F1 / Evidence-F1) |
+| --- | --- | --- | --- | --- | --- |
+| Answerable, evidence given | 211 | 68 | 53.7 → 55.2, +1.5 [−0.5, +3.5] | 65.6 → 68.5, +3.0 [+0.8, +5.2] | +1.1 / +2.1 |
+| Answerable, evidence not given | 27 | 0 | 24.9 → 48.2, +23.3 [+12.2, +35.8] | 0.0 → 51.6, +51.6 [+36.4, +66.4] | +2.2 / +4.8 |
+| Answerable, no text evidence | 27 | 27 | 32.7, no change | 29.6, no change | 0 / 0 |
+| Unanswerable | 24 | 24 | 54.2, no change | 54.2, no change | 0 / 0 |
+| Disputed | 2 | 1 | 43.8 → 53.8 | 50.0, no change | +0.1 / 0 |
+
+#### Predictions against results
+
+Thirteen of fourteen right.
+
+| Prediction | Result | |
+| --- | --- | --- |
+| Evidence-F1 rises by 2 to 9 points, to between 57% and 64%, with an interval that excludes zero | 62.1%, +6.9 [+4.2, +10.0] | right |
+| Answer-F1 rises by 0 to 4 points, to between 49% and 53% | 52.3%, +3.3 [+1.5, +5.2] | right |
+| The 27 whose evidence the ten lacked: Answer-F1 to between 32% and 52%, with an interval that excludes zero | 48.2%, +23.3 [+12.2, +35.8] | right |
+| The 27: Evidence-F1 to between 20% and 50%, with an interval that excludes zero | 51.6%, +51.6 [+36.4, +66.4] | wrong |
+| The 27 add more than half of the gain in Answer-F1 | 2.2 of the 3.3 points | right |
+| The 211 whose evidence was given: Answer-F1 changes by −3 to +4 points | +1.5 [−0.5, +3.5] | right |
+| The 211: Evidence-F1 changes by 0 to +9 points | +3.0 [+0.8, +5.2] | right |
+| Declines between 24 and 34 questions | 30 | right |
+| Unusable replies below 1% | none | right |
+| About 944,600 input tokens | 944,915 | right |
+| 105 to 130 output tokens a question | 119, 43 of them thinking | right |
+| The 171 sent cost $1.28 to $1.40 | $1.34 | right |
+| The cost recorded with the run $2.18 to $2.30 | $2.24 | right |
+| The official evaluator gives the same numbers | the same, by type too | right |
+
+The check held: the 120 questions whose paragraphs did not change scored exactly as in the ten-paragraph run. The interval of Answer-F1, left open, excludes zero.
+
+#### What the numbers show
+
+1. **The ranking costs 3.3 points of Answer-F1 and 6.9 of Evidence-F1** at ten paragraphs: that is what a ranking with every annotated evidence paragraph first would add. Both intervals exclude zero, and both differences are far beyond the movement between the two identical runs (−0.2 and +0.2 points).
+2. **Two thirds of it comes from the 27 questions whose evidence the ten paragraphs lacked.**
+   - They add 2.2 of the 3.3 points of Answer-F1 and 4.8 of the 6.9 of Evidence-F1.
+   - Given their evidence, they scored 48.2% Answer-F1, not far below the 55.2% of the questions whose evidence the ranking already held.
+   - Claude declined 2 of them instead of 5.
+3. **Where the evidence was already among the ten, the gain is small**: +1.5 points of Answer-F1 [−0.5, +3.5] and +3.0 of Evidence-F1 [+0.8, +5.2] on the 211 questions, 68 of which kept their paragraphs.
+4. **More paragraphs helped the answers; a perfect ranking helps the citations.** Ten paragraphs instead of five added 4.8 points of Answer-F1 and 1.1 of Evidence-F1. A perfect ranking of the ten adds 3.3 and 6.9.
+5. **Even with a perfect ranking, Answer-F1 is 52.3%.** Most of the missing points lie beyond retrieval. In the reading of the first experiment's misses, 17 of 30 were points the metric or the references take, and 5 more were right answers with extra detail (labels not yet reviewed by the author).
+6. **The prediction's one miss.** Evidence-F1 on the 27 reached 51.6%, just above the 20% to 50% predicted. Its reference, the 23 questions whose evidence entered at ranks 6 to 10, reached 31.6%. The 27 did better with their evidence first, but the records do not say whether the position or the questions made the difference.
+
+#### What the numbers do not show
+
+- **Whether the order of the ten paragraphs matters.** The records pair questions within groups. Among the 211 whose evidence was given, they do not separate the 103 whose paragraphs only changed order from the 40 that gained evidence paragraphs.
+- **The cost of the ranking with more or fewer paragraphs.** Only ten were tested.
+- **Other models and other questions.** Opus 5.5 on one sample of 100 train papers.
+- **Evidence the annotators did not mark.** A perfect ranking here is one that finds the annotated paragraphs; other paragraphs may hold the answer too.
+
+**Consequence for the next runs.**
+- The perfect ranking uses the annotations, so it is a ceiling, not a setting. Sonnet 5.5, Haiku 5.5 and the full run keep the reranker's first ten paragraphs.
+- Retrieval is not where most of the remaining points are: finding every annotated evidence paragraph adds 3.3 points of Answer-F1 on this sample.
+

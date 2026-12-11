@@ -1,0 +1,30 @@
+{
+  "experiment": "2026-12-06_answers-opus-v1-k10-annotated-first-sample",
+  "checked_at": "2026-12-11T19:53:31+00:00",
+  "command": "python -I data/raw/qasper-v0.3/qasper_evaluator.py --predictions data/experiments/2026-12-06_answers-opus-v1-k10-annotated-first-sample/official_predictions.jsonl --gold data/experiments/2026-12-06_answers-opus-v1-k10-annotated-first-sample/official_gold.json --text_evidence_only",
+  "evaluator_sha256": "781aba7cd8e524bef4f0a1b4bf3504e5b02cb1d8d5bf32a8f0a89dfa83e86bfe",
+  "tolerance": 1e-09,
+  "official": {
+    "Answer F1": 0.5234094831357294,
+    "Answer F1 by type": {
+      "extractive": 0.5628289660783802,
+      "abstractive": 0.2928182524157566,
+      "boolean": 0.7846556233653008,
+      "none": 0.5416666666666666
+    },
+    "Evidence F1": 0.6205003994725038,
+    "Missing predictions": 0
+  },
+  "ours": {
+    "Answer F1": 0.5234094831357294,
+    "Answer F1 by type": {
+      "extractive": 0.5628289660783802,
+      "abstractive": 0.2928182524157566,
+      "boolean": 0.7846556233653008,
+      "none": 0.5416666666666666
+    },
+    "Evidence F1": 0.6205003994725038,
+    "Missing predictions": 0
+  },
+  "equal": true
+}
