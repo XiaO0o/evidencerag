@@ -1,0 +1,164 @@
+{
+  "experiment": "2026-12-11_answers-opus-v1-k10",
+  "split": "train",
+  "questions": {
+    "total": 2593,
+    "answerable": 2315,
+    "unanswerable": 271,
+    "disputed": 7
+  },
+  "papers": 888,
+  "metrics": {
+    "answer_f1": {
+      "value": 0.5073683144375527,
+      "ci95": [
+        0.4919467162016827,
+        0.5224407056378001
+      ]
+    },
+    "evidence_f1": {
+      "value": 0.525217227237372,
+      "ci95": [
+        0.5094411629703228,
+        0.5421503793268275
+      ]
+    }
+  },
+  "answer_f1_by_type": {
+    "extractive": {
+      "questions": 1316,
+      "value": 0.5093695830766648
+    },
+    "abstractive": {
+      "questions": 608,
+      "value": 0.2914158426429805
+    },
+    "boolean": {
+      "questions": 398,
+      "value": 0.8168211951777667
+    },
+    "none": {
+      "questions": 271,
+      "value": 0.5276752767527675
+    }
+  },
+  "refusals": {
+    "all_questions": 0.11878133436174315,
+    "unanswerable": {
+      "questions": 271,
+      "refused": {
+        "value": 0.5276752767527675,
+        "ci95": [
+          0.46884097035040434,
+          0.5897686832740213
+        ]
+      }
+    },
+    "answerable": {
+      "questions": 2315,
+      "refused": {
+        "value": 0.07127429805615551,
+        "ci95": [
+          0.06064418377321603,
+          0.08298239330751135
+        ]
+      },
+      "by_context": {
+        "evidence_in_context": {
+          "questions": 1817,
+          "refused": 0.029168959823885527
+        },
+        "evidence_not_in_context": {
+          "questions": 275,
+          "refused": 0.16727272727272727
+        },
+        "no_text_evidence": {
+          "questions": 223,
+          "refused": 0.29596412556053814
+        }
+      }
+    },
+    "disputed": {
+      "questions": 7
+    }
+  },
+  "answered": {
+    "share": 0.8812186656382568,
+    "mean_answer_words": 14.970240700218818,
+    "mean_cited_paragraphs": 1.75054704595186
+  },
+  "generation": {
+    "responses": 2593,
+    "outcomes": {
+      "answered": 2285,
+      "answered_uncited": 0,
+      "declined": 308,
+      "max_tokens": 0,
+      "safety_refusal": 0,
+      "context_window": 0,
+      "other_stop": 0,
+      "invalid_reply": 0,
+      "invalid_label": 0,
+      "empty_answer": 0
+    },
+    "failures": {
+      "count": 0,
+      "share": 0.0
+    },
+    "tokens": {
+      "input_tokens": 8315549,
+      "output_tokens": 301098,
+      "thinking_tokens": 121015,
+      "per_question": {
+        "input_tokens": 3206.9220979560355,
+        "output_tokens": 116.11955264172772,
+        "thinking_tokens": 46.669880447358274
+      }
+    },
+    "via": {
+      "batch": 2593,
+      "direct": 0
+    },
+    "cost_usd": 19.642078,
+    "prices": {
+      "checked": "2026-12-06",
+      "per_million_tokens": {
+        "claude-opus-5-5": {
+          "input": 4.0,
+          "output": 20.0
+        }
+      },
+      "batch_discount": 0.5
+    }
+  },
+  "comparison": {
+    "with": "2026-12-05_answers-top-paragraph",
+    "metrics": {
+      "answer_f1": {
+        "difference": 0.4183008698540483,
+        "ci95": [
+          0.4019376923658574,
+          0.4352609575787933
+        ]
+      },
+      "evidence_f1": {
+        "difference": 0.29215628588284664,
+        "ci95": [
+          0.27296122032802456,
+          0.30961474904067476
+        ]
+      }
+    },
+    "answer_f1_changes": {
+      "higher": 1983,
+      "lower": 335,
+      "same": 275
+    },
+    "refusal_changes": {
+      "refused_in_both": 3,
+      "refused_only_here": 305,
+      "refused_only_in_baseline": 0,
+      "answered_in_both": 2285
+    }
+  }
+}

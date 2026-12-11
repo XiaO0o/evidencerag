@@ -666,3 +666,104 @@ Also stored in its `config.json`.
 - The 2,302 sent cost $16.60 to $18.00. The cost recorded with the run counts every stored response, so it is $18.80 to $20.30, of which $2.26 was paid in the ten-paragraph sample run.
 - The official evaluator gives the same Answer-F1 and Evidence-F1.
 
+### Results of the full train run (run 2026-12-11)
+
+Run from commit `3bdbcb2`, after the config and prediction were committed in `be44b21`. The run was reproduced with `--verify`, and the official evaluator gave the same numbers, by type too. No reply was unusable. All numbers are from [`results.md`](results.md) and the experiment's records.
+
+**A repeated request stopped the first attempt.** Paper 1912.13109 has the question "What dataset is used?" twice, under two question IDs with a reference each. Both questions make the same request, so its key appeared twice in the batch. The API refused the whole batch, since the IDs in a batch must be unique. Nothing was sent or charged.
+- **The fix.** Commit `3bdbcb2` sends a request once when two questions make the same one, and both questions read its response. Train has no other such pair, and dev has none.
+- **The run.** 2,301 requests were sent for the 2,302 questions outside the sample, as one batch, and all of them succeeded.
+- **The records count answers, not responses.** The 2,593 answers come from 2,592 stored responses, so the shared response's tokens (2,594 input) and its cost (under one cent) count twice.
+
+| Run | Questions | Answer-F1 | Evidence-F1 | Declined | Output tokens a question (thinking) | Cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| Opus 5.5, ten paragraphs | 2,593 | 50.7% [49.2, 52.2] | 52.5% [50.9, 54.2] | 308 | 116 (47) | $19.64 |
+| The same on the sample | 291 | 49.0% [45.1, 53.0] | 55.1% [50.1, 60.4] | 32 | 125 (51) | $2.26 |
+| First paragraph, cited | 2,593 | 8.9% [8.4, 9.5] | 23.3% [21.8, 25.0] | 3 | | |
+| Declines every question | 2,593 | 10.7% [9.5, 12.1] | 19.5% [17.7, 21.2] | 2,593 | | |
+
+Against the first paragraph on the same questions:
+- Answer-F1 is higher by 41.8 points [+40.2, +43.5], and Evidence-F1 by 29.2 [+27.3, +31.0].
+- Answer-F1 is higher on 1,983 questions and lower on 335.
+- Of the 308 questions Claude declined, the first paragraph answered 305.
+
+The same difference within the groups of the first paragraph's run, which are defined by its five paragraphs:
+
+| Questions | Count | Answer-F1 | Evidence-F1 | Adds to the difference (Answer / Evidence) |
+| --- | --- | --- | --- | --- |
+| Evidence among the five | 1,563 | 12.2 → 55.9, +43.8 [+41.7, +45.8] | 38.4 → 66.5, +28.1 [+25.6, +30.7] | +26.4 / +16.9 |
+| Evidence not among the five | 529 | 6.3 → 38.6, +32.3 [+29.2, +35.6] | 0.0 → 20.7, +20.7 [+18.0, +23.8] | +6.6 / +4.2 |
+| No text evidence | 223 | 3.3 → 41.1, +37.8 [+31.6, +44.6] | 1.3 → 29.6, +28.3 [+22.1, +34.6] | +3.3 / +2.4 |
+| Unanswerable | 271 | 0.0 → 52.8, +52.8 [+46.9, +59.0] | 0.0 → 52.8, +52.8 [+46.9, +59.0] | +5.5 / +5.5 |
+| Disputed | 7 | 5.8 → 43.2, +37.4 [+4.3, +65.5] | 14.3 → 59.8, +45.5 [+17.9, +79.8] | +0.1 / +0.1 |
+
+Declines and Answer-F1 by type, with question counts in parentheses:
+
+| | Full train run | Sample |
+| --- | --- | --- |
+| Declined, unanswerable | 52.8% [46.9, 59.0] (271) | 54.2% [34.8, 75.0] (24) |
+| Declined, answerable | 7.1% [6.1, 8.3] (2,315) | 7.2% [4.2, 10.2] (265) |
+| of which the evidence was among the ten | 2.9% (1,817) | 2.8% (211) |
+| of which it was not | 16.7% (275) | 18.5% (27) |
+| of which there is no text evidence | 29.6% (223) | 29.6% (27) |
+| Answer-F1, extractive | 50.9% (1,316) | 51.5% (159) |
+| Answer-F1, abstractive | 29.1% (608) | 26.5% (71) |
+| Answer-F1, yes/no | 81.7% (398) | 78.5% (37) |
+| Answer-F1, unanswerable | 52.8% (271) | 54.2% (24) |
+
+#### Predictions against results
+
+Twelve of thirteen right, and the check holds.
+
+| Prediction | Result | |
+| --- | --- | --- |
+| Answer-F1 between 45% and 53% | 50.7% [49.2, 52.2] | right |
+| Evidence-F1 between 49% and 58% | 52.5% [50.9, 54.2] | right |
+| Each 95% interval narrower than 4 points | 3.0 and 3.3 points | right |
+| Answer-F1 above the first paragraph by 36 to 44 points, with an interval that excludes zero | +41.8 [+40.2, +43.5] | right |
+| Evidence-F1 above the first paragraph by 26 to 35 points, with an interval that excludes zero | +29.2 [+27.3, +31.0] | right |
+| Check: the 291 questions of the sample are answered exactly as in the ten-paragraph sample run | the same requests, answers and scores | holds |
+| Claude declines between 250 and 380 of the 2,593 questions | 308 (11.9%) | right |
+| Claude declines 40% to 70% of the 271 unanswerable | 52.8% | right |
+| Unusable replies below 1% | none | right |
+| About 8,160,000 input tokens | 8,315,549, 1.9% more | wrong |
+| 110 to 140 output tokens a question | 116, 47 of them thinking | right |
+| The 2,302 sent cost $16.60 to $18.00 | $17.39 for the 2,302 questions, $17.38 for the 2,301 requests sent | right |
+| The cost recorded with the run, $18.80 to $20.30 | $19.64 | right |
+| The official evaluator gives the same numbers | the same, by type too | right |
+
+**The input tokens.** The prediction did not say how close "about" is. Read as within 1%, it is wrong.
+- The API's free count of 20 requests, scaled by length, put the 2,302 questions at 7,213,448 input tokens. They used 7,368,976, 2.2% more.
+- The costs stayed within their ranges because the output was lower than estimated. The 2,302 questions used 264,854 output tokens, 5.7% fewer than the estimate, which took the mean of the stored responses.
+
+#### What the numbers show
+
+1. **The full run confirms the sample.** Answer-F1 of 50.7% and Evidence-F1 of 52.5% lie inside the sample's intervals, and the intervals are now 3.0 and 3.3 points wide instead of 7.9 and 10.3.
+   - The weighting by train's groups had given 48.6% and 53.5%.
+   - Evidence-F1 came out 1.0 point lower, in the direction the weighting expected. Answer-F1 came out 2.1 points higher, against it.
+   - Both stay inside the weighted intervals.
+2. **Claude adds 41.8 points of Answer-F1 and 29.2 of Evidence-F1 over citing the first paragraph.** Most of it comes from the 1,563 questions whose evidence the first paragraph's run had among its five paragraphs: 26.4 points of Answer-F1 and 16.9 of Evidence-F1.
+   - There, Answer-F1 rose from 12.2% to 55.9%, and Evidence-F1 from 38.4% to 66.5%.
+   - Reading the paragraphs and choosing among them is worth more than the order the reranker gives them.
+3. **Ten paragraphs reach evidence the five missed.** Of the 529 questions whose evidence was not among the first five paragraphs, 254 have it at ranks 6 to 10 (counted before the run). On the 529, Evidence-F1 rose from 0 to 20.7%.
+4. **Claude declines where the text gives no answer.** It declined:
+   - 2.9% of the 1,817 answerable questions whose evidence was among the ten;
+   - 16.7% of the 275 whose evidence was not;
+   - 29.6% of the 223 without text evidence;
+   - 52.8% of the 271 unanswerable ones.
+
+   Declining the unanswerable ones adds 5.5 points to both differences. Still, it answers almost half of them.
+5. **The sample's rates hold on all of train.** The declines in each group and the order of the types are the sample's, now on about nine times more questions. Yes/no questions score 81.7% on 398. Abstractive ones score 29.1% on 608 and stay the weakest.
+6. **The cost is $0.0076 a question.** The run cost $19.64: $17.38 was paid now for the 2,301 requests, and $2.26 in the ten-paragraph sample run. A question takes 3,207 input tokens and 116 output tokens.
+
+#### What the numbers do not show
+
+- **How the setting does on dev and test.** Every setting was chosen on train. Dev confirms it once later, and test stays untouched until the end.
+- **Whether a citation is right when the annotator chose another paragraph.** Most train questions have one annotation, so a paragraph the annotator did not choose scores 0 even when it supports the answer. Citations are reviewed by hand in week 7.
+- **Whether the answers to unanswerable questions are mistakes.** Each was judged by one annotator. The reading on the sample found two such answers stated in the paragraph Claude cited (questions 9 and 26).
+- **Why abstractive answers score low.** The records give scores by type, not causes. On the sample, the reading of 30 misses found right answers in other words to be the largest category. Those labels were made by Claude and are not yet reviewed by the author.
+- **The 335 questions where the first paragraph scored higher.** They were not read.
+- **How much the answers vary.** Each question was answered once. The repeat run on the sample measured the variation there.
+
+**Consequence.** The setting of the answer step stays as chosen: Opus 5.5 on the reranker's first ten paragraphs, prompt v1, effort medium. The API will answer with it.
+
