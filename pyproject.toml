@@ -21,13 +21,24 @@ dense = [
     "sentence-transformers>=6.3,<6.4",
     "torch>=2.15",
 ]
-# Generated answers call the Claude API. Only scripts/generate_answers.py imports the
-# SDK; scoring stored responses, the tests and CI do not need it.
+# Generated answers call the Claude API. Only scripts/generate_answers.py and the ask
+# service behind the API import the SDK; scoring stored responses, the tests and CI do
+# not need it.
 # Install with: python -m pip install -e ".[claude]"
 claude = [
     "anthropic>=2.17,<3",
 ]
+# The HTTP API (scripts/serve.py). Serving also needs the dense and claude extras:
+# python -m pip install -e ".[api,dense,claude]"
+# Both are before 1.0, where a minor release can change behaviour, so each range is
+# kept to one minor version.
+api = [
+    "fastapi>=0.168,<0.169",
+    "uvicorn>=0.56,<0.57",
+]
 dev = [
+    # FastAPI's test client, for the tests of the API, needs httpx2.
+    "httpx2>=2.16,<3",
     "pytest>=9",
     # Lint rules and formatter output change between ruff minor releases;
     # the upper bound keeps CI from failing on code that did not change.

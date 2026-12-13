@@ -22,6 +22,11 @@
 - One run on all 2,593 train questions with the chosen setting, compared with both floors; prediction committed before it.
   - Its first batch was refused because two questions on one paper are the same question, so they made the same request twice.
   - Fixed by sending a request once when two questions make the same one; nothing was charged.
+- The answer step merged as PR #36.
+- An API, `POST /ask` (FastAPI), on this computer only:
+  - It answers with the setting read from the records of the full train run; nothing is written a second time.
+  - Stored responses are reused at no cost. A new question is sent at standard prices, within a budget per server process, and its response is stored apart under `data/responses-ask/`. The requests of answer experiments are still sent only by `scripts/generate_answers.py`.
+  - Checked offline on 20 train questions and live on two new ones (`scripts/check_ask.py`).
 
 ## Findings
 
@@ -51,6 +56,8 @@
 - Sonnet 5.5 and Haiku 5.5 score 7.6 and 9.4 points less Answer-F1 than Opus. Most of the gap is yes/no questions, and both decline more. The rule fixed before the runs kept Opus; the saving would have been about $1 and $2 on the sample.
 - Sixty-four of 77 predictions across the seven Claude runs were right. The misses were mostly about where a gain would come from, and how close the smaller models would be.
 - The API cost about $26 for all the answer runs, $19.64 of it for the run on all of train ($0.0076 a question).
+- Asked offline through `POST /ask`, 20 train questions got exactly the recorded paragraphs, requests, answers, citations and outcomes, at no cost. Retrieval takes 1.00 s a question; reading a stored response, 0.0002 s.
+- Two new questions cost $0.0230 in all: one was answered with a citation and one declined, as expected. Asked again, both came from storage at no cost.
 
 ## Blockers
 
@@ -58,6 +65,6 @@
 
 ## Next
 
-- An API: `POST /ask`, answering with the chosen setting.
-- A pull request for the answer step.
+- A pull request for the API.
+- Week 5: PostgreSQL/pgvector storage, query logging, error handling.
 - Review the 30 answer-error labels (`experiments/2026-12-06_answers-opus-v1-sample/answer_error_labels.json`) and the 40 disagreement labels (`experiments/2026-11-17_dense-qwen3/disagreement_labels.json`).

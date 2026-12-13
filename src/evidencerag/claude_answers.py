@@ -8,9 +8,10 @@ schema (structured outputs) with three fields:
 - its answer.
 Labels are mapped back to paragraph IDs, and insufficient evidence is a refusal.
 
-Only scripts/generate_answers.py sends requests, and it stores the responses
-(evidencerag.responses). The answerer here only reads stored responses, so an
-evaluation costs nothing and gives the same answers every time. A reply that cannot
+scripts/generate_answers.py sends the requests of answer experiments, and the ask
+service behind the API (evidencerag.ask) those of new questions; both store the
+responses (evidencerag.responses). The answerer here only reads stored responses, so
+an evaluation costs nothing and gives the same answers every time. A reply that cannot
 be used is scored as a refusal and counted by kind. That covers a reply cut off at
 max_tokens, one declined by a safety classifier, one that does not parse, one that
 cites a label it was not given, and an empty answer.

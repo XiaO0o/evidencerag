@@ -1,0 +1,327 @@
+"""Check POST /ask against a recorded answer experiment, offline on its questions or live.
+
+Usage:
+    python scripts/check_ask.py experiments/<id>                # 20 train questions, offline
+    python scripts/check_ask.py experiments/<id> --live         # what the live check sends
+    python scripts/check_ask.py experiments/<id> --live --yes   # send it
+
+Both checks ask through the app (evidencerag.api), in this process, with the
+experiment's own retriever. Each writes a record to the experiment folder with IDs,
+outcomes, costs and times. The records hold no paper text and no answers, which can
+quote it.
+
+Offline (ask_check.json): 20 questions of the experiment, drawn with a fixed seed, are
+asked word for word about their papers, and the Claude API is never called. For each,
+the ten paragraphs must be the question's stored contexts (data/contexts/), the
+request the one recorded with its answer, and the answer, citations and outcome those
+recorded in data/experiments/<id>/predictions.jsonl, at no cost. Exits with an error if
+any differs.
+
+Live (ask_live_check.json): two questions written here about papers of train, neither
+a QASPER question of its paper. Each is asked twice, within a budget of $0.10. The
+first time it is sent to the Claude API at standard prices, and its response is stored
+under data/responses-ask/, not under data/responses/. The second time it must be
+answered from the store, the same, at no cost. Without --yes nothing is sent. The
+answers are printed, not recorded. Exits with an error if a check fails.
+
+Credentials come from `ant auth login` (or ANTHROPIC_API_KEY). Needs the api, dense and
+claude extras. Run from the repository root.
+"""
+
+import argparse
+import json
+import random
+import sys
+from collections import Counter
+from datetime import UTC, datetime
+from pathlib import Path
+
+from evidencerag import ask
+from evidencerag import claude_answers as claude
+from evidencerag import contexts as ctx
+from evidencerag import evaluation as ev
+from evidencerag.provenance import git_state
+from evidencerag.qasper_source import VERSION
+
+QUESTIONS = 20
+SEED = 0
+EQUAL = ("context", "request", "answer", "citations", "outcome")
+LIVE_BUDGET_USD = 0.10
+# The first is answered in its paper; the second is not.
+LIVE_QUESTIONS = (
+    ("1909.00694", "Which two encoders do the authors compare?"),
+    ("2003.07723", "Which GPU was used to train the models?"),
+)
+EXTRAS = 'python -m pip install -e ".[api,dense,claude]"'
+
+
+def now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def build(experiment: Path, processed: Path, budget_usd: float, offline: bool):
+    """The service and a client of the app around it, in this process."""
+    try:
+        from fastapi.testclient import TestClient
+
+        from evidencerag.api import create_app
+
+        service = ask.load_service(
+            experiment, processed, budget_usd=budget_usd, offline=offline
+        )
+    except ImportError as error:
+        sys.exit(f"{error}; install the extras: {EXTRAS}")
+    except (FileNotFoundError, ValueError) as error:
+        sys.exit(str(error))
+    return service, TestClient(create_app(service))
+
+
+def seconds(rows: list[dict], name: str) -> float | None:
+    values = [row[name] for row in rows if name in row]
+    return ev.mean(values) if values else None
+
+
+def check_offline(experiment: Path, processed: Path) -> bool:
+    experiment_id = experiment.resolve().name
+    predictions = Path("data/experiments") / experiment_id / "predictions.jsonl"
+    if not predictions.exists():
+        sys.exit(f"{predictions} not found; it is written when the run is recorded")
+    with predictions.open(encoding="utf-8") as f:
+        chosen = random.Random(SEED).sample([json.loads(line) for line in f], QUESTIONS)
+    service, client = build(experiment, processed, budget_usd=0, offline=True)
+    setting = service.setting
+    contexts, _ = ctx.load(setting.retrieval, "train")
+    questions = {
+        q["question_id"]: q
+        for q in ev.load_annotations(processed / "annotations-train.jsonl")
+    }
+
+    rows = []
+    for record in chosen:
+        question = questions[record["question_id"]]
+        reply = client.post(
+            "/ask",
+            json={"paper_id": question["paper_id"], "question": question["question"]},
+        )
+        row = {
+            "question_id": record["question_id"],
+            "paper_id": record["paper_id"],
+            "status": reply.status_code,
+        }
+        rows.append(row)
+        body = reply.json()
+        if reply.status_code != 200:
+            row["error"] = body["detail"]
+            continue
+        recorded = {
+            "context": contexts[record["question_id"]][: setting.k],
+            "request": record["generation"]["key"],
+            "answer": None if record["refused"] else record["answer"],
+            "citations": record["evidence"],
+            "outcome": record["generation"]["outcome"],
+        }
+        given = {
+            "context": body["context"],
+            "request": body["request_key"],
+            "answer": body["answer"],
+            "citations": [c["paragraph_id"] for c in body["citations"]],
+            "outcome": body["outcome"],
+        }
+        row |= {f"{name}_equal": given[name] == recorded[name] for name in EQUAL}
+        row |= {
+            name: body[name]
+            for name in (
+                "outcome",
+                "stored",
+                "cost_usd",
+                "retrieval_seconds",
+                "answer_seconds",
+            )
+        }
+
+    passed = all(
+        row["status"] == 200
+        and all(row[f"{name}_equal"] for name in EQUAL)
+        and row["stored"]
+        and row["cost_usd"] == 0
+        for row in rows
+    )
+    check = {
+        "experiment": experiment_id,
+        "checked_at": now(),
+        **git_state(),
+        "offline": True,
+        "questions": len(rows),
+        "seed": SEED,
+        "answered_200": sum(row["status"] == 200 for row in rows),
+        "equal": {
+            name: sum(row.get(f"{name}_equal", False) for row in rows) for name in EQUAL
+        },
+        "stored": sum(row.get("stored", False) for row in rows),
+        "cost_usd": sum(row.get("cost_usd", 0.0) for row in rows),
+        "outcomes": dict(
+            sorted(
+                Counter(row.get("outcome") for row in rows if "outcome" in row).items()
+            )
+        ),
+        "mean_seconds": {
+            "retrieval": seconds(rows, "retrieval_seconds"),
+            "answer": seconds(rows, "answer_seconds"),
+        },
+        "per_question": rows,
+        "passed": passed,
+    }
+    path = experiment / "ask_check.json"
+    path.write_text(json.dumps(check, indent=2) + "\n", encoding="utf-8")
+    print(
+        f"{experiment_id}: {check['answered_200']} of {len(rows)} train questions "
+        f"answered offline; equal to the record: "
+        + ", ".join(f"{name} {count}" for name, count in check["equal"].items())
+    )
+    print(f"  stored {check['stored']}, cost ${check['cost_usd']:.2f}")
+    if check["answered_200"]:
+        print(
+            f"  per question: {check['mean_seconds']['retrieval']:.2f} s retrieval, "
+            f"{check['mean_seconds']['answer']:.3f} s answer"
+        )
+    for row in rows:
+        if row["status"] != 200:
+            print(f"  {row['question_id']}: status {row['status']}: {row['error']}")
+    print(f"{'passed' if passed else 'FAILED'}; wrote {path}")
+    return passed
+
+
+def check_live(experiment: Path, processed: Path, send: bool) -> bool:
+    experiment_id = experiment.resolve().name
+    annotations = ev.load_annotations(processed / "annotations-train.jsonl")
+    train_papers = {q["paper_id"] for q in annotations}
+    for paper_id, question in LIVE_QUESTIONS:
+        if paper_id not in train_papers:
+            sys.exit(f"{paper_id} is not a paper of train")
+        if any(
+            q["paper_id"] == paper_id and q["question"] == question for q in annotations
+        ):
+            sys.exit(f"{question!r} is a QASPER question of {paper_id}")
+    print(
+        f"{experiment_id}: {len(LIVE_QUESTIONS)} questions, each asked twice; the "
+        f"first time sent at standard prices (about $0.015 each), within a budget of "
+        f"${LIVE_BUDGET_USD:.2f}"
+    )
+    for paper_id, question in LIVE_QUESTIONS:
+        print(f"  {paper_id}: {question}")
+    if not send:
+        print("Nothing sent. Add --yes to send them.")
+        return True
+
+    service, client = build(
+        experiment, processed, budget_usd=LIVE_BUDGET_USD, offline=False
+    )
+    rows = []
+    for paper_id, question in LIVE_QUESTIONS:
+        asked = [
+            client.post("/ask", json={"paper_id": paper_id, "question": question})
+            for _ in range(2)
+        ]
+        row = {
+            "paper_id": paper_id,
+            "question": question,
+            "status": [reply.status_code for reply in asked],
+        }
+        rows.append(row)
+        if any(reply.status_code != 200 for reply in asked):
+            row["errors"] = [reply.json().get("detail") for reply in asked]
+            print(f"  {paper_id}: status {row['status']}: {row['errors']}")
+            continue
+        first, second = (reply.json() for reply in asked)
+        key = first["request_key"]
+        entry = service.asked.get(key) or service.evaluation.get(key)
+        usage = claude.usage_of(entry["response"])
+        row |= {
+            "first": {
+                "stored": first["stored"],
+                "cost_usd": first["cost_usd"],
+                "outcome": first["outcome"],
+                "citations": [c["paragraph_id"] for c in first["citations"]],
+                "context": first["context"],
+                "request_key": key,
+                "retrieval_seconds": first["retrieval_seconds"],
+                "answer_seconds": first["answer_seconds"],
+            },
+            "tokens": {
+                "input": usage["input_tokens"],
+                "output": usage["output_tokens"],
+                "thinking": usage["thinking_tokens"],
+            },
+            "stored_apart": key in service.asked and key not in service.evaluation,
+            "second": {
+                "stored": second["stored"],
+                "cost_usd": second["cost_usd"],
+                "retrieval_seconds": second["retrieval_seconds"],
+                "answer_seconds": second["answer_seconds"],
+            },
+            "second_same": all(
+                first[name] == second[name]
+                for name in ("answer", "outcome", "citations", "context", "request_key")
+            ),
+        }
+        print(
+            f"  {paper_id}: {first['outcome']}, "
+            f"{'stored' if first['stored'] else 'sent'} for ${first['cost_usd']:.4f}; "
+            f"again: {'stored' if second['stored'] else 'sent'} for "
+            f"${second['cost_usd']:.4f}"
+        )
+        print(f"    answer (not recorded): {first['answer']}")
+        print(f"    cites {row['first']['citations']}")
+
+    passed = all(
+        row["status"] == [200, 200]
+        and row["stored_apart"]
+        and row["second"]["stored"]
+        and row["second"]["cost_usd"] == 0
+        and row["second_same"]
+        for row in rows
+    )
+    check = {
+        "experiment": experiment_id,
+        "checked_at": now(),
+        **git_state(),
+        "budget_usd": LIVE_BUDGET_USD,
+        "prices_checked": claude.PRICES_CHECKED,
+        "sent": sum(not row["first"]["stored"] for row in rows if "first" in row),
+        "cost_usd": sum(row["first"]["cost_usd"] for row in rows if "first" in row),
+        "spent_usd": service.spent_usd,
+        "questions": rows,
+        "passed": passed,
+    }
+    path = experiment / "ask_live_check.json"
+    path.write_text(json.dumps(check, indent=2) + "\n", encoding="utf-8")
+    print(
+        f"sent {check['sent']} for ${check['cost_usd']:.4f}; "
+        f"{'passed' if passed else 'FAILED'}; wrote {path}"
+    )
+    return passed
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("experiment", type=Path, help="a recorded answer experiment")
+    parser.add_argument(
+        "--live", action="store_true", help="the live check, with the Claude API"
+    )
+    parser.add_argument("--yes", action="store_true", help="send the live questions")
+    parser.add_argument(
+        "--processed", type=Path, default=Path("data/processed") / f"qasper-v{VERSION}"
+    )
+    args = parser.parse_args()
+    if args.yes and not args.live:
+        sys.exit("--yes sends the live questions; add --live")
+    if args.live:
+        passed = check_live(args.experiment, args.processed, args.yes)
+    else:
+        passed = check_offline(args.experiment, args.processed)
+    if not passed:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

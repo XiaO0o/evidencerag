@@ -5,9 +5,11 @@ data/responses/, in a file named by the request's key: the SHA-256 of the reques
 together with a repeat number, so that the same request can be sent again on purpose
 (to measure how much answers vary) without replacing the first response.
 
-Nothing here calls the API: scripts/generate_answers.py sends the requests and stores
-the responses, and answer experiments only read them. A stored response is never
-replaced. The files hold paper text, so they are not committed.
+Nothing here calls the API. scripts/generate_answers.py sends the requests of answer
+experiments and stores their responses, and the experiments only read them. The ask
+service behind the API (evidencerag.ask) reads them too, and stores the responses to
+new questions in a store of their own, under data/responses-ask/. A stored response is
+never replaced. The files hold paper text, so they are not committed.
 """
 
 import hashlib
