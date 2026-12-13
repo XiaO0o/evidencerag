@@ -6,9 +6,10 @@ Usage:
     python scripts/check_ask.py experiments/<id> --live --yes   # send it
 
 Both checks ask through the app (evidencerag.api), in this process, with the
-experiment's own retriever. Each writes a record to the experiment folder with IDs,
-outcomes, costs and times. The records hold no paper text and no answers, which can
-quote it.
+experiment's own retriever, over the papers and vectors in PostgreSQL (loaded by
+scripts/load_db.py; --database-url, else DATABASE_URL, else the local server). Each
+writes a record to the experiment folder with IDs, outcomes, costs and times, and what
+the database holds. The records hold no paper text and no answers, which can quote it.
 
 Offline (ask_check.json): 20 questions of the experiment, drawn with a fixed seed, are
 asked word for word about their papers, and the Claude API is never called. For each,
@@ -24,8 +25,8 @@ under data/responses-ask/, not under data/responses/. The second time it must be
 answered from the store, the same, at no cost. Without --yes nothing is sent. The
 answers are printed, not recorded. Exits with an error if a check fails.
 
-Credentials come from `ant auth login` (or ANTHROPIC_API_KEY). Needs the api, dense and
-claude extras. Run from the repository root.
+Credentials come from `ant auth login` (or ANTHROPIC_API_KEY). Needs the api, db, dense
+and claude extras. Run from the repository root.
 """
 
 import argparse
@@ -52,26 +53,30 @@ LIVE_QUESTIONS = (
     ("1909.00694", "Which two encoders do the authors compare?"),
     ("2003.07723", "Which GPU was used to train the models?"),
 )
-EXTRAS = 'python -m pip install -e ".[api,dense,claude]"'
+EXTRAS = 'python -m pip install -e ".[api,db,dense,claude]"'
 
 
 def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-def build(experiment: Path, processed: Path, budget_usd: float, offline: bool):
+def build(experiment: Path, database_url: str | None, budget_usd: float, offline: bool):
     """The service and a client of the app around it, in this process."""
     try:
         from fastapi.testclient import TestClient
 
+        from evidencerag import database as db
         from evidencerag.api import create_app
 
         service = ask.load_service(
-            experiment, processed, budget_usd=budget_usd, offline=offline
+            experiment,
+            database_url=db.database_url(database_url),
+            budget_usd=budget_usd,
+            offline=offline,
         )
     except ImportError as error:
         sys.exit(f"{error}; install the extras: {EXTRAS}")
-    except (FileNotFoundError, ValueError) as error:
+    except (FileNotFoundError, ValueError, db.DatabaseError) as error:
         sys.exit(str(error))
     return service, TestClient(create_app(service))
 
@@ -81,14 +86,14 @@ def seconds(rows: list[dict], name: str) -> float | None:
     return ev.mean(values) if values else None
 
 
-def check_offline(experiment: Path, processed: Path) -> bool:
+def check_offline(experiment: Path, processed: Path, database_url: str | None) -> bool:
     experiment_id = experiment.resolve().name
     predictions = Path("data/experiments") / experiment_id / "predictions.jsonl"
     if not predictions.exists():
         sys.exit(f"{predictions} not found; it is written when the run is recorded")
     with predictions.open(encoding="utf-8") as f:
         chosen = random.Random(SEED).sample([json.loads(line) for line in f], QUESTIONS)
-    service, client = build(experiment, processed, budget_usd=0, offline=True)
+    service, client = build(experiment, database_url, budget_usd=0, offline=True)
     setting = service.setting
     contexts, _ = ctx.load(setting.retrieval, "train")
     questions = {
@@ -150,6 +155,7 @@ def check_offline(experiment: Path, processed: Path) -> bool:
         "experiment": experiment_id,
         "checked_at": now(),
         **git_state(),
+        "database": service.database.describe(),
         "offline": True,
         "questions": len(rows),
         "seed": SEED,
@@ -191,7 +197,9 @@ def check_offline(experiment: Path, processed: Path) -> bool:
     return passed
 
 
-def check_live(experiment: Path, processed: Path, send: bool) -> bool:
+def check_live(
+    experiment: Path, processed: Path, database_url: str | None, send: bool
+) -> bool:
     experiment_id = experiment.resolve().name
     annotations = ev.load_annotations(processed / "annotations-train.jsonl")
     train_papers = {q["paper_id"] for q in annotations}
@@ -214,7 +222,7 @@ def check_live(experiment: Path, processed: Path, send: bool) -> bool:
         return True
 
     service, client = build(
-        experiment, processed, budget_usd=LIVE_BUDGET_USD, offline=False
+        experiment, database_url, budget_usd=LIVE_BUDGET_USD, offline=False
     )
     rows = []
     for paper_id, question in LIVE_QUESTIONS:
@@ -285,6 +293,7 @@ def check_live(experiment: Path, processed: Path, send: bool) -> bool:
         "experiment": experiment_id,
         "checked_at": now(),
         **git_state(),
+        "database": service.database.describe(),
         "budget_usd": LIVE_BUDGET_USD,
         "prices_checked": claude.PRICES_CHECKED,
         "sent": sum(not row["first"]["stored"] for row in rows if "first" in row),
@@ -312,13 +321,16 @@ def main() -> None:
     parser.add_argument(
         "--processed", type=Path, default=Path("data/processed") / f"qasper-v{VERSION}"
     )
+    parser.add_argument("--database-url", help="default: DATABASE_URL, else local")
     args = parser.parse_args()
     if args.yes and not args.live:
         sys.exit("--yes sends the live questions; add --live")
     if args.live:
-        passed = check_live(args.experiment, args.processed, args.yes)
+        passed = check_live(
+            args.experiment, args.processed, args.database_url, args.yes
+        )
     else:
-        passed = check_offline(args.experiment, args.processed)
+        passed = check_offline(args.experiment, args.processed, args.database_url)
     if not passed:
         sys.exit(1)
 

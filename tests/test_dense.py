@@ -189,3 +189,52 @@ def test_make_retriever_needs_the_model_revision(fake_backend):
 def test_changed_options_for_dense():
     config = {"method": "dense", **SETTINGS, "device": "mps", "rank_abstract": False}
     assert changed_options(config) == {"device": "mps", "rank_abstract": False}
+
+
+def test_the_file_store_scores_by_inner_product(units, fake_backend):
+    query = FakeEncoder().encode_query("seed lexicon")
+    scores = fake_backend.store.scores(units, query)
+    assert scores == [float(s) for s in fake_backend.store.vectors(units) @ query]
+    assert all(type(score) is float for score in scores)
+
+
+def test_use_stores_gives_later_backends_another_store(monkeypatch):
+    marker = object()
+    monkeypatch.setattr(dense, "SentenceTransformerEncoder", lambda s: FakeEncoder())
+    monkeypatch.setattr(dense, "_store_for", dense.file_store)
+    monkeypatch.setattr(dense, "_BACKENDS", {"loaded before": "with the old store"})
+    dense.use_stores(lambda settings: marker)
+    assert dense._BACKENDS == {}  # none keeps the old store
+    settings = dense.Settings(**SETTINGS, device="cpu", dtype="float32")
+    assert dense.get_backend(settings).store is marker
+
+
+def test_dense_retrieval_ranks_from_the_database_as_from_the_files(
+    db,
+    loaded_database,
+    database_files,
+    made_up_corpus,
+    made_up_encoder,
+    served_dense,
+    served_store,
+    monkeypatch,
+):
+    monkeypatch.setattr(dense, "SentenceTransformerEncoder", lambda s: made_up_encoder)
+    monkeypatch.setattr(dense, "EMBEDDINGS_DIR", database_files["train"].store.parent)
+    monkeypatch.setattr(dense, "_store_for", dense.file_store)
+    monkeypatch.setattr(dense, "_BACKENDS", {})
+    question = "How many words has the seed lexicon?"
+    paper = made_up_corpus["train"][:4]
+    from_files = make_retriever(served_dense)(paper, question, top_k=10)
+
+    store = db.VectorStore(loaded_database, served_store)
+    dense.use_stores(lambda settings: store)
+    units = db.Papers(loaded_database)["a"]
+    from_database = make_retriever(served_dense)(units, question, top_k=10)
+    assert [r["paragraph_id"] for r in from_database] == [
+        r["paragraph_id"] for r in from_files
+    ]
+    assert "a:abs" not in [r["paragraph_id"] for r in from_database]
+    assert np.allclose(
+        [r["score"] for r in from_database], [r["score"] for r in from_files], atol=1e-6
+    )

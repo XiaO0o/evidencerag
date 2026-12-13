@@ -10,7 +10,9 @@ The retriever ranks the paper's units for the question, and the first k are give
 Claude with the paper's abstract (evidencerag.claude_answers). The answer and the
 paragraphs it cites are then read from the response.
 
-The papers are those of train and dev; the test split is not loaded.
+The papers are those of train and dev, read from PostgreSQL (evidencerag.database), and
+pgvector scores their paragraph vectors; the test split is not loaded. The experiments
+read the same paragraphs and vectors from files.
 
 A request whose response is stored costs nothing. The evaluation responses
 (data/responses/) are looked up first, then those of questions asked here before
@@ -25,18 +27,18 @@ are answered one at a time.
 import json
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 from evidencerag import answer_runs as runs
 from evidencerag import claude_answers as claude
+from evidencerag import dense
 from evidencerag.qasper_process import abstract_id
 from evidencerag.responses import RESPONSES_DIR, ResponseStore, request_key
-from evidencerag.retrieval import load_corpus, make_retriever
+from evidencerag.retrieval import dense_stores, make_retriever
 
 ASK_RESPONSES_DIR = Path("data/responses-ask")
-SPLITS = ("train", "dev")
 MAX_QUESTION_CHARS = 1000
 
 # Sends a request to the Claude API and returns the response as it is stored.
@@ -113,19 +115,6 @@ def load_setting(experiment: Path) -> Setting:
     )
 
 
-def load_papers(processed: Path) -> dict[str, list[dict]]:
-    """{paper ID: units in file order} for every paper of train and dev."""
-    papers: dict[str, list[dict]] = {}
-    for split in SPLITS:
-        path = processed / f"corpus-{split}.jsonl"
-        if not path.exists():
-            raise FileNotFoundError(
-                f"{path} not found; run scripts/process_qasper.py first"
-            )
-        papers |= load_corpus(path)
-    return papers
-
-
 def check_question(question: str) -> None:
     """Refuse an empty question, or one longer than MAX_QUESTION_CHARS.
 
@@ -170,23 +159,28 @@ def claude_sender() -> Send:
 class AskService:
     """Answers questions about the papers with one setting, within a budget.
 
+    `papers` gives a paper's units in corpus order (database.Papers for the API).
     `send` is None when the service is offline. `spent_usd` is what the service has
-    spent on new requests since it was built.
+    spent on new requests since it was built. `database`, when given, is where the
+    papers come from (database.Database).
     """
 
     def __init__(
         self,
         setting: Setting,
-        papers: dict[str, list[dict]],
+        papers: Mapping[str, list[dict]],
         retriever: Callable[..., list[dict]],
         evaluation: ResponseStore,
         asked: ResponseStore,
         send: Send | None,
         budget_usd: float,
+        *,
+        database=None,
     ):
         check_budget(budget_usd)
         self.setting = setting
         self.papers = papers
+        self.database = database
         self.retriever = retriever
         self.evaluation = evaluation
         self.asked = asked
@@ -270,8 +264,8 @@ class AskService:
 
 def load_service(
     experiment: Path,
-    processed: Path,
     *,
+    database_url: str,
     budget_usd: float,
     offline: bool,
     responses: Path = RESPONSES_DIR,
@@ -279,14 +273,22 @@ def load_service(
 ) -> AskService:
     """The service for a recorded experiment, with the retriever's models loaded.
 
-    Online, it needs the Anthropic SDK (the claude extra); the retriever of the
-    recorded setting needs PyTorch (the dense extra). Everything is checked before the
-    models are loaded.
+    The papers and paragraph vectors come from the database at `database_url`, loaded
+    by scripts/load_db.py (the db extra). Online, it needs the Anthropic SDK (the
+    claude extra); the retriever of the recorded setting needs PyTorch (the dense
+    extra). Everything is checked before the models are loaded.
     """
+    from evidencerag import database as db
+
     check_budget(budget_usd)
     setting = load_setting(experiment)
-    papers = load_papers(processed)
+    data = db.Database(database_url)
+    papers = db.Papers(data)
+    stores = {
+        name: db.VectorStore(data, name) for name in dense_stores(setting.retriever)
+    }
     send = None if offline else claude_sender()
+    dense.use_stores(lambda settings: stores[settings.store_name()])
     return AskService(
         setting,
         papers,
@@ -295,4 +297,5 @@ def load_service(
         ResponseStore(ask_responses),
         send,
         budget_usd,
+        database=data,
     )
