@@ -5,12 +5,14 @@ Usage:
     python scripts/generate_answers.py experiments/<id> --yes                # send as a batch
     python scripts/generate_answers.py experiments/<id> --pilot 20 --direct --yes
 
-This is the only script that calls the Claude API. It builds each question's request
-exactly as scripts/evaluate_answers.py will look it up (evidencerag.answer_runs,
-evidencerag.claude_answers). It skips requests whose response is already stored under
-data/responses/ (evidencerag.responses). When two questions make the same request, such
-as one question asked twice about the same paper, it sends the request once and both
-read its response.
+This is the only script that sends the requests of answer experiments to the Claude
+API; the API's ask service (evidencerag.ask) sends only those of new questions, within
+a budget. It builds each question's request exactly as scripts/evaluate_answers.py
+will look it up (evidencerag.answer_runs, evidencerag.claude_answers). It skips
+requests whose response is already stored under data/responses/
+(evidencerag.responses). When two questions make the same request, such as one
+question asked twice about the same paper, it sends the request once and both read its
+response.
 
 Before sending anything, it estimates the cost of the rest:
 - input tokens from the API's free token counting on up to 20 of the requests, scaled
