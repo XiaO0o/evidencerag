@@ -246,7 +246,21 @@ def test_estimate_interval_contains_the_estimate_and_is_repeatable():
     for value in first.values():
         low, high = value["ci95"]
         assert low <= value["estimate"] <= high
-    assert first["w"] == {"estimate": 0, "ci95": [0, 0]}  # never labelled
+    # Never labelled: resampling would give [0, 0], so each group's bound is weighted.
+    assert first["w"]["estimate"] == 0
+    assert first["w"]["ci95"] == [
+        0,
+        pytest.approx(
+            50 / 130 * ea.none_found_bound(5) + 80 / 130 * ea.none_found_bound(3)
+        ),
+    ]
+
+
+def test_none_found_bound_is_where_finding_none_has_a_five_percent_chance():
+    for n in (1, 20, 30, 300):
+        assert (1 - ea.none_found_bound(n)) ** n == pytest.approx(0.05)
+    assert ea.none_found_bound(30) == pytest.approx(0.0950, abs=1e-4)
+    assert ea.none_found_bound(300) == pytest.approx(3 / 300, rel=0.01)
 
 
 def test_improved_counts_never_returned_as_worst():

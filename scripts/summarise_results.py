@@ -4,7 +4,7 @@ Usage:
     python scripts/summarise_results.py [--experiments experiments] [--out docs/results.md]
 
 Reads config.json, results.json and run.json of each experiment folder, and
-official_check.json where there is one. Folders that have no results.json yet are
+official_check.json and comparison_by_group.json where there are. Folders that have no results.json yet are
 skipped. Retrieval experiments come first, train before dev, then answer experiments.
 """
 
@@ -22,6 +22,13 @@ ANSWER_TYPES = {
     "abstractive": "Abstractive",
     "boolean": "Yes/no",
     "none": "Unanswerable",
+}
+QUESTION_GROUPS = {
+    "evidence_in_context": "Answerable, evidence given",
+    "evidence_not_in_context": "Answerable, evidence not given",
+    "no_text_evidence": "Answerable, no text evidence",
+    "unanswerable": "Unanswerable",
+    "disputed": "Disputed",
 }
 
 
@@ -73,13 +80,16 @@ def load(folder: Path) -> dict:
     def read(name: str) -> dict:
         return json.loads((folder / name).read_text(encoding="utf-8"))
 
-    check = folder / "official_check.json"
+    def optional(name: str) -> dict | None:
+        return read(name) if (folder / name).exists() else None
+
     return {
         "id": folder.name,
         "config": read("config.json"),
         "results": read("results.json"),
         "run": read("run.json"),
-        "official_check": read(check.name) if check.exists() else None,
+        "official_check": optional("official_check.json"),
+        "by_group": optional("comparison_by_group.json"),
     }
 
 
@@ -329,7 +339,14 @@ def render_retrieval(experiments: list[dict], link_prefix: str) -> list[str]:
 
 
 def answerer_name(answerer: dict) -> str:
-    """The answerer's method, with its parameters if it has any."""
+    """The answerer's method, with its parameters if it has any.
+
+    For Claude: the model and prompt version, and the repeat number after the first.
+    """
+    if answerer["method"] == "claude":
+        name = f"{answerer['model']}, prompt {answerer['prompt']}"
+        repeat = answerer.get("repeat", 1)
+        return name if repeat == 1 else f"{name}, repeat {repeat}"
     parameters = {k: v for k, v in answerer.items() if k != "method"}
     if not parameters:
         return answerer["method"]
@@ -337,8 +354,30 @@ def answerer_name(answerer: dict) -> str:
     return f"{answerer['method']} ({listed})"
 
 
+def context_name(contexts: dict) -> str:
+    name = f"first {contexts['k']} of {contexts['retrieval']}"
+    return (
+        f"{name}, annotated evidence first" if contexts.get("annotated_first") else name
+    )
+
+
+def questions_cell(experiment: dict) -> str:
+    total = f"{experiment['results']['questions']['total']:,}"
+    sample = experiment["config"].get("sample")
+    return total if sample is None else f"{total} (sample {sample})"
+
+
 def number(value: float | None) -> str:
     return "n/a" if value is None else f"{value:.1f}"
+
+
+def change(group: dict, metric: str) -> str:
+    """A group's mean in the compared run and in this one, then the paired difference."""
+    values = group["values"][metric]
+    return (
+        f"{pct(values['baseline'])} → {pct(values['here'])}, "
+        f"{difference(group['metrics'][metric])}"
+    )
 
 
 def refused_share(group: dict) -> str:
@@ -364,9 +403,9 @@ def render_answers(experiments: list[dict], link_prefix: str) -> list[str]:
             [
                 f"[{e['id']}]({link_prefix}{e['id']}/)",
                 answerer_name(config["answerer"]),
-                f"first {config['contexts']['k']} of {config['contexts']['retrieval']}",
+                context_name(config["contexts"]),
                 r["split"],
-                f"{r['questions']['total']:,}",
+                questions_cell(e),
                 with_interval(r["metrics"]["answer_f1"]),
                 with_interval(r["metrics"]["evidence_f1"]),
                 "not run"
@@ -419,6 +458,49 @@ def render_answers(experiments: list[dict], link_prefix: str) -> list[str]:
                 "Evidence-F1 difference",
                 "Higher",
                 "Lower",
+            ],
+            rows,
+        )
+
+    grouped = [e for e in experiments if e["by_group"]]
+    if grouped:
+        out += [
+            "### Paired comparisons by group",
+            "",
+            "The comparisons above within the groups of the compared run's questions, so that a question stays in one group: answerable ones by whether that run's answerer was given an annotated evidence paragraph, then unanswerable and disputed ones. Each score is the group's mean in the compared run and in this one, then the paired difference with its 95% interval. Same paragraphs counts the questions both runs gave the same paragraphs in the same order. Adds is what the group contributes to the difference over all questions, in points; the contributions of the groups sum to it. Written to `comparison_by_group.json` by `scripts/compare_answer_groups.py`.",
+            "",
+        ]
+        rows = []
+        for e in grouped:
+            for name, label in QUESTION_GROUPS.items():
+                group = e["by_group"]["groups"][name]
+                if not group["questions"]:
+                    continue
+                rows.append(
+                    [
+                        e["id"],
+                        e["by_group"]["compared_with"],
+                        label,
+                        f"{group['questions']:,}",
+                        f"{group['same_context']:,}",
+                        change(group, "answer_f1"),
+                        change(group, "evidence_f1"),
+                        " / ".join(
+                            signed(group["contribution"][metric])
+                            for metric in ("answer_f1", "evidence_f1")
+                        ),
+                    ]
+                )
+        out += table(
+            [
+                "Experiment",
+                "Compared with",
+                "Group in the compared run",
+                "Questions",
+                "Same paragraphs",
+                "Answer-F1",
+                "Evidence-F1",
+                "Adds (Answer-F1 / Evidence-F1)",
             ],
             rows,
         )
@@ -480,7 +562,13 @@ def render_answers(experiments: list[dict], link_prefix: str) -> list[str]:
         )
     out += table(["Experiment", *ANSWER_TYPES.values()], rows)
 
+    generated = [e for e in experiments if "generation" in e["results"]]
     out += ["### What is answered", ""]
+    if generated:
+        out += [
+            "Generated answers are read from stored responses, so their time per question is not shown.",
+            "",
+        ]
     rows = []
     for e in experiments:
         answered = e["results"]["answered"]
@@ -490,7 +578,9 @@ def render_answers(experiments: list[dict], link_prefix: str) -> list[str]:
                 pct(answered["share"]),
                 number(answered["mean_answer_words"]),
                 number(answered["mean_cited_paragraphs"]),
-                f"{e['run']['answer_ms_per_question']['mean']:.2f}",
+                "stored"
+                if "generation" in e["results"]
+                else f"{e['run']['answer_ms_per_question']['mean']:.2f}",
             ]
         )
     out += table(
@@ -500,6 +590,56 @@ def render_answers(experiments: list[dict], link_prefix: str) -> list[str]:
             "Mean words per answer",
             "Mean paragraphs cited",
             "Mean ms per question",
+        ],
+        rows,
+    )
+    if generated:
+        out += render_generation(generated)
+    return out
+
+
+def render_generation(experiments: list[dict]) -> list[str]:
+    """Outcomes, tokens and cost of the experiments whose answers Claude generated."""
+    out = [
+        "### Generated answers",
+        "",
+        "Unusable replies (cut off, declined by a safety classifier, not in the schema, citing a label that was not given, or empty) are scored as refusals. Tokens are per question, thinking included in output. The cost is that of the stored responses at the prices recorded in `results.json`.",
+        "",
+    ]
+    rows = []
+    for e in experiments:
+        g, answerer = e["results"]["generation"], e["config"]["answerer"]
+        per_question = g["tokens"]["per_question"]
+        thinking = per_question["thinking_tokens"]
+        rows.append(
+            [
+                e["id"],
+                answerer["model"],
+                answerer["effort"],
+                answerer["prompt"],
+                f"{g['outcomes']['answered']:,}",
+                f"{g['outcomes']['answered_uncited']:,}",
+                f"{g['outcomes']['declined']:,}",
+                f"{g['failures']['count']:,} ({pct(g['failures']['share'])}%)",
+                f"{per_question['input_tokens']:,.0f}",
+                f"{per_question['output_tokens']:,.0f}"
+                + ("" if thinking is None else f" ({thinking:,.0f})"),
+                f"${g['cost_usd']:.2f}",
+            ]
+        )
+    out += table(
+        [
+            "Experiment",
+            "Model",
+            "Effort",
+            "Prompt",
+            "Answered, cited",
+            "Answered, uncited",
+            "Declined",
+            "Unusable",
+            "Input tokens",
+            "Output tokens (thinking)",
+            "Cost",
         ],
         rows,
     )

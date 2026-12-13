@@ -37,6 +37,8 @@ CONTEXT_GROUPS = {
     "evidence_not_in_context": False,
     "no_text_evidence": None,
 }
+# Every question in one group: answerable ones by the evidence given, then the others.
+QUESTION_GROUPS = (*CONTEXT_GROUPS, "unanswerable", "disputed")
 _PUNCTUATION = set(string.punctuation)
 _ARTICLES = re.compile(r"\b(a|an|the)\b")
 
@@ -267,3 +269,59 @@ def compare(records: list[dict], baseline: list[dict], samples: int, seed: int) 
             "answered_in_both": sum(not old and not new for old, new in refused),
         },
     }
+
+
+def question_group_given(record: dict) -> str:
+    """The group of a scored question in QUESTION_GROUPS: its kind and, if answerable,
+    whether annotated evidence was among the paragraphs its answerer was given."""
+    if record["group"] != "answerable":
+        return record["group"]
+    flag = record["evidence_in_context"]
+    return next(name for name, value in CONTEXT_GROUPS.items() if value is flag)
+
+
+def compare_by_group(
+    records: list[dict], baseline: list[dict], samples: int, seed: int
+) -> dict:
+    """`compare` within each group of the baseline's questions (QUESTION_GROUPS).
+
+    The groups are those of the baseline, the run compared with, so that a question
+    stays in one group whatever this run was given. Each group also holds the mean
+    scores of both runs, how many of its questions both runs gave the same paragraphs
+    in the same order, and its contribution: the points it adds to the difference over
+    all questions. The contributions of the groups sum to that difference. A group
+    without questions holds only its count.
+    """
+    if [r["question_id"] for r in records] != [r["question_id"] for r in baseline]:
+        raise ValueError("the two runs must score the same questions in the same order")
+    found = {}
+    for name in QUESTION_GROUPS:
+        pairs = [
+            (new, old)
+            for new, old in zip(records, baseline, strict=True)
+            if question_group_given(old) == name
+        ]
+        if not pairs:
+            found[name] = {"questions": 0}
+            continue
+        here, there = [new for new, _ in pairs], [old for _, old in pairs]
+        compared = compare(here, there, samples, seed)
+        found[name] = {
+            "questions": len(pairs),
+            "same_context": sum(new["context"] == old["context"] for new, old in pairs),
+            "values": {
+                metric: {
+                    "baseline": ev.mean([r["scores"][metric] for r in there]),
+                    "here": ev.mean([r["scores"][metric] for r in here]),
+                }
+                for metric in METRICS
+            },
+            **compared,
+            "contribution": {
+                metric: compared["metrics"][metric]["difference"]
+                * len(pairs)
+                / len(records)
+                for metric in METRICS
+            },
+        }
+    return found

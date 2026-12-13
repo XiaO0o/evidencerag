@@ -1,0 +1,23 @@
+{
+  "description": "Claude Haiku 5.5 answers the development sample exactly as Opus 5.5 did in the ten-paragraph experiment: the first ten paragraphs of the reranker's ranking, prompt v1, effort medium. Only the model differs. Compared with that run on the same questions (compare_with), it shows what the cheapest model costs in Answer-F1 and Evidence-F1; Haiku's prices are a fortieth of Opus's.",
+  "prediction": "Against the Opus ten-paragraph run on the same questions (compare_with), Answer-F1 is lower by 1 to 10 points (between 39% and 48%; Opus 49.0%) and Evidence-F1 by 2 to 15 points (between 40% and 53%; Opus 55.1%), both with paired intervals that exclude zero. Claude declines between 25 and 55 questions (32 with Opus). Unusable replies below 1%. Exactly the 946,573 input tokens of the Opus run, as the free token counts were the same for the three models request by request, and 100 to 800 output tokens a question with thinking, since the model page says Haiku 5.5 thinks even when told to answer directly: $0.05 to $0.11. The official evaluator, given the sample's papers, gives the same Answer-F1 and Evidence-F1. With the Sonnet run, the rule set before both runs picks Sonnet or keeps Opus; it does not pick Haiku.",
+  "split": "train",
+  "sample": "train-100-papers",
+  "contexts": {
+    "retrieval": "2026-12-05_rerank-qwen3",
+    "k": 10
+  },
+  "answerer": {
+    "method": "claude",
+    "model": "claude-haiku-5-5",
+    "effort": "medium",
+    "prompt": "v1",
+    "max_tokens": 16000
+  },
+  "compare_with": "2026-12-06_answers-opus-v1-k10-sample",
+  "budget_usd": 0.5,
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  }
+}

@@ -9,7 +9,11 @@ experiment's data/experiments/<id>/official_predictions.jsonl and the released s
 file. Its Answer F1, Evidence F1 and Answer F1 by type are compared with the
 experiment's results.json, and both sets of numbers are written to official_check.json
 in the experiment folder. Exits with an error if a number differs by more than 1e-9.
-Run from the repository root.
+
+The official evaluator scores every question of the file it is given, and a question
+without a prediction scores 0. For an experiment on a sample of papers it is therefore
+given a copy of the released file that holds only those papers
+(data/experiments/<id>/official_gold.json). Run from the repository root.
 """
 
 import argparse
@@ -20,6 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from evidencerag import evaluation as ev
+from evidencerag import samples
 from evidencerag.qasper_source import ARCHIVES, VERSION, verify
 
 RAW_DIR = Path("data/raw") / f"qasper-v{VERSION}"
@@ -64,6 +69,15 @@ def main() -> None:
     for path in (evaluator, gold):
         # Only the file whose content was recorded and read is run.
         verify(path, recorded_digest(path.name))
+    config = json.loads((args.experiment / "config.json").read_text(encoding="utf-8"))
+    if "sample" in config:
+        sample = samples.load(config["sample"])
+        released = json.loads(gold.read_text(encoding="utf-8"))
+        gold = predictions.parent / "official_gold.json"
+        gold.write_text(
+            json.dumps({paper: released[paper] for paper in sample["paper_ids"]}),
+            encoding="utf-8",
+        )
 
     arguments = [
         evaluator.as_posix(),

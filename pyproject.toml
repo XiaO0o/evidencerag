@@ -21,6 +21,12 @@ dense = [
     "sentence-transformers>=6.3,<6.4",
     "torch>=2.15",
 ]
+# Generated answers call the Claude API. Only scripts/generate_answers.py imports the
+# SDK; scoring stored responses, the tests and CI do not need it.
+# Install with: python -m pip install -e ".[claude]"
+claude = [
+    "anthropic>=2.17,<3",
+]
 dev = [
     "pytest>=9",
     # Lint rules and formatter output change between ruff minor releases;

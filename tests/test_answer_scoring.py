@@ -305,3 +305,55 @@ def test_compare_pairs_the_same_questions():
 def test_compare_refuses_different_questions():
     with pytest.raises(ValueError):
         sc.compare(RECORDS, RECORDS[::-1], samples=10, seed=0)
+
+
+def test_question_group_given():
+    assert [sc.question_group_given(r) for r in RECORDS] == [
+        "unanswerable",
+        "evidence_in_context",
+        "evidence_not_in_context",
+        "disputed",
+    ]
+    no_text = record(
+        "q5", "p3", "answerable", False, 0.0, 1.0, evidence_in_context=None
+    )
+    assert sc.question_group_given(no_text) == "no_text_evidence"
+
+
+def test_compare_by_group_uses_the_groups_of_the_baseline():
+    baseline = [r | {"context": ["a"]} for r in RECORDS]
+    # q3 now gets the evidence and answers; in its own record it would be in another
+    # group, but it stays in the group the baseline gave it.
+    here = [dict(r) for r in baseline]
+    here[2] = here[2] | {
+        "context": ["b"],
+        "evidence_in_context": True,
+        "refused": False,
+        "scores": {"answer_f1": 0.8, "evidence_f1": 1.0},
+    }
+    groups = sc.compare_by_group(here, baseline, samples=50, seed=0)
+
+    assert list(groups) == list(sc.QUESTION_GROUPS)
+    assert groups["no_text_evidence"] == {"questions": 0}
+    gained = groups["evidence_not_in_context"]
+    assert gained["questions"] == 1
+    assert gained["same_context"] == 0
+    assert gained["values"]["answer_f1"] == {"baseline": 0.0, "here": 0.8}
+    assert gained["metrics"]["answer_f1"]["difference"] == pytest.approx(0.8)
+    assert gained["refusal_changes"]["refused_only_in_baseline"] == 1
+    assert gained["contribution"]["answer_f1"] == pytest.approx(0.2)
+    unchanged = groups["evidence_in_context"]
+    assert unchanged["same_context"] == 1
+    assert unchanged["metrics"]["answer_f1"] == {"difference": 0.0, "ci95": [0.0, 0.0]}
+    # The contributions sum to the difference over all questions.
+    overall = sc.compare(here, baseline, samples=50, seed=0)["metrics"]
+    for metric in sc.METRICS:
+        total = sum(
+            g["contribution"][metric] for g in groups.values() if g["questions"]
+        )
+        assert total == pytest.approx(overall[metric]["difference"])
+
+
+def test_compare_by_group_refuses_different_questions():
+    with pytest.raises(ValueError):
+        sc.compare_by_group(RECORDS, RECORDS[::-1], samples=10, seed=0)

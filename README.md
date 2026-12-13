@@ -4,7 +4,7 @@ Question answering over English scientific papers, with citations that can be ch
 
 **Goal.** A user picks one paper from a fixed corpus and asks a question about it. The system retrieves the relevant paragraphs from that paper, generates an answer grounded in them, cites the paragraphs it used, and says so when the evidence is insufficient. Retrieval and answers are evaluated against the human annotations in [QASPER](https://arxiv.org/abs/2105.03011).
 
-> **Status: work in progress, week 4 of 8.** Only the rows marked *Implemented* below exist in this repository. The results so far are retrieval results on the training and dev splits, and two answer floors that need no model, on the training split. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
+> **Status: work in progress, week 4 of 8.** Only the rows marked *Implemented* below exist in this repository. The results so far are retrieval results on the training and dev splits, and answers on the training split: Claude Opus 5.5 with citations and refusals, and two floors that need no model. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
 
 ## Status
 
@@ -23,7 +23,8 @@ Question answering over English scientific papers, with citations that can be ch
 | Reranking of the first 20 fused results (Qwen3-Reranker-0.6B), with counts of which questions it keeps | Implemented | Week 3 |
 | Retrieval ranking confirmed once on dev, each run checked to repeat its train configuration | Implemented | Week 3 |
 | Answer scoring with the official QASPER metrics, checked against the official evaluator; contexts stored from the reranked retrieval; two floors that need no model | Implemented | Week 4 |
-| Answers with citations, insufficient-evidence handling, API | Planned | Week 4 |
+| Answers by Claude Opus 5.5 with paragraph citations and insufficient-evidence refusals: stored responses, a cost estimate and a budget before every paid run, settings chosen on a fixed sample of 100 papers, one recorded run on all of train | Implemented | Week 4 |
+| API: `POST /ask` | Planned | Week 4 |
 | PostgreSQL/pgvector storage, query logging, error handling | Planned | Week 5 |
 | Web UI, Docker startup | Planned | Week 6 |
 | Held-out evaluation, manual citation review, error analysis | Planned | Week 7 |
@@ -56,20 +57,33 @@ Methods were compared and chosen on the training split, then run once on dev, un
 - Records: [`experiments/2026-12-05_rerank-qwen3`](experiments/2026-12-05_rerank-qwen3/), [`experiments/2026-11-21_fusion-rrf`](experiments/2026-11-21_fusion-rrf/), [`experiments/2026-11-17_dense-qwen3`](experiments/2026-11-17_dense-qwen3/), [`experiments/2026-11-17_bm25-combined`](experiments/2026-11-17_bm25-combined/), [`experiments/2026-11-15_bm25-baseline`](experiments/2026-11-15_bm25-baseline/), [`experiments/2026-11-15_random-baseline`](experiments/2026-11-15_random-baseline/), one folder for each single change, and one `experiments/2026-12-05_dev-*` folder for each dev confirmation. All tables: [docs/results.md](docs/results.md). Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md).
 - Why BM25 misses: [docs/error_analysis.md](docs/error_analysis.md). For 30.8% of the misses the question shares no content word with any evidence paragraph. In a hand-labelled sample, some misses look like incomplete annotation rather than retrieval failure; those labels were made by an AI assistant and reviewed by the author.
 
-### Answers without a model
+### Answers
 
-No answers are generated yet. Two answerers that need no model show what the answer metrics give for nothing. Both were run on all 2,593 training questions, unanswerable ones included:
+Claude Opus 5.5 answers from the first ten paragraphs of the reranked retrieval, with the paper's abstract as background. It cites the paragraphs its answer rests on, or declines when none of them states what is needed. Two answerers that need no model show what the metrics give for nothing. All three were run on all 2,593 training questions, unanswerable ones included:
 
-| Answerer | Answer-F1 | Evidence-F1 |
-| --- | --- | --- |
-| Declines every question | 10.7% [9.5, 12.1] | 19.5% [17.7, 21.2] |
-| Answers with the first paragraph of the reranked retrieval, and cites it | 8.9% [8.4, 9.5] | 23.3% [21.8, 25.0] |
+| Answerer | Answer-F1 | Evidence-F1 | Declined |
+| --- | --- | --- | --- |
+| Claude Opus 5.5: answers from ten paragraphs and cites them, or declines | 50.7% [49.2, 52.2] | 52.5% [50.9, 54.2] | 11.9% |
+| Declines every question | 10.7% [9.5, 12.1] | 19.5% [17.7, 21.2] | 100% |
+| Answers with the first paragraph of the reranked retrieval, and cites it | 8.9% [8.4, 9.5] | 23.3% [21.8, 25.0] | 0.1% |
 
-- **Answer-F1** is the official QASPER token F1 between answer and reference after normalisation. **Evidence-F1** is the F1 between the cited and the annotated evidence paragraphs. Both take the best annotator. On both runs, our scoring gives the same numbers as the official evaluator, by answer type too.
-- Neither metric starts at zero. Declining scores Answer-F1 where an annotator said unanswerable, and citing nothing scores Evidence-F1 where an annotator gave no text evidence.
-- The first paragraph cites annotated evidence for about a third of the questions that have text evidence, yet it scores only 3.8 points of Evidence-F1 more than citing nothing, because it gives up every question where citing nothing was right.
-- A whole paragraph is a poor answer even when it holds the answer: at 82.7 words on average, it scores less Answer-F1 than declining.
-- Records: [`experiments/2026-12-05_answers-refuse`](experiments/2026-12-05_answers-refuse/), [`experiments/2026-12-05_answers-top-paragraph`](experiments/2026-12-05_answers-top-paragraph/). Discussion: [docs/answer_notes.md](docs/answer_notes.md).
+- **Answer-F1** is the official QASPER token F1 between answer and reference after normalisation. **Evidence-F1** is the F1 between the cited and the annotated evidence paragraphs. Both take the best annotator. On every run, our scoring gives the same numbers as the official evaluator, by answer type too.
+- **Neither metric starts at zero.** Declining scores Answer-F1 where an annotator said unanswerable, and citing nothing scores Evidence-F1 where an annotator gave no text evidence. A whole paragraph is a poor answer even when it holds the answer: at 82.7 words on average, it scores less Answer-F1 than declining.
+- **Claude against the first paragraph**, on the same questions: 41.8 points more Answer-F1 [+40.2, +43.5] and 29.2 points more Evidence-F1 [+27.3, +31.0].
+- **Refusals follow the evidence.** Claude declines:
+  - 2.9% of the answerable questions whose evidence it was given;
+  - 16.7% of those whose evidence was not among the ten paragraphs;
+  - 52.8% [46.9, 59.0] of the 271 unanswerable ones.
+
+  So it still answers almost half of the unanswerable questions, each of which was judged by one annotator.
+- **By answer type**, Answer-F1 is 81.7% on yes/no questions, 50.9% on extractive ones and 29.1% on abstractive ones. Answer-F1 counts shared words, so a right answer in other words scores low. In a reading of 30 misses of the first Claude run, that was the largest category; those labels were made by an AI assistant and are not yet reviewed by the author.
+- **How the setting was chosen.** Settings were compared on a fixed sample of 100 training papers (291 questions), each run with its prediction committed before it:
+  - Ten paragraphs instead of five add 4.8 points of Answer-F1 [+2.1, +7.6], mostly through fewer refusals. The same requests sent twice scored within 0.2 points of each other.
+  - Sonnet 5.5 and Haiku 5.5 score 7.6 [−10.4, −5.0] and 9.4 [−12.8, −6.1] points less Answer-F1 than Opus 5.5, mostly on yes/no questions. Opus was kept by a rule fixed before those runs.
+  - A perfect ranking of the ten paragraphs, with every annotated evidence paragraph first, would add 3.3 points of Answer-F1 [+1.5, +5.2] and 6.9 of Evidence-F1 [+4.2, +10.0]. Most of the missing points therefore lie beyond retrieval.
+- **Cost.** The run on all of train cost $19.64 at batch prices, about $0.0076 a question. Responses are stored, so scoring, re-checking and the official evaluator cost nothing.
+- These are training-split numbers, the split where every setting was chosen. Dev confirms the setting once, and the held-out test split gives the final figures.
+- Records: [`experiments/2026-12-11_answers-opus-v1-k10`](experiments/2026-12-11_answers-opus-v1-k10/), [`experiments/2026-12-05_answers-refuse`](experiments/2026-12-05_answers-refuse/), [`experiments/2026-12-05_answers-top-paragraph`](experiments/2026-12-05_answers-top-paragraph/), and one `experiments/2026-12-*_answers-*-sample` folder for each run on the sample. All tables: [docs/results.md](docs/results.md). Discussion: [docs/answer_notes.md](docs/answer_notes.md).
 
 ## Development setup
 
@@ -85,6 +99,13 @@ Dense retrieval and reranking also need PyTorch and a neural model, kept out of 
 
 ```bash
 python -m pip install -e ".[dev,dense]"
+```
+
+Generated answers come from the Claude API. Sending requests needs the Anthropic SDK and a Claude Console account; sign in with the `ant` command-line tool (`brew install anthropics/tap/ant` on macOS), or set an `ANTHROPIC_API_KEY` environment variable. No key is stored in the repository. Scoring reads stored responses, so the tests and CI run without either:
+
+```bash
+python -m pip install -e ".[dev,claude]"
+ant auth login
 ```
 
 Run the same checks as CI:
@@ -166,6 +187,26 @@ python scripts/evaluate_answers.py experiments/2026-12-05_answers-refuse --verif
 python scripts/check_official_scores.py experiments/2026-12-05_answers-refuse
 ```
 
+An answer experiment whose answerer is Claude needs its responses first. `scripts/generate_answers.py` is the only script that calls the API. It estimates the cost, sends nothing without `--yes` or beyond the config's `budget_usd`, and stores every response under `data/responses/` (not committed). The experiment is then scored from the stored responses, at no cost:
+
+```bash
+python scripts/generate_answers.py experiments/2026-12-06_answers-opus-v1-sample
+python scripts/generate_answers.py experiments/2026-12-06_answers-opus-v1-sample --yes
+python scripts/evaluate_answers.py experiments/2026-12-06_answers-opus-v1-sample
+```
+
+Pair an answer experiment with the run named in its config's `compare_with`, within groups of questions (evidence given, evidence not given, no text evidence, unanswerable, disputed):
+
+```bash
+python scripts/compare_answer_groups.py experiments/2026-12-11_answers-opus-v1-k10
+```
+
+Answer settings are compared on a fixed sample of 100 train papers, drawn once and committed in [`experiments/samples/`](experiments/samples/):
+
+```bash
+python scripts/draw_sample.py --split train --papers 100 --seed 0 --name train-100-papers
+```
+
 Rebuild the summary of all experiments in [docs/results.md](docs/results.md):
 
 ```bash
@@ -176,6 +217,12 @@ Analyse where a recorded experiment fails (automatic statistics, a fixed random 
 
 ```bash
 python scripts/analyse_errors.py experiments/2026-11-15_bm25-baseline
+```
+
+Draw a fixed sample of an answer experiment's misses for reading, and count the hand labels in `answer_error_labels.json`:
+
+```bash
+python scripts/sample_answer_errors.py experiments/2026-12-06_answers-opus-v1-sample
 ```
 
 Follow where the evidence is ranked, and what happens to the hand-labelled misses, across later experiments:
@@ -211,7 +258,7 @@ python scripts/fusion_outcomes.py experiments/2026-12-05_rerank-qwen3 experiment
 | `docs/error_analysis.md` | Why the BM25 baseline misses, and what to try next |
 | `docs/answer_notes.md` | Answer scoring and answer design decisions, checks, findings and limitations |
 | `docs/results.md` | Generated summary of all recorded experiments |
-| `experiments/` | One folder per experiment: configuration, results, code and data versions |
+| `experiments/` | One folder per experiment: configuration, results, code and data versions. `experiments/samples/` holds fixed samples of papers |
 | `docs/weekly/` | Weekly log: what was done, what was found, what is next |
 | `data/` | Local data files; git-ignored, never committed |
 | `.github/workflows/ci.yml` | Lint and tests on every pull request and every push to `main` |

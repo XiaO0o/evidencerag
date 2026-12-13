@@ -4,11 +4,18 @@ Usage:
     python scripts/evaluate_answers.py experiments/<id>            # run and record
     python scripts/evaluate_answers.py experiments/<id> --verify   # re-run, compare, write nothing
 
-An answer experiment gives each question the first k paragraphs of its context, built
-by scripts/build_contexts.py from a recorded retrieval experiment, and the paper's
-abstract. An answerer returns an answer with citations, or a refusal. Every question of
-the split is then scored against every annotator with the official QASPER definitions
-(evidencerag.answer_scoring).
+An answer experiment gives each question some paragraphs of its paper, and the paper's
+abstract (evidencerag.answer_runs). The paragraphs are the first k of a recorded
+retrieval experiment's ranking, built by scripts/build_contexts.py, optionally with the
+annotated evidence moved to the top. An answerer returns an answer with citations,
+or a refusal. Every question of the experiment is then scored against every annotator
+with the official QASPER definitions (evidencerag.answer_scoring). The questions are
+all of the split, or those of a committed sample of papers.
+
+A Claude answerer reads its answers from the responses stored by
+scripts/generate_answers.py and never calls the API, so a run or a --verify costs
+nothing. The script stops if a response is missing. The results of such a run also
+hold the outcomes, token usage and cost of its responses.
 
 Recording adds results.json and run.json to the experiment folder. Predictions can
 quote paper text, so they go to data/experiments/<id>/ and are not committed:
@@ -16,9 +23,9 @@ quote paper text, so they go to data/experiments/<id>/ and are not committed:
     official_predictions.jsonl   the same answers in the format qasper_evaluator.py reads
 
 A config may name a recorded answer experiment in `compare_with`. That experiment's
-stored predictions are scored again and must reproduce its record; results.json then
-also holds the paired difference between the two. A config may also hold a
-`prediction`, written before the run.
+stored predictions are scored again and must reproduce its record. The two are then
+paired on this experiment's questions, and results.json also holds the paired
+difference. A config may also hold a `prediction`, written before the run.
 
 Only train for now. Dev will confirm a fixed configuration once, and the test split is
 reserved for the final evaluation (docs/data_notes.md). A recorded experiment is not
@@ -33,18 +40,15 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
+from evidencerag import answer_runs as runs
 from evidencerag import answer_scoring as scoring
-from evidencerag import contexts as ctx
+from evidencerag import claude_answers as claude
 from evidencerag import evaluation as ev
 from evidencerag.answerers import make_answerer
 from evidencerag.provenance import git_state
-from evidencerag.qasper_process import abstract_id
 from evidencerag.qasper_source import ARCHIVES, VERSION, sha256_of, verify
-from evidencerag.retrieval import load_corpus
+from evidencerag.responses import RESPONSES_DIR, ResponseStore
 
-CONFIG_KEYS = {"description", "split", "contexts", "answerer", "bootstrap"}
-OPTIONAL_CONFIG_KEYS = {"prediction", "compare_with"}
-ALLOWED_SPLITS = ("train",)
 RAW_DIR = Path("data/raw") / f"qasper-v{VERSION}"
 TYPE_NAMES = {
     "extractive": "extractive",
@@ -56,24 +60,9 @@ TYPE_NAMES = {
 
 def read_config(path: Path) -> dict:
     config = json.loads(path.read_text(encoding="utf-8"))
-    if not CONFIG_KEYS <= set(config) <= CONFIG_KEYS | OPTIONAL_CONFIG_KEYS:
-        sys.exit(
-            f"{path}: keys must be {sorted(CONFIG_KEYS)}, optionally with "
-            f"{sorted(OPTIONAL_CONFIG_KEYS)}; got {sorted(config)}"
-        )
-    if config["split"] not in ALLOWED_SPLITS:
-        sys.exit(
-            f"{path}: answer experiments run on train only for now. Dev confirms a fixed "
-            "configuration later, once; the test split is reserved for the final "
-            "evaluation (docs/data_notes.md)."
-        )
-    if set(config["contexts"]) != {"retrieval", "k"}:
-        sys.exit(f"{path}: contexts must have exactly the keys ['k', 'retrieval']")
-    k = config["contexts"]["k"]
-    if isinstance(k, bool) or not isinstance(k, int) or k < 1:
-        sys.exit(f"{path}: contexts k must be a positive whole number, got {k!r}")
-    if set(config["bootstrap"]) != {"samples", "seed"}:
-        sys.exit(f"{path}: bootstrap must have exactly the keys ['samples', 'seed']")
+    problems = runs.config_problems(config)
+    if problems:
+        sys.exit(f"{path}: " + "\n  ".join(problems))
     return config
 
 
@@ -101,23 +90,16 @@ def score_answer(
 
 
 def answer_all(
-    annotations: list[dict],
-    units: dict[str, dict],
-    ranked: dict[str, list[str]],
-    k: int,
-    answerer,
-    references: dict[str, list[dict]],
+    inputs: runs.RunInputs, answerer, references: dict[str, list[dict]]
 ) -> list[dict]:
-    """Answer and score every question; one record per question."""
+    """Answer and score every question of the run; one record per question."""
     records = []
-    for question in annotations:
+    for question in inputs.questions:
         question_id, paper_id = question["question_id"], question["paper_id"]
-        context_ids = ranked[question_id][:k]
-        abstract = units.get(abstract_id(paper_id))
+        context_ids = inputs.contexts[question_id]
+        abstract = inputs.abstract(question)
         started = time.perf_counter()
-        answer = answerer(
-            question["question"], abstract, [units[i] for i in context_ids]
-        )
+        answer = answerer(question["question"], abstract, inputs.context(question))
         seconds = time.perf_counter() - started
         citable = set(context_ids) | ({abstract["paragraph_id"]} if abstract else set())
         outside = [i for i in answer.evidence if i not in citable]
@@ -128,27 +110,28 @@ def answer_all(
             answer.refused,
             answer.text,
             list(answer.evidence),
-            units,
+            inputs.units,
             references,
         )
         sets = ev.gold_sets(question)
-        records.append(
-            {
-                "question_id": question_id,
-                "paper_id": paper_id,
-                "group": scoring.question_group(question["answers"]),
-                "context": context_ids,
-                "evidence_in_context": any(gold & set(context_ids) for gold in sets)
-                if sets
-                else None,
-                "refused": answer.refused,
-                "answer": answer.text,
-                "evidence": list(answer.evidence),
-                "answer_type": result["answer_type"],
-                "scores": {name: result[name] for name in scoring.METRICS},
-                "answer_seconds": seconds,
-            }
-        )
+        record = {
+            "question_id": question_id,
+            "paper_id": paper_id,
+            "group": scoring.question_group(question["answers"]),
+            "context": context_ids,
+            "evidence_in_context": any(gold & set(context_ids) for gold in sets)
+            if sets
+            else None,
+            "refused": answer.refused,
+            "answer": answer.text,
+            "evidence": list(answer.evidence),
+            "answer_type": result["answer_type"],
+            "scores": {name: result[name] for name in scoring.METRICS},
+            "answer_seconds": seconds,
+        }
+        if answer.details:
+            record["generation"] = answer.details
+        records.append(record)
     return records
 
 
@@ -201,6 +184,9 @@ def compare_with_baseline(
     samples, seed = config["bootstrap"]["samples"], config["bootstrap"]["seed"]
     recomputed = {"experiment": baseline_id, "split": config["split"]}
     recomputed |= scoring.summarise(baseline, samples, seed)
+    generated = [r["generation"] for r in baseline if "generation" in r]
+    if generated:
+        recomputed["generation"] = claude.summarise_generation(generated)
     recorded = json.loads(results_path.read_text(encoding="utf-8"))
     recorded.pop("comparison", None)
     found = ev.differences(recorded, recomputed)
@@ -209,7 +195,11 @@ def compare_with_baseline(
             f"{baseline_id} no longer reproduces its record, so it cannot be compared:\n  "
             + "\n  ".join(found)
         )
-    return {"with": baseline_id} | scoring.compare(records, baseline, samples, seed)
+    by_question = {record["question_id"]: record for record in baseline}
+    if any(record["question_id"] not in by_question for record in records):
+        sys.exit(f"{baseline_id} did not answer every question of this run")
+    paired = [by_question[record["question_id"]] for record in records]
+    return {"with": baseline_id} | scoring.compare(records, paired, samples, seed)
 
 
 def percent(value: float | None) -> str:
@@ -250,6 +240,23 @@ def headline(results: dict) -> str:
         f"  scored {results['questions']['total']:,} questions "
         f"from {results['papers']} papers"
     )
+    generation = results.get("generation")
+    if generation:
+        outcomes = generation["outcomes"]
+        failures = generation["failures"]
+        lines.append(
+            f"  responses: {outcomes['answered']:,} answered with citations, "
+            f"{outcomes['answered_uncited']:,} without, {outcomes['declined']:,} "
+            f"declined, {failures['count']:,} unusable ({percent(failures['share'])})"
+        )
+        per_question = generation["tokens"]["per_question"]
+        thinking = per_question["thinking_tokens"]
+        lines.append(
+            f"  tokens per question: {per_question['input_tokens']:,.0f} in, "
+            f"{per_question['output_tokens']:,.0f} out"
+            + ("" if thinking is None else f" ({thinking:,.0f} of them thinking)")
+            + f"; cost ${generation['cost_usd']:.2f}"
+        )
     comparison = results.get("comparison")
     if comparison:
         lines.append(f"  compared with {comparison['with']}:")
@@ -288,6 +295,12 @@ def main() -> None:
     parser.add_argument(
         "--processed", type=Path, default=Path("data/processed") / f"qasper-v{VERSION}"
     )
+    parser.add_argument(
+        "--responses",
+        type=Path,
+        default=RESPONSES_DIR,
+        help="where scripts/generate_answers.py stored the responses",
+    )
     args = parser.parse_args()
 
     experiment_id = args.experiment.resolve().name
@@ -305,45 +318,45 @@ def main() -> None:
         )
 
     split = config["split"]
-    corpus_path = args.processed / f"corpus-{split}.jsonl"
-    annotations_path = args.processed / f"annotations-{split}.jsonl"
-    for path in (corpus_path, annotations_path):
-        if not path.exists():
-            sys.exit(f"{path} not found; run scripts/process_qasper.py first")
-    retrieval_id = config["contexts"]["retrieval"]
     try:
-        ranked, manifest = ctx.load(retrieval_id, split)
+        inputs = runs.load_inputs(config, args.processed)
     except (FileNotFoundError, ValueError) as error:
         sys.exit(str(error))
-    if config["contexts"]["k"] > manifest["depth"]:
-        sys.exit(f"contexts k exceeds the {manifest['depth']} paragraphs stored")
 
     state = git_state()
     started_at = datetime.now(UTC).isoformat(timespec="seconds")
     released_path, released = released_split(split)
     references = scoring.references_by_question(released)
-    annotations = ev.load_annotations(annotations_path)
-    question_ids = [q["question_id"] for q in annotations]
-    if set(question_ids) != set(references) or not set(question_ids) <= set(ranked):
-        sys.exit(
-            "annotations, released file and contexts do not hold the same questions"
+    if {q["question_id"] for q in inputs.split_questions} != set(references):
+        sys.exit("the annotations and the released file do not hold the same questions")
+    responses = ResponseStore(args.responses)
+    try:
+        answerer = make_answerer(config["answerer"], responses, inputs.max_paragraphs)
+    except ValueError as error:
+        sys.exit(f"{config_path}: {error}")
+    if isinstance(answerer, claude.ClaudeAnswerer):
+        missing = sum(
+            answerer.key(q["question"], inputs.abstract(q), inputs.context(q))
+            not in responses
+            for q in inputs.questions
         )
-    units = {
-        unit["paragraph_id"]: unit
-        for paper in load_corpus(corpus_path).values()
-        for unit in paper
-    }
-    answerer = make_answerer(config["answerer"])
+        if missing:
+            sys.exit(
+                f"{missing:,} of the {len(inputs.questions):,} responses are not stored "
+                f"in {args.responses}; send them with "
+                f"python scripts/generate_answers.py {args.experiment}"
+            )
 
-    records = answer_all(
-        annotations, units, ranked, config["contexts"]["k"], answerer, references
-    )
+    records = answer_all(inputs, answerer, references)
     samples, seed = config["bootstrap"]["samples"], config["bootstrap"]["seed"]
     results = {"experiment": experiment_id, "split": split}
     results |= scoring.summarise(records, samples, seed)
+    generated = [r["generation"] for r in records if "generation" in r]
+    if generated:
+        results["generation"] = claude.summarise_generation(generated)
     if "compare_with" in config:
         results["comparison"] = compare_with_baseline(
-            config, args.experiment.resolve().parent, records, units, references
+            config, args.experiment.resolve().parent, records, inputs.units, references
         )
 
     print(f"{experiment_id} ({split})")
@@ -381,11 +394,10 @@ def main() -> None:
                 "predicted_answer": scoring.REFUSAL if refused else record["answer"],
                 "predicted_evidence": []
                 if refused
-                else [units[i]["text"] for i in record["evidence"]],
+                else [inputs.units[i]["text"] for i in record["evidence"]],
             }
             f.write(json.dumps(official, ensure_ascii=False) + "\n")
 
-    contexts_path, _ = ctx.paths(retrieval_id, split)
     run = {
         "experiment": experiment_id,
         "started_at": started_at,
@@ -396,23 +408,22 @@ def main() -> None:
             "qasper_version": VERSION,
             "released_file": released_path.name,
             "released_sha256": sha256_of(released_path),
-            "corpus_file": corpus_path.name,
-            "corpus_sha256": sha256_of(corpus_path),
-            "annotations_file": annotations_path.name,
-            "annotations_sha256": sha256_of(annotations_path),
+            "corpus_file": inputs.corpus_path.name,
+            "corpus_sha256": sha256_of(inputs.corpus_path),
+            "annotations_file": inputs.annotations_path.name,
+            "annotations_sha256": sha256_of(inputs.annotations_path),
         },
-        "contexts": {
-            "file": contexts_path.as_posix(),
-            "sha256": manifest["contexts_sha256"],
-            "built_at": manifest["built_at"],
-            "git_commit": manifest["git_commit"],
-            "uncommitted_code_changes": manifest["uncommitted_code_changes"],
-        },
+        "contexts": inputs.contexts_record,
         "answer_seconds_total": sum(record["answer_seconds"] for record in records),
         "answer_ms_per_question": milliseconds(records),
         "predictions": predictions_path.as_posix(),
         "official_predictions": official_path.as_posix(),
     }
+    if generated:
+        run["responses"] = {
+            "directory": args.responses.as_posix(),
+            "batch_ids": sorted({d["batch_id"] for d in generated if d["batch_id"]}),
+        }
     results_path.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     (args.experiment / "run.json").write_text(
         json.dumps(run, indent=2) + "\n", encoding="utf-8"

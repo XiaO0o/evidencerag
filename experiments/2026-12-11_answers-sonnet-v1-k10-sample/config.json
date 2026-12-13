@@ -1,0 +1,23 @@
+{
+  "description": "Claude Sonnet 5.5 answers the development sample exactly as Opus 5.5 did in the ten-paragraph experiment: the first ten paragraphs of the reranker's ranking, prompt v1, effort medium. Only the model differs. Compared with that run on the same questions (compare_with), it shows what the cheaper model costs in Answer-F1 and Evidence-F1; Sonnet's prices are half of Opus's. Effort stays medium for every model so that one thing changes at a time, although Sonnet's default on the API is high.",
+  "prediction": "Against the Opus ten-paragraph run on the same questions (compare_with), Answer-F1 and Evidence-F1 each differ by -4 to +2 points (to between 45% and 51%, and between 51% and 57%; Opus 49.0% and 55.1%), with paired intervals that include zero. Claude declines between 25 and 45 questions (32 with Opus). Unusable replies below 1%. Exactly the 946,573 input tokens of the Opus run, as the free token counts were the same for the three models request by request, and 100 to 300 output tokens a question with thinking: $1.05 to $1.40. The official evaluator, given the sample's papers, gives the same Answer-F1 and Evidence-F1. With the Haiku run, the rule set before both runs picks Sonnet or keeps Opus; it does not pick Haiku.",
+  "split": "train",
+  "sample": "train-100-papers",
+  "contexts": {
+    "retrieval": "2026-12-05_rerank-qwen3",
+    "k": 10
+  },
+  "answerer": {
+    "method": "claude",
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "prompt": "v1",
+    "max_tokens": 16000
+  },
+  "compare_with": "2026-12-06_answers-opus-v1-k10-sample",
+  "budget_usd": 3,
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  }
+}

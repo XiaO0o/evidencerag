@@ -57,11 +57,11 @@ One category per question, the main reason the evidence was not in the top 5. Wi
 | --- | --- | --- | --- | --- | --- |
 | wording mismatch | 7 | 8 | 15 | 1 | 38.1% [23.1%, 55.0%] |
 | outscored by a distractor | 7 | 2 | 9 | 0 | 19.3% [8.7%, 32.5%] |
-| slots taken by abstract or short lines | 0 | 0 | 0 | 0 | 0.0% [0.0%, 0.0%] |
+| slots taken by abstract or short lines | 0 | 0 | 0 | 0 | 0.0% [0.0%, 13.9%] |
 | question too generic | 1 | 0 | 1 | 0 | 1.9% [0.0%, 5.6%] |
 | needs several paragraphs | 0 | 1 | 1 | 0 | 3.1% [0.0%, 9.4%] |
 | annotation questionable | 5 | 9 | 14 | 3 | 37.5% [23.1%, 53.2%] |
-| other | 0 | 0 | 0 | 0 | 0.0% [0.0%, 0.0%] |
+| other | 0 | 0 | 0 | 0 | 0.0% [0.0%, 13.9%] |
 | **total** | 20 | 20 | 40 | 4 |  |
 
-The estimate weights each group by its size (400 near and 673 far misses), because both groups contribute 20 questions to the sample. The interval resamples labels within each group (1,000 resamples, seed 0). It reflects sampling only, not disagreement between labellers.
+The estimate weights each group by its size (400 near and 673 far misses), because both groups contribute 20 questions to the sample. The interval resamples labels within each group (1,000 resamples, seed 0). It reflects sampling only, not disagreement between labellers. A category with no labels would always resample to zero, so its upper end is instead each group's exact one-sided 95% bound (the share at which reading its questions finds none 5% of the time), weighted the same way; with two groups this errs on the wide side. A category found in one group only keeps the resampled interval, which leaves out the other group's uncertainty.

@@ -56,7 +56,7 @@ Of the 1,073 misses, 400 are near misses that a reranker of the top ten could re
 
 ## 4. What the hand labels show
 
-Counts are out of 20 per group. The estimated share weights the two groups by their size (400 near and 673 far misses); the interval reflects only which 40 questions happened to be drawn, not how much another labeller would disagree.
+Counts are out of 20 per group. The estimated share weights the two groups by their size (400 near and 673 far misses); the interval reflects only which 40 questions happened to be drawn, not how much another labeller would disagree. For a category with no labels, the upper end is the share at which 20 questions would find none 5% of the time, weighted the same way, which errs on the wide side. The two categories found in one group only keep the resampled interval, which leaves out the other group's uncertainty, so their upper ends are too low.
 
 | Category | Near | Far | Borderline | Estimated share of all misses [95% interval] | Questions |
 | --- | --- | --- | --- | --- | --- |
@@ -65,8 +65,8 @@ Counts are out of 20 per group. The estimated share weights the two groups by th
 | outscored by a distractor | 7 | 2 | 0 | 19.3% [8.7, 32.5] | 6, 8, 10, 11, 12, 19, 20, 23, 39 |
 | needs several paragraphs | 0 | 1 | 0 | 3.1% [0.0, 9.4] | 29 |
 | question too generic | 1 | 0 | 0 | 1.9% [0.0, 5.6] | 15 |
-| slots taken by abstract or short lines | 0 | 0 | 0 | 0.0% | |
-| other | 0 | 0 | 0 | 0.0% | |
+| slots taken by abstract or short lines | 0 | 0 | 0 | 0.0% [0.0, 13.9] | |
+| other | 0 | 0 | 0 | 0.0% [0.0, 13.9] | |
 
 Question numbers refer to the order in `error_labels.json`, which also gives each question's ID and a note.
 
