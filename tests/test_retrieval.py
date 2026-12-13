@@ -8,6 +8,8 @@ from evidencerag.retrieval import (
     NotACorpusFile,
     analyse,
     changed_options,
+    dense_settings,
+    dense_stores,
     indexed_text,
     load_corpus,
     make_retriever,
@@ -295,3 +297,30 @@ def test_changed_options():
     assert changed_options(base | {"stemmer": None, "rank_abstract": True}) == {}
     assert changed_options(base | {"rank_abstract": False}) == {"rank_abstract": False}
     assert changed_options({"method": "random", "seed": 0}) == {}
+
+
+DENSE = {
+    "method": "dense",
+    "model": "fake/model",
+    "revision": "abc123",
+    "query_instruction": "Find the answer",
+    "max_length": 8,
+}
+
+
+def test_dense_settings_take_search_dense_s_defaults():
+    settings = dense_settings(DENSE)
+    assert (settings.model, settings.max_length) == ("fake/model", 8)
+    assert (settings.device, settings.dtype) == ("cpu", "float32")
+    assert dense_settings(DENSE | {"device": "mps"}).device == "mps"
+
+
+def test_dense_stores_are_those_of_every_dense_part():
+    bm25 = {"method": "bm25", "k1": 1.5, "b": 0.75}
+    fusion = {"method": "fusion", "components": [bm25, DENSE], "k": 60}
+    rerank = {"method": "rerank", "first_stage": fusion, "depth": 20}
+    name = dense_settings(DENSE).store_name()
+    assert dense_stores(rerank) == dense_stores(fusion) == [name]
+    assert dense_stores(bm25) == []
+    other = fusion | {"components": [DENSE, DENSE | {"device": "mps"}]}
+    assert len(dense_stores(other)) == 2  # another device can give other vectors
