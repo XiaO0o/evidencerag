@@ -9,6 +9,8 @@ One folder per experiment, named `<date it was set up>_<short name>`.
 | `run.json` | `scripts/evaluate_retrieval.py`, `scripts/evaluate_answers.py` | Git commit, data checksums, start time, speed; for generated answers, the batches the responses came from |
 | `official_check.json` | `scripts/check_official_scores.py` | Optional, in an answer experiment. The official QASPER evaluator's numbers for the same predictions, next to ours, and whether they agree |
 | `comparison_by_group.json` | `scripts/compare_answer_groups.py` | Optional, in an answer experiment with `compare_with`. The paired comparison within the groups of the compared run's questions, and what each group adds to the difference |
+| `ask_check.json` | `scripts/check_ask.py` | Optional, in an answer experiment whose answerer is Claude. 20 of its questions asked through `POST /ask` with the Claude API off: whether each reply gives the recorded paragraphs, request, answer, citations and outcome, at no cost. IDs, outcomes and times only |
+| `ask_live_check.json` | `scripts/check_ask.py --live --yes` | Optional and paid, in an answer experiment whose answerer is Claude. Two new questions asked twice through `POST /ask`: the first time sent to the Claude API (outcome, cited and given paragraph IDs, tokens, cost), the second answered from storage at no cost. No answers |
 | `error_analysis.json`, `error_analysis.md` | `scripts/analyse_errors.py` | Optional. Where the misses are ranked, how they differ from hits, which misses were sampled for reading |
 | `disagreements.json`, `disagreements.md` | `scripts/sample_disagreements.py` | Optional. Where two methods disagree, a fixed sample of those questions, and the counts of any labels in `disagreement_labels.json` |
 | `disagreement_labels.json` | hand | Optional. Why the method that missed did so, for each sampled disagreement |
@@ -22,7 +24,7 @@ All experiments are summarised in [docs/results.md](../docs/results.md).
 
 `samples/` holds fixed samples of papers, drawn once by `scripts/draw_sample.py` and never replaced. Answer settings are compared on a sample before one run on the whole split.
 
-The responses of the Claude API are stored with their requests under `data/responses/`, and the batches sent under `data/batches/`. Both quote paper text and are not committed. Scoring reads only the stored responses, so it is free and gives the same answers every time.
+The responses of the Claude API are stored with their requests under `data/responses/`, and the batches sent under `data/batches/`. Both quote paper text and are not committed. Scoring reads only the stored responses, so it is free and gives the same answers every time. The API's responses to new questions are stored apart, under `data/responses-ask/`, and are not committed either.
 
 ## Rules
 
@@ -32,7 +34,7 @@ The responses of the Claude API are stored with their requests under `data/respo
 4. **Only train and dev.** The test split is used once, at the end.
 5. **Write the prediction before the run.** Put it in `config.json` and commit the config before running, so the history shows it came first.
 6. **Dev only repeats train.** A dev experiment names in `confirms` the recorded train experiment it repeats. The runner refuses it if any setting differs or if its `compare_with` does not mirror the train one. Answer experiments run on train only, until a fixed answer configuration is confirmed on dev.
-7. **A paid run is estimated, and confirmed by the author, before anything is sent.** `scripts/generate_answers.py` estimates the cost and sends nothing without `--yes`, or if the estimate and what the experiment has already spent exceed its `budget_usd`.
+7. **A paid run is estimated, and confirmed by the author, before anything is sent.** `scripts/generate_answers.py` estimates the cost and sends nothing without `--yes`, or if the estimate and what the experiment has already spent exceed its `budget_usd`. The live check of the API, `scripts/check_ask.py --live`, shows what it would send and sends nothing without `--yes`, within a budget of $0.10.
 
 ## Commands
 
@@ -94,6 +96,14 @@ Pair a recorded answer experiment with the run it is compared with, within the g
 
 ```bash
 python scripts/compare_answer_groups.py experiments/2026-12-06_answers-opus-v1-k10-sample
+```
+
+Check `POST /ask` against a recorded answer experiment whose answerer is Claude. Offline, 20 of its questions must get exactly the recorded answers, at no cost. `--live` shows the paid check of two new questions, and `--live --yes` sends it. Install the extras first, `python -m pip install -e ".[api,dense,claude]"`:
+
+```bash
+python scripts/check_ask.py experiments/2026-12-11_answers-opus-v1-k10
+python scripts/check_ask.py experiments/2026-12-11_answers-opus-v1-k10 --live
+python scripts/check_ask.py experiments/2026-12-11_answers-opus-v1-k10 --live --yes
 ```
 
 Draw misses of a recorded answer experiment for reading, and count their labels once `answer_error_labels.json` exists (stops if the stored predictions do not give the recorded results; the sample with paper text goes to `data/experiments/<id>/`, not committed):

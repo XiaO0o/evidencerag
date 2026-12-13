@@ -177,6 +177,7 @@ First experiment: [`2026-12-06_answers-opus-v1-sample`](../experiments/2026-12-0
    - Only `scripts/generate_answers.py` calls the API. It stores each request with its raw response under `data/responses/`, named by the SHA-256 of the request and a repeat number.
    - `scripts/evaluate_answers.py` builds the same requests and reads the stored responses. Scoring, `--verify` and the official check cost nothing and give the same answers every time.
    - Responses quote paper text, so they are not committed.
+   - Changed on 2026-12-13, for the API: `POST /ask` also sends requests, only those of new questions and within its budget, and stores their responses apart under `data/responses-ask/` ([below](#serving-answers-post-ask-planned-2026-12-13-before-the-code)). The requests of answer experiments are still sent only by `generate_answers.py`.
 3. **A development sample of 100 train papers.**
    - Drawn once with seed 0 and committed: [`experiments/samples/train-100-papers.json`](../experiments/samples/train-100-papers.json). It holds 291 questions: 265 answerable, 24 unanswerable, 2 disputed.
    - Reason: cost. A setting on the sample costs about a ninth of a run on all of train.
@@ -766,4 +767,61 @@ Twelve of thirteen right, and the check holds.
 - **How much the answers vary.** Each question was answered once. The repeat run on the sample measured the variation there.
 
 **Consequence.** The setting of the answer step stays as chosen: Opus 5.5 on the reranker's first ten paragraphs, prompt v1, effort medium. The API will answer with it.
+
+## Serving answers: `POST /ask` (planned 2026-12-13, before the code)
+
+The API answers a question about one paper with the setting kept on train. Plan and acceptance criteria: [issue #37](https://github.com/XiaO0o/evidencerag/issues/37). The service is `src/evidencerag/ask.py`, without a web framework; `src/evidencerag/api.py` is the FastAPI app, and `scripts/serve.py` starts it. Usage: [README](../README.md#api).
+
+### Decisions
+
+1. **One setting, read from the records.** The server is started with a recorded answer experiment, here [`2026-12-11_answers-opus-v1-k10`](../experiments/2026-12-11_answers-opus-v1-k10/).
+   - Its config gives the contexts (the retrieval experiment and k = 10) and the answerer (model, effort, prompt, `max_tokens`). The retrieval experiment's config gives every retrieval parameter.
+   - No setting is written a second time, so the API answers exactly as the evaluated setting does.
+   - Only a Claude answerer is served, and not with `annotated_first`: a new question has no annotations to move to the top.
+2. **Papers: the 1,169 of train and dev.** The test split is not loaded.
+3. **The question is used as given.** Counted before the code: 34 train questions begin or end with a space, and stripping it would change their requests. A question that is empty or over 1,000 characters is refused; the longest train question has 171.
+4. **Stored responses first.** The experiments' responses (`data/responses/`) are looked up first, then the API's own (`data/responses-ask/`). The same question about the same paper makes the same request, so a train question asked word for word gets its recorded answer, at no cost.
+5. **Paying.**
+   - A new request is sent directly, at standard prices, and its response is stored under `data/responses-ask/`, apart from the experiments' responses.
+   - At the full train run's mean of 3,207 input and 116 output tokens, a question costs about $0.015, twice the batch price that run paid.
+   - Each server process has a budget, `--budget-usd`, $1 by default. A new request is refused once the process has spent the budget, so the last one sent can go over it by its own cost. Stored responses are still answered.
+   - `--offline` never calls the Claude API.
+6. **Errors.** 404 for an unknown paper; 422 for an empty or too long question, or a malformed body; 502 when the Claude API fails; 503 when the response is not stored and the server is offline or has spent its budget. A refusal and an unusable reply are answers (200), told apart by `outcome`.
+7. **One question at a time, on this computer only.** Both Qwen3 models are loaded once at startup and shared, so questions are answered one after the other. The server listens on 127.0.0.1, without authentication.
+8. **Tests without the models or the SDK.** The service and the app are tested with a stand-in retriever and a stand-in Claude. CI installs `.[dev,api]`, still without PyTorch.
+   - Changed while writing the code: the test dependency is `httpx2`, not `httpx` as planned. FastAPI's test client (Starlette 1.10) uses `httpx2`, and warns that `httpx` is deprecated.
+
+### Checks
+
+- **Unit tests.** 38 new tests of the service and the app, without network access, the SDK or PyTorch.
+- **Offline, against the record** ([`ask_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_check.json), run from commit `2165ee1`). 20 questions of the full train run, drawn with seed 0, were asked word for word through the app, with the Claude API off and a budget of $0:
+  - all 20 were answered with status 200;
+  - for all 20, the ten paragraphs equal the stored contexts, and the request, answer, citations and outcome equal those recorded with the run;
+  - all 20 came from stored responses, at no cost; 19 were answered and 1 declined;
+  - retrieval took 1.00 s a question on average, and reading the stored response 0.0002 s.
+- **Live, two new questions** ([`ask_live_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_live_check.json), run from commit `2165ee1`, prices checked 2026-12-06). Both were written for the check, about papers of train, and neither is a QASPER question of its paper. Each was asked twice, within a budget of $0.10. Expected before the run, as written in `scripts/check_ask.py`: the first is answered in its paper, the second is not.
+
+| Paper | Question | First time, sent | Input / output tokens | Cost | Second time |
+| --- | --- | --- | --- | --- | --- |
+| 1909.00694 | Which two encoders do the authors compare? | answered, citing `1909.00694:s13:p000` | 2,360 / 42 | $0.0103 | from storage, $0, the same reply |
+| 2003.07723 | Which GPU was used to train the models? | declined, citing nothing | 3,039 / 29 | $0.0127 | from storage, $0, the same reply |
+
+Both came out as expected:
+- the two requests cost $0.0230 in all;
+- both responses were stored under `data/responses-ask/`, not under `data/responses/`;
+- both cost less than $0.015: fewer input tokens than the full run's mean, short replies, and no thinking tokens (the full run averaged 47).
+
+### What the checks do not show
+
+- **How well new questions are answered.** Two questions check the path through the API; they are not an evaluation. The quality figures are those of the full train run, on QASPER's questions.
+- **Dev.** Its papers are served, but no answer on dev has been scored yet.
+- **Speed under load.** Questions are answered one at a time. Retrieval takes about 1 s even when the response is stored, because the request, and with it the key of the stored response, is built from the retrieved paragraphs.
+
+### Limitations
+
+- No authentication and no streaming; the server listens on this computer only.
+- The budget belongs to one server process. It starts again at $0 when the server restarts, and the last request sent can go over it by its own cost.
+- An error of the Anthropic SDK that is not an API error gives a 500.
+- Run again, the live check sends nothing, since both responses are now stored, and its new record says so. The record of the paid run is the one committed in `7146aae`.
+- The API's stored responses quote paper text, so they are not committed.
 

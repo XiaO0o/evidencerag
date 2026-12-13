@@ -4,7 +4,7 @@ Question answering over English scientific papers, with citations that can be ch
 
 **Goal.** A user picks one paper from a fixed corpus and asks a question about it. The system retrieves the relevant paragraphs from that paper, generates an answer grounded in them, cites the paragraphs it used, and says so when the evidence is insufficient. Retrieval and answers are evaluated against the human annotations in [QASPER](https://arxiv.org/abs/2105.03011).
 
-> **Status: work in progress, week 4 of 8.** Only the rows marked *Implemented* below exist in this repository. The results so far are retrieval results on the training and dev splits, and answers on the training split: Claude Opus 5.5 with citations and refusals, and two floors that need no model. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
+> **Status: work in progress, week 4 of 8.** Only the rows marked *Implemented* below exist in this repository. The results so far are retrieval results on the training and dev splits, and answers on the training split: Claude Opus 5.5 with citations and refusals, and two floors that need no model. A local API, `POST /ask`, answers with the chosen setting. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
 
 ## Status
 
@@ -24,7 +24,7 @@ Question answering over English scientific papers, with citations that can be ch
 | Retrieval ranking confirmed once on dev, each run checked to repeat its train configuration | Implemented | Week 3 |
 | Answer scoring with the official QASPER metrics, checked against the official evaluator; contexts stored from the reranked retrieval; two floors that need no model | Implemented | Week 4 |
 | Answers by Claude Opus 5.5 with paragraph citations and insufficient-evidence refusals: stored responses, a cost estimate and a budget before every paid run, settings chosen on a fixed sample of 100 papers, one recorded run on all of train | Implemented | Week 4 |
-| API: `POST /ask` | Planned | Week 4 |
+| API: `POST /ask` on this computer, answering with the setting read from the records of the full train run; checked offline against 20 recorded answers and live on two new questions | Implemented | Week 4 |
 | PostgreSQL/pgvector storage, query logging, error handling | Planned | Week 5 |
 | Web UI, Docker startup | Planned | Week 6 |
 | Held-out evaluation, manual citation review, error analysis | Planned | Week 7 |
@@ -87,24 +87,24 @@ Claude Opus 5.5 answers from the first ten paragraphs of the reranked retrieval,
 
 ## Development setup
 
-Requires Python 3.14 or newer.
+Requires Python 3.14 or newer. The `api` extra (FastAPI and uvicorn) is part of the development install because the tests of the API need it; CI installs the same:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,api]"
 ```
 
 Dense retrieval and reranking also need PyTorch and a neural model, kept out of the default install so that CI and the keyword methods stay light:
 
 ```bash
-python -m pip install -e ".[dev,dense]"
+python -m pip install -e ".[dev,api,dense]"
 ```
 
 Generated answers come from the Claude API. Sending requests needs the Anthropic SDK and a Claude Console account; sign in with the `ant` command-line tool (`brew install anthropics/tap/ant` on macOS), or set an `ANTHROPIC_API_KEY` environment variable. No key is stored in the repository. Scoring reads stored responses, so the tests and CI run without either:
 
 ```bash
-python -m pip install -e ".[dev,claude]"
+python -m pip install -e ".[dev,api,claude]"
 ant auth login
 ```
 
@@ -150,6 +150,29 @@ python scripts/search.py 1909.00694 "What is the seed lexicon?"
 
 Design decisions and known limitations are in [docs/retrieval_notes.md](docs/retrieval_notes.md).
 
+## API
+
+`POST /ask` answers a question about one paper with the setting of the full train run, read from its records: the first ten paragraphs of the reranked retrieval, the abstract as background, and Claude Opus 5.5 with prompt v1. Serving also needs PyTorch, the Anthropic SDK and the credentials described in [Development setup](#development-setup):
+
+```bash
+python -m pip install -e ".[api,dense,claude]"
+python scripts/serve.py experiments/2026-12-11_answers-opus-v1-k10
+```
+
+The server loads the papers and both Qwen3 models once, then listens on this computer only, at http://127.0.0.1:8000, without authentication. The documentation of the API is at http://127.0.0.1:8000/docs. Ask from another terminal:
+
+```bash
+curl -s http://127.0.0.1:8000/ask -H 'content-type: application/json' \
+  -d '{"paper_id": "1909.00694", "question": "What is the seed lexicon?"}'
+```
+
+- **The reply** gives the answer (`null` when Claude declines), the `outcome`, the cited paragraphs with their IDs, section names and text, and the IDs of the ten paragraphs given. It also says whether the response was stored, what it cost, and how long retrieval and answering took.
+- **Papers**: the 1,169 of train and dev. The test split is not served.
+- **Cost.** A stored response is reused at no cost: the answer experiments' responses are looked up first, then the API's own. A training question asked word for word, like the one above, gets its recorded answer. A new question is sent at standard prices, about $0.015 at the full train run's mean token counts, and its response is stored under `data/responses-ask/` (not committed). The server stops sending once it has spent `--budget-usd`, $1 by default; with `--offline` it never sends.
+- **Errors**: 404 for an unknown paper; 422 for an empty question or one over 1,000 characters; 502 when the Claude API fails; 503 when the response is not stored and the server is offline or has spent its budget.
+- **Limits**: one question at a time, with about 1 s of retrieval each, even when the response is stored; no authentication and no streaming.
+- **Checked against the records.** Asked offline, 20 training questions got exactly the recorded paragraphs, requests, answers, citations and outcomes, at no cost ([`ask_check.json`](experiments/2026-12-11_answers-opus-v1-k10/ask_check.json)). Two new questions were sent once, for $0.0230 in all: one was answered with a citation and one declined, as expected. Asked again, both came from storage at no cost ([`ask_live_check.json`](experiments/2026-12-11_answers-opus-v1-k10/ask_live_check.json)). Design, checks and limitations: [docs/answer_notes.md](docs/answer_notes.md#serving-answers-post-ask-planned-2026-12-13-before-the-code).
+
 ## Evaluation
 
 Each experiment is a folder in [`experiments/`](experiments/) with a `config.json`. Run one and record its results:
@@ -187,7 +210,7 @@ python scripts/evaluate_answers.py experiments/2026-12-05_answers-refuse --verif
 python scripts/check_official_scores.py experiments/2026-12-05_answers-refuse
 ```
 
-An answer experiment whose answerer is Claude needs its responses first. `scripts/generate_answers.py` is the only script that calls the API. It estimates the cost, sends nothing without `--yes` or beyond the config's `budget_usd`, and stores every response under `data/responses/` (not committed). The experiment is then scored from the stored responses, at no cost:
+An answer experiment whose answerer is Claude needs its responses first. `scripts/generate_answers.py` is the only script that sends the requests of answer experiments to the Claude API (`POST /ask` sends only those of new questions). It estimates the cost, sends nothing without `--yes` or beyond the config's `budget_usd`, and stores every response under `data/responses/` (not committed). The experiment is then scored from the stored responses, at no cost:
 
 ```bash
 python scripts/generate_answers.py experiments/2026-12-06_answers-opus-v1-sample
