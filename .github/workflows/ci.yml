@@ -18,8 +18,8 @@ jobs:
         with:
           python-version: "3.14"
           cache: pip
-      - name: Install package with dev dependencies
-        run: python -m pip install -e ".[dev]"
+      - name: Install package with dev and API dependencies
+        run: python -m pip install -e ".[dev,api]"
       - name: Lint
         run: ruff check .
       - name: Check formatting
