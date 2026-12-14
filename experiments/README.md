@@ -9,7 +9,8 @@ One folder per experiment, named `<date it was set up>_<short name>`.
 | `run.json` | `scripts/evaluate_retrieval.py`, `scripts/evaluate_answers.py` | Git commit, data checksums, start time, speed; for generated answers, the batches the responses came from |
 | `official_check.json` | `scripts/check_official_scores.py` | Optional, in an answer experiment. The official QASPER evaluator's numbers for the same predictions, next to ours, and whether they agree |
 | `comparison_by_group.json` | `scripts/compare_answer_groups.py` | Optional, in an answer experiment with `compare_with`. The paired comparison within the groups of the compared run's questions, and what each group adds to the difference |
-| `ask_check.json` | `scripts/check_ask.py` | Optional, in an answer experiment whose answerer is Claude. 20 of its questions asked through `POST /ask` with the Claude API off: whether each reply gives the recorded paragraphs, request, answer, citations and outcome, at no cost. IDs, outcomes and times only |
+| `ask_check.json` | `scripts/check_ask.py` | Optional, in an answer experiment whose answerer is Claude. 20 of its questions asked through `POST /ask` with the Claude API off: whether each reply gives the recorded paragraphs, request, answer, citations and outcome, at no cost. IDs, outcomes and times only, and the database the papers came from |
+| `db_check.json` | `scripts/check_db.py` | Optional, in the answer experiment the API serves. The database against the files it was loaded from (every paragraph and vector), and the recorded rankings of the retrieval experiments within the setting ranked again from the database. Each difference is listed with its explanation. IDs, scores and counts only |
 | `ask_live_check.json` | `scripts/check_ask.py --live --yes` | Optional and paid, in an answer experiment whose answerer is Claude. Two new questions asked twice through `POST /ask`: the first time sent to the Claude API (outcome, cited and given paragraph IDs, tokens, cost), the second answered from storage at no cost. No answers |
 | `error_analysis.json`, `error_analysis.md` | `scripts/analyse_errors.py` | Optional. Where the misses are ranked, how they differ from hits, which misses were sampled for reading |
 | `disagreements.json`, `disagreements.md` | `scripts/sample_disagreements.py` | Optional. Where two methods disagree, a fixed sample of those questions, and the counts of any labels in `disagreement_labels.json` |
@@ -26,9 +27,11 @@ All experiments are summarised in [docs/results.md](../docs/results.md).
 
 The responses of the Claude API are stored with their requests under `data/responses/`, and the batches sent under `data/batches/`. Both quote paper text and are not committed. Scoring reads only the stored responses, so it is free and gives the same answers every time. The API's responses to new questions are stored apart, under `data/responses-ask/`, and are not committed either.
 
+The API reads the papers and paragraph vectors of train and dev from PostgreSQL, loaded from the processed corpus and `data/embeddings/` by `scripts/load_db.py`. The experiments still read the files, and the database is checked against them (`db_check.json`).
+
 ## Rules
 
-1. **Commit the code before running.** `run.json` stores the git commit; with uncommitted code changes the record points at code that is not what ran, and is marked as such.
+1. **Commit the code before running.** `run.json` stores the git commit; with uncommitted code changes the record points at code that is not what ran, and is marked as such. The checks and the database loads store it too.
 2. **A recorded experiment is never overwritten.** To try something else, make a new folder with a new `config.json`.
 3. **Every number shown elsewhere comes from here.** README and notes quote `results.json`; nothing is typed in from a terminal.
 4. **Only train and dev.** The test split is used once, at the end.
@@ -98,7 +101,14 @@ Pair a recorded answer experiment with the run it is compared with, within the g
 python scripts/compare_answer_groups.py experiments/2026-12-06_answers-opus-v1-k10-sample
 ```
 
-Check `POST /ask` against a recorded answer experiment whose answerer is Claude. Offline, 20 of its questions must get exactly the recorded answers, at no cost. `--live` shows the paid check of two new questions, and `--live --yes` sends it. Install the extras first, `python -m pip install -e ".[api,dense,claude]"`:
+Load the papers and paragraph vectors the API reads into PostgreSQL, from the processed corpus and the embedding store of the experiment's retriever, then check the database against those files and against the recorded rankings (no Claude API; about a minute and a half). Install the extras first, `python -m pip install -e ".[api,db,dense,claude]"`:
+
+```bash
+python scripts/load_db.py experiments/2026-12-11_answers-opus-v1-k10
+python scripts/check_db.py experiments/2026-12-11_answers-opus-v1-k10
+```
+
+Check `POST /ask` against a recorded answer experiment whose answerer is Claude, with the papers from the database. Offline, 20 of its questions must get exactly the recorded answers, at no cost. `--live` shows the paid check of two new questions, and `--live --yes` sends it:
 
 ```bash
 python scripts/check_ask.py experiments/2026-12-11_answers-opus-v1-k10

@@ -794,7 +794,7 @@ The API answers a question about one paper with the setting kept on train. Plan 
 ### Checks
 
 - **Unit tests.** 38 new tests of the service and the app, without network access, the SDK or PyTorch.
-- **Offline, against the record** ([`ask_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_check.json), run from commit `2165ee1`). 20 questions of the full train run, drawn with seed 0, were asked word for word through the app, with the Claude API off and a budget of $0:
+- **Offline, against the record** (run from commit `2165ee1`, with the papers and vectors read from files, and recorded in `ask_check.json` in commit `7146aae`; the file now holds the same check run on PostgreSQL, [below](#checks-run-2026-12-13-from-commit-56cf868)). 20 questions of the full train run, drawn with seed 0, were asked word for word through the app, with the Claude API off and a budget of $0:
   - all 20 were answered with status 200;
   - for all 20, the ten paragraphs equal the stored contexts, and the request, answer, citations and outcome equal those recorded with the run;
   - all 20 came from stored responses, at no cost; 19 were answered and 1 declined;
@@ -825,3 +825,72 @@ Both came out as expected:
 - Run again, the live check sends nothing, since both responses are now stored, and its new record says so. The record of the paid run is the one committed in `7146aae`.
 - The API's stored responses quote paper text, so they are not committed.
 
+
+## Serving from PostgreSQL with pgvector (planned 2026-12-13, before the code)
+
+The API reads the papers and their paragraph vectors from PostgreSQL with the pgvector extension, instead of files, and pgvector computes the dense scores. The results must not change. Plan and acceptance criteria: [issue #39](https://github.com/XiaO0o/evidencerag/issues/39). The database module is `src/evidencerag/database.py` and its schema `src/evidencerag/schema.sql`; `scripts/load_db.py` loads the database and `scripts/check_db.py` checks it. Usage: [README](../README.md#api).
+
+### Decisions
+
+1. **What the database holds.** Only what serving needs:
+   - the papers of train and dev;
+   - their paragraphs, with their position in the paper, a mark for the abstract and the hash of the text;
+   - the paragraph vectors of the served setting's embedding store, loaded from `data/embeddings/` without embedding again.
+
+   Test is not loaded. Annotations, recorded experiments, contexts and stored responses stay as files, and the recorded experiments still read files, so they reproduce unchanged.
+2. **PostgreSQL 18 with pgvector 1.0.0.** On this computer from Homebrew, whose pgvector 1.0.0 is built for PostgreSQL 18 and 19; 19.0 had just come out. In CI, from the container `pgvector/pgvector:1.0.0-pg18`. The connection comes from `DATABASE_URL`, by default the local server; no password is set or stored, CI included.
+3. **pgvector computes the dense scores.** The negative inner product (`<#>`) of the question's vector with each paragraph's, in SQL; the vectors have unit length, so the inner product is the cosine similarity. A question searches only its own paper, about 52 units on average, so pgvector scans them exactly. No approximate index (HNSW, IVFFlat) is built; the index on the paper and position is enough.
+   - Changed while writing the code: the scores come from SQL, but the ordering stays in the Python code that ranks the files' scores, by score with ties in the paper's order. That is the order an `ORDER BY` on the score and then the position would give, and the files and the database share one path.
+4. **BM25 stays in Python**, over the paragraphs read from the database: PostgreSQL's full-text ranking is not BM25.
+5. **Loading.**
+   - Each split is loaded in one transaction, after checking that the vectors were built from this corpus file, one for every paragraph, each from its current text.
+   - The checksums of the files are recorded with the load. The same files again change nothing; other files are not loaded over them.
+6. **Floating point.** pgvector and numpy add the 1,024 products of a score in a different order, so near-equal scores can swap. The rule set before the checks: any ranking that differs from the record is explained before merging.
+   - How a difference counts as explained was written into `check_db.py` after a first run on a scratch database had shown four, and before the recorded run. The question is ranked again with numpy, from the files, for the same question vector. If numpy gives the record, the difference comes from pgvector's arithmetic. Any other difference fails the check.
+7. **The API.** At startup it checks that train and dev are loaded and that the vectors of the setting's store are there, before the models are loaded. It keeps a pool of at most two connections.
+8. **Tests.** Unit tests need no database. Ten database tests run on a made-up corpus with vectors of 1,024 dimensions: in CI against the pgvector container, and on this computer when `EVIDENCERAG_TEST_DATABASE_URL` names a database whose name ends in `_test`. Without it they are skipped, except in CI, where they fail.
+
+### Checks (run 2026-12-13, from commit `56cf868`)
+
+All are free; the Claude API is not called. Train and dev were loaded from the same commit. Records: [`db_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/db_check.json) and [`ask_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_check.json).
+
+- **The load.** Train has 888 papers and 47,770 paragraphs, dev 281 and 13,547. Every paragraph's fields, position, abstract mark and text hash, and every vector, equal the files. The loads record the files' checksums.
+- **The rankings, without the reranker.** Every recorded experiment whose retriever is part of the served one ranked its questions again from the database. The first ten of each are compared with the record:
+
+| Recorded experiment | Questions | Equal to the record | Different, explained by pgvector's arithmetic |
+| --- | --- | --- | --- |
+| [`2026-11-17_bm25-combined`](../experiments/2026-11-17_bm25-combined/) (train) | 2,098 | 2,098 | 0 |
+| [`2026-11-17_dense-qwen3`](../experiments/2026-11-17_dense-qwen3/) (train) | 2,098 | 2,096 | 2 |
+| [`2026-11-21_fusion-rrf`](../experiments/2026-11-21_fusion-rrf/) (train) | 2,098 | 2,097 | 1 |
+| [`2026-12-05_dev-bm25-combined`](../experiments/2026-12-05_dev-bm25-combined/) (dev) | 888 | 888 | 0 |
+| [`2026-12-05_dev-dense-qwen3`](../experiments/2026-12-05_dev-dense-qwen3/) (dev) | 888 | 888 | 0 |
+| [`2026-12-05_dev-fusion-rrf`](../experiments/2026-12-05_dev-fusion-rrf/) (dev) | 888 | 888 | 0 |
+
+- **The reranker's input.** For 2,592 of the 2,593 train questions, the first 20 fused paragraphs from the database are the 20 of the stored contexts, which the reranker only reorders. The other one is explained by pgvector's arithmetic, and after reranking the ten paragraphs given to Claude are the stored ones.
+- **pgvector against numpy, for the same question vectors.**
+  - Scores differ by at most 1.3 × 10⁻⁶ on train and 1.4 × 10⁻⁶ on dev.
+  - The full rankings, over all of a paper's paragraphs, differ for 56 train questions and 14 dev questions. Apart from the two above, only below the first ten.
+- **The API on the database.** The offline check of `POST /ask` answers its 20 questions exactly as recorded, as it did with the files. Retrieval took 1.01 s a question on average (1.00 s with the files).
+
+The four differences:
+
+1. **Dense retrieval**, question `4c7ac51a…` of paper 1910.02339.
+   - Three paragraphs, `s24:p004`, `s24:p009` and `s24:p019`, have scores within 2 × 10⁻⁷ of one another by either method, about 0.4679322.
+   - pgvector puts `s24:p009` 3 × 10⁻⁸ above the other two, so it takes rank 9, and `s24:p019` drops out of the first ten.
+2. **Dense retrieval**, question `62afbf8b…` of paper 1908.02322.
+   - At ranks 10 and 11, `s07:p001` scores 0.506763458 and `s03:p004` 0.506763101 with numpy, 3.6 × 10⁻⁷ apart.
+   - pgvector gives 0.506763160 and 0.506763399, the other way round.
+3. **Fusion**, question `94ec0e20…` of paper 1907.04152. Rank 10 is `s11:p000` in the record and `s00:p008` from the database. The fused ranks follow the dense ranks beneath them, and numpy gives the record.
+4. **The reranker's input**, question `5cb3d696…` of paper 1909.00153. `s04:p000` (stored contexts) and `s06:p001` (database) change places across rank 20. After reranking, the ten paragraphs given to Claude are the stored ones.
+
+### What the checks do not show
+
+- **The reranked order of every question.** For all 2,593 train questions, only the set of paragraphs the reranker receives was compared. The reranker ran only for the one whose set differs. The whole path, reranker and Claude included, ran for the 20 questions of the offline API check.
+- **The reranker's input on dev.** No contexts are stored for dev; its dense and fusion rankings are compared above.
+- **Search across papers.** A question searches one paper. Searching the whole corpus would need an approximate index, and its own checks.
+
+### Limitations
+
+- **Not bit for bit the files.** 4 of the 8,565 compared rankings that use dense scores differ from the record, each by a near-tie. A train question asked word for word may therefore, rarely, get other paragraphs than in the full run, and then make a request that is not stored.
+- **Loaded before serving.** The API stops at startup if the database cannot be reached or does not hold train and dev. If the database goes away while the API runs, a question gets a 500. Error handling is the next task.
+- **The database is local.** No password is set; the server trusts connections from this computer.
