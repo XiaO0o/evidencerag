@@ -5,6 +5,7 @@ database they are skipped, except in CI.
 """
 
 import json
+import re
 
 import numpy as np
 import pytest
@@ -130,9 +131,40 @@ def test_the_database_must_hold_train_and_dev(db, database_url, database_files):
         db.Database(database_url)
 
 
-def test_an_unreachable_database_is_reported(db):
-    with pytest.raises(db.Unavailable, match="cannot connect to the database at"):
-        db.Database("postgresql://localhost:1/nothing_test")
+def test_an_unreachable_database_is_reported_with_the_reason(db):
+    message = (
+        "cannot connect to the database at 127.0.0.1:1/nothing_test: Connection "
+        "refused (Is the server running on that host and accepting TCP/IP connections?)"
+    )
+    with pytest.raises(db.Unavailable, match=f"^{re.escape(message)}$"):
+        db.Database("postgresql://127.0.0.1:1/nothing_test")
+
+
+def test_a_missing_database_is_reported_by_name(db, database_url):
+    from psycopg.conninfo import make_conninfo
+
+    name = "evidencerag_missing_test"
+    message = f'/{name}: database "{name}" does not exist'
+    with pytest.raises(db.Unavailable, match=f"{re.escape(message)}$"):
+        db.Database(make_conninfo(database_url, dbname=name))
+
+
+def test_the_servers_reason_comes_before_a_refused_address(db):
+    import psycopg
+
+    tried = "connection failed: connection to server at"
+    error = psycopg.OperationalError(
+        f'{tried} "::1", port 5432 failed: Connection refused\n'
+        "\tIs the server running on that host and accepting TCP/IP connections?\n"
+        "Multiple connection attempts failed. All failures were:\n"
+        f"- host: 'localhost', port: '5432', hostaddr: '127.0.0.1': {tried} "
+        f'"127.0.0.1", port 5432 failed: FATAL:  database "x" does not exist\n'
+        f"- host: 'localhost', port: '5432', hostaddr: '::1': {tried} "
+        '"::1", port 5432 failed: Connection refused\n'
+        "\tIs the server running on that host and accepting TCP/IP connections?"
+    )
+    assert db.failure_reason(error) == 'database "x" does not exist'
+    assert db.failure_reason(psycopg.OperationalError("")) == "OperationalError"
 
 
 def test_pgvector_scores_as_numpy_does(

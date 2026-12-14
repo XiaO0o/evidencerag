@@ -76,6 +76,25 @@ def text_sha256(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def failure_reason(error: psycopg.OperationalError) -> str:
+    """Why the connection failed, without the addresses tried.
+
+    psycopg tries each address of the host (localhost: 127.0.0.1 and ::1) and reports
+    every failure, the last first. The reason is the server's if an address reached
+    it, as 'database "x" does not exist'; else the last address's, as "Connection
+    refused (Is the server running on that host and accepting TCP/IP connections?)".
+    """
+    lines = str(error).strip().splitlines()
+    if not lines:
+        return type(error).__name__
+    at = next((i for i, line in enumerate(lines) if "failed: FATAL:" in line), 0)
+    reason = lines[at].rpartition("failed: ")[2].removeprefix("FATAL:").strip()
+    hint = lines[at + 1] if at + 1 < len(lines) else ""
+    if hint.startswith("\t"):
+        reason += f" ({hint.strip()})"
+    return reason
+
+
 def connect(url: str, timeout: int = 5, vectors: bool = False) -> psycopg.Connection:
     """A connection in autocommit mode: each `transaction()` block commits on its own.
 
@@ -84,9 +103,8 @@ def connect(url: str, timeout: int = 5, vectors: bool = False) -> psycopg.Connec
     try:
         connection = psycopg.connect(url, autocommit=True, connect_timeout=timeout)
     except psycopg.OperationalError as error:
-        reason = str(error).strip().splitlines()[-1]
         raise Unavailable(
-            f"cannot connect to the database at {where(url)}: {reason}"
+            f"cannot connect to the database at {where(url)}: {failure_reason(error)}"
         ) from error
     if vectors:
         register_vector(connection)
