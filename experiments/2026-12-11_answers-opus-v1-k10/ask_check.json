@@ -1,7 +1,7 @@
 {
   "experiment": "2026-12-11_answers-opus-v1-k10",
-  "checked_at": "2026-12-13T22:03:42+00:00",
-  "git_commit": "56cf86859555e0eff752442bd63ea0e793858740",
+  "checked_at": "2026-12-14T20:47:04+00:00",
+  "git_commit": "05150cf499661b3581af3f3bb9f093cd807cb59f",
   "uncommitted_code_changes": false,
   "database": {
     "where": "localhost:5432/evidencerag",
@@ -54,8 +54,14 @@
     "declined": 1
   },
   "mean_seconds": {
-    "retrieval": 1.006394381163409,
-    "answer": 0.00022315018577501178
+    "retrieval": 1.0138073874579276,
+    "answer": 0.00024296669871546329
+  },
+  "log": {
+    "rows": 20,
+    "first_query_id": 29,
+    "last_query_id": 48,
+    "equal_to_the_replies": 20
   },
   "per_question": [
     {
@@ -70,8 +76,10 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.1634709590580314,
-      "answer_seconds": 0.0003012079978361726
+      "retrieval_seconds": 1.1671338329324499,
+      "answer_seconds": 0.0002886250149458647,
+      "query_id": 29,
+      "logged_equal": true
     },
     {
       "question_id": "b7291845ccf08313e09195befd3c8030f28f6a9e",
@@ -85,8 +93,10 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.0097850828897208,
-      "answer_seconds": 0.00023137510288506746
+      "retrieval_seconds": 1.0200058750342578,
+      "answer_seconds": 0.00024020799901336432,
+      "query_id": 30,
+      "logged_equal": true
     },
     {
       "question_id": "cfffc94518d64cb3c8789395707e4336676e0345",
@@ -100,8 +110,10 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 0.8417453749570996,
-      "answer_seconds": 0.00020474998746067286
+      "retrieval_seconds": 0.8492349580628797,
+      "answer_seconds": 0.0002277499297633767,
+      "query_id": 31,
+      "logged_equal": true
     },
     {
       "question_id": "5e057e115f8976bf9fe70ab5321af72eb4b4c0fc",
@@ -115,8 +127,10 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.1257437909953296,
-      "answer_seconds": 0.00024216691963374615
+      "retrieval_seconds": 1.133753624977544,
+      "answer_seconds": 0.00030562502797693014,
+      "query_id": 32,
+      "logged_equal": true
     },
     {
       "question_id": "92412a449c28b9121a4a4f4acca996563f107131",
@@ -130,8 +144,10 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 0.9895217911107466,
-      "answer_seconds": 0.0002271248959004879
+      "retrieval_seconds": 1.0119744170224294,
+      "answer_seconds": 0.0002342079533264041,
+      "query_id": 33,
+      "logged_equal": true
     },
     {
       "question_id": "439af1232a012fc4d94ef2ffe305dd405bee3888",
@@ -145,8 +161,10 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.0095788750331849,
-      "answer_seconds": 0.00020054203923791647
+      "retrieval_seconds": 1.0147527500521392,
+      "answer_seconds": 0.00022970896679908037,
+      "query_id": 34,
+      "logged_equal": true
     },
     {
       "question_id": "ff0f77392abc905fe76e0b8c28a76dfb0372a0ec",
@@ -160,8 +178,10 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 0.7518478749552742,
-      "answer_seconds": 0.00021820899564772844
+      "retrieval_seconds": 0.757284416933544,
+      "answer_seconds": 0.0002009579911828041,
+      "query_id": 35,
+      "logged_equal": true
     },
     {
       "question_id": "d3092cd32cd581a57fa4844f80fe18d6b920e903",
@@ -175,8 +195,10 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.3738566670799628,
-      "answer_seconds": 0.0002229579258710146
+      "retrieval_seconds": 1.3841524579329416,
+      "answer_seconds": 0.00025929207913577557,
+      "query_id": 36,
+      "logged_equal": true
     },
     {
       "question_id": "bab8c69e183bae6e30fc362009db9b46e720225e",
@@ -190,8 +212,10 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 0.8418518750695512,
-      "answer_seconds": 0.0002090419875457883
+      "retrieval_seconds": 0.8466554170008749,
+      "answer_seconds": 0.00022612500470131636,
+      "query_id": 37,
+      "logged_equal": true
     },
     {
       "question_id": "a7829abed2186f757a59d3da44893c0172c7012b",
@@ -205,8 +229,10 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.1183961250353605,
-      "answer_seconds": 0.00018141698092222214
+      "retrieval_seconds": 1.1276091249892488,
+      "answer_seconds": 0.00022808404173702002,
+      "query_id": 38,
+      "logged_equal": true
     },
     {
       "question_id": "c309e87c9e08cf847f31e554577d6366faec1ea0",
@@ -220,8 +246,10 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.0657297080615535,
-      "answer_seconds": 0.00022212497424334288
+      "retrieval_seconds": 1.0686663329834118,
+      "answer_seconds": 0.0002749590203166008,
+      "query_id": 39,
+      "logged_equal": true
     },
     {
       "question_id": "4cbc56d0d53c4c03e459ac43e3c374b75fd48efe",
@@ -235,8 +263,10 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 0.9461699579842389,
-      "answer_seconds": 0.00021179195027798414
+      "retrieval_seconds": 0.9421855000546202,
+      "answer_seconds": 0.00021829199977219105,
+      "query_id": 40,
+      "logged_equal": true
     },
     {
       "question_id": "3b7798a6bce1a5faf411bb12e2e011dbab1e279d",
@@ -250,8 +280,10 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 0.903620416065678,
-      "answer_seconds": 0.00020995899103581905
+      "retrieval_seconds": 0.9055755831068382,
+      "answer_seconds": 0.00022291694767773151,
+      "query_id": 41,
+      "logged_equal": true
     },
     {
       "question_id": "db62d5d83ec187063b57425affe73fef8733dd28",
@@ -265,8 +297,10 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.0583284579915926,
-      "answer_seconds": 0.00020895898342132568
+      "retrieval_seconds": 1.0636303750798106,
+      "answer_seconds": 0.00026599992997944355,
+      "query_id": 42,
+      "logged_equal": true
     },
     {
       "question_id": "c9e9c5f443649593632656a5934026ad8ccc1712",
@@ -280,8 +314,10 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.089726416976191,
-      "answer_seconds": 0.00020350003615021706
+      "retrieval_seconds": 1.0967461249092594,
+      "answer_seconds": 0.0002470830222591758,
+      "query_id": 43,
+      "logged_equal": true
     },
     {
       "question_id": "3b090b416c4ad7d9b5b05df10c5e7770a4590f6a",
@@ -295,8 +331,10 @@
       "outcome": "declined",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.1001994580728933,
-      "answer_seconds": 0.00023545895237475634
+      "retrieval_seconds": 1.1066798750543967,
+      "answer_seconds": 0.00023995793890208006,
+      "query_id": 44,
+      "logged_equal": true
     },
     {
       "question_id": "771b373d09e6eb50a74fffbf72d059ad44e73ab0",
@@ -310,8 +348,10 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 0.7789831249974668,
-      "answer_seconds": 0.0002561250003054738
+      "retrieval_seconds": 0.7894221249734983,
+      "answer_seconds": 0.00024029100313782692,
+      "query_id": 45,
+      "logged_equal": true
     },
     {
       "question_id": "ba05a53f5563b9dd51cc2db241c6e9418bc00031",
@@ -325,8 +365,10 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 0.9173617080086842,
-      "answer_seconds": 0.00023204192984849215
+      "retrieval_seconds": 0.9322057079989463,
+      "answer_seconds": 0.0002316250465810299,
+      "query_id": 46,
+      "logged_equal": true
     },
     {
       "question_id": "96c20af8bbef435d0d534d10c42ae15ff2f926f8",
@@ -340,8 +382,10 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.1403562920168042,
-      "answer_seconds": 0.00022604200057685375
+      "retrieval_seconds": 1.146820000023581,
+      "answer_seconds": 0.00026345904916524887,
+      "query_id": 47,
+      "logged_equal": true
     },
     {
       "question_id": "bcec22a75c1f899e9fcea4996457cf177c50c4c5",
@@ -355,8 +399,10 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 0.9016136669088155,
-      "answer_seconds": 0.00021820806432515383
+      "retrieval_seconds": 0.911659250035882,
+      "answer_seconds": 0.00021416600793600082,
+      "query_id": 48,
+      "logged_equal": true
     }
   ],
   "passed": true
