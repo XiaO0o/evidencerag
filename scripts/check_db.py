@@ -344,8 +344,9 @@ def differences_line(result: dict) -> str:
     if not differ:
         return ""
     return (
-        f"; {differ} differ, {result['explained_by_arithmetic']} from pgvector's "
-        "arithmetic (numpy, for the same question vector, gives the record)"
+        f"; {differ} {'differs' if differ == 1 else 'differ'}, "
+        f"{result['explained_by_arithmetic']} from pgvector's arithmetic "
+        "(numpy, for the same question vector, gives the record)"
     )
 
 
