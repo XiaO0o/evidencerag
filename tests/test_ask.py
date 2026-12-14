@@ -304,18 +304,34 @@ def test_an_experiment_that_is_not_recorded_is_refused(tmp_path):
         ask.load_setting(planned)
 
 
-def test_the_papers_are_those_of_train_and_dev(tmp_path):
-    for split, paper_id in (("train", "a"), ("dev", "b"), ("test", "c")):
-        record = {
-            "paragraph_id": f"{paper_id}:abs",
-            "paper_id": paper_id,
-            "section_index": 0,
-            "paragraph_index": 0,
-            "section_name": "Abstract",
-            "text": "An abstract.",
-        }
-        (tmp_path / f"corpus-{split}.jsonl").write_text(json.dumps(record) + "\n")
-    assert set(ask.load_papers(tmp_path)) == {"a", "b"}
+def test_the_service_reads_papers_and_vectors_from_the_database(
+    db, loaded_database, served_dense, monkeypatch
+):
+    """With the made-up corpus of conftest.py, in the test database."""
+    from evidencerag import dense
+    from evidencerag.retrieval import dense_settings
+
+    built = []
+    monkeypatch.setattr(ask, "make_retriever", lambda config: built.append(config))
+    monkeypatch.setattr(dense, "_store_for", dense.file_store)
+    monkeypatch.setattr(dense, "_BACKENDS", {})
+    service = ask.load_service(
+        EXPERIMENTS / FULL_RUN,
+        database_url=loaded_database.url,
+        budget_usd=0,
+        offline=True,
+    )
+    try:
+        assert built == [ask.load_setting(EXPERIMENTS / FULL_RUN).retriever]
+        assert isinstance(service.papers, db.Papers) and len(service.papers) == 3
+        assert [load["split"] for load in service.database.describe()["loads"]] == [
+            "dev",
+            "train",
+        ]
+        store = dense._store_for(dense_settings(served_dense))
+        assert isinstance(store, db.VectorStore)  # pgvector scores the paragraphs
+    finally:
+        service.database.close()
 
 
 class FakeAPIError(Exception):

@@ -4,7 +4,7 @@ Question answering over English scientific papers, with citations that can be ch
 
 **Goal.** A user picks one paper from a fixed corpus and asks a question about it. The system retrieves the relevant paragraphs from that paper, generates an answer grounded in them, cites the paragraphs it used, and says so when the evidence is insufficient. Retrieval and answers are evaluated against the human annotations in [QASPER](https://arxiv.org/abs/2105.03011).
 
-> **Status: work in progress, week 4 of 8.** Only the rows marked *Implemented* below exist in this repository. The results so far are retrieval results on the training and dev splits, and answers on the training split: Claude Opus 5.5 with citations and refusals, and two floors that need no model. A local API, `POST /ask`, answers with the chosen setting. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
+> **Status: work in progress, week 5 of 8.** Only the rows marked *Implemented* below exist in this repository. The results so far are retrieval results on the training and dev splits, and answers on the training split: Claude Opus 5.5 with citations and refusals, and two floors that need no model. A local API, `POST /ask`, answers with the chosen setting, reading the papers and their paragraph vectors from PostgreSQL with pgvector. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
 
 ## Status
 
@@ -25,7 +25,8 @@ Question answering over English scientific papers, with citations that can be ch
 | Answer scoring with the official QASPER metrics, checked against the official evaluator; contexts stored from the reranked retrieval; two floors that need no model | Implemented | Week 4 |
 | Answers by Claude Opus 5.5 with paragraph citations and insufficient-evidence refusals: stored responses, a cost estimate and a budget before every paid run, settings chosen on a fixed sample of 100 papers, one recorded run on all of train | Implemented | Week 4 |
 | API: `POST /ask` on this computer, answering with the setting read from the records of the full train run; checked offline against 20 recorded answers and live on two new questions | Implemented | Week 4 |
-| PostgreSQL/pgvector storage, query logging, error handling | Planned | Week 5 |
+| PostgreSQL with pgvector: the papers, paragraphs and vectors of train and dev, which the API reads and pgvector scores; checked against the files and the recorded rankings | Implemented | Week 5 |
+| Query logging, error handling | Planned | Week 5 |
 | Web UI, Docker startup | Planned | Week 6 |
 | Held-out evaluation, manual citation review, error analysis | Planned | Week 7 |
 
@@ -87,33 +88,44 @@ Claude Opus 5.5 answers from the first ten paragraphs of the reranked retrieval,
 
 ## Development setup
 
-Requires Python 3.14 or newer. The `api` extra (FastAPI and uvicorn) is part of the development install because the tests of the API need it; CI installs the same:
+Requires Python 3.14 or newer. The `api` extra (FastAPI and uvicorn) and the `db` extra (the PostgreSQL client and pgvector's adapter) are part of the development install, because their tests need them; CI installs the same:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e ".[dev,api]"
+python -m pip install -e ".[dev,api,db]"
 ```
+
+The API reads from PostgreSQL 18 with the pgvector extension. On macOS, with Homebrew:
+
+```bash
+brew install postgresql@18 pgvector
+brew services start postgresql@18
+/opt/homebrew/opt/postgresql@18/bin/createdb evidencerag
+/opt/homebrew/opt/postgresql@18/bin/createdb evidencerag_test
+```
+
+`postgresql@18` is keg-only, so its commands are called by their full path. `brew services` keeps the server running, and starts it again at login. The local server trusts connections from this computer, so no password is set or stored. `evidencerag` is what the API reads; `evidencerag_test` is for the database tests, which drop and make again its tables.
 
 Dense retrieval and reranking also need PyTorch and a neural model, kept out of the default install so that CI and the keyword methods stay light:
 
 ```bash
-python -m pip install -e ".[dev,api,dense]"
+python -m pip install -e ".[dev,api,db,dense]"
 ```
 
 Generated answers come from the Claude API. Sending requests needs the Anthropic SDK and a Claude Console account; sign in with the `ant` command-line tool (`brew install anthropics/tap/ant` on macOS), or set an `ANTHROPIC_API_KEY` environment variable. No key is stored in the repository. Scoring reads stored responses, so the tests and CI run without either:
 
 ```bash
-python -m pip install -e ".[dev,api,claude]"
+python -m pip install -e ".[dev,api,db,claude]"
 ant auth login
 ```
 
-Run the same checks as CI:
+Run the same checks as CI. The database tests run when `EVIDENCERAG_TEST_DATABASE_URL` names a database whose name ends in `_test`, and are skipped without it. CI sets it, and there a missing database fails the tests instead of skipping them:
 
 ```bash
 python -m ruff check .
 python -m ruff format --check .
-python -m pytest
+EVIDENCERAG_TEST_DATABASE_URL=postgresql://localhost:5432/evidencerag_test python -m pytest
 ```
 
 The `python -m` prefix makes sure the tools installed in `.venv` are used. Without it, a shell that already knows a global `ruff` or `pytest` (for example from Anaconda) can keep running that one, and `pytest` then fails with `ModuleNotFoundError: No module named 'evidencerag'`.
@@ -152,14 +164,17 @@ Design decisions and known limitations are in [docs/retrieval_notes.md](docs/ret
 
 ## API
 
-`POST /ask` answers a question about one paper with the setting of the full train run, read from its records: the first ten paragraphs of the reranked retrieval, the abstract as background, and Claude Opus 5.5 with prompt v1. Serving also needs PyTorch, the Anthropic SDK and the credentials described in [Development setup](#development-setup):
+`POST /ask` answers a question about one paper with the setting of the full train run, read from its records: the first ten paragraphs of the reranked retrieval, the abstract as background, and Claude Opus 5.5 with prompt v1. Serving also needs PyTorch, the Anthropic SDK, PostgreSQL and the credentials described in [Development setup](#development-setup).
+
+The papers of train and dev and their paragraph vectors are loaded into PostgreSQL once, from the processed corpus and the stored embeddings, after checking that these agree. Loading the same files again changes nothing, and other files are not loaded over them. The database is the local `evidencerag` unless `--database-url` or `DATABASE_URL` names another:
 
 ```bash
-python -m pip install -e ".[api,dense,claude]"
+python -m pip install -e ".[api,db,dense,claude]"
+python scripts/load_db.py experiments/2026-12-11_answers-opus-v1-k10
 python scripts/serve.py experiments/2026-12-11_answers-opus-v1-k10
 ```
 
-The server loads the papers and both Qwen3 models once, then listens on this computer only, at http://127.0.0.1:8000, without authentication. The documentation of the API is at http://127.0.0.1:8000/docs. Ask from another terminal:
+The server loads both Qwen3 models once, then listens on this computer only, at http://127.0.0.1:8000, without authentication. For each question it reads the paper's paragraphs from PostgreSQL, and pgvector scores their vectors against the question's. The documentation of the API is at http://127.0.0.1:8000/docs. Ask from another terminal:
 
 ```bash
 curl -s http://127.0.0.1:8000/ask -H 'content-type: application/json' \
@@ -167,11 +182,17 @@ curl -s http://127.0.0.1:8000/ask -H 'content-type: application/json' \
 ```
 
 - **The reply** gives the answer (`null` when Claude declines), the `outcome`, the cited paragraphs with their IDs, section names and text, and the IDs of the ten paragraphs given. It also says whether the response was stored, what it cost, and how long retrieval and answering took.
-- **Papers**: the 1,169 of train and dev. The test split is not served.
+- **Papers**: the 1,169 of train and dev, from PostgreSQL. The test split is not loaded.
 - **Cost.** A stored response is reused at no cost: the answer experiments' responses are looked up first, then the API's own. A training question asked word for word, like the one above, gets its recorded answer. A new question is sent at standard prices, about $0.015 at the full train run's mean token counts, and its response is stored under `data/responses-ask/` (not committed). The server stops sending once it has spent `--budget-usd`, $1 by default; with `--offline` it never sends.
 - **Errors**: 404 for an unknown paper; 422 for an empty question or one over 1,000 characters; 502 when the Claude API fails; 503 when the response is not stored and the server is offline or has spent its budget.
 - **Limits**: one question at a time, with about 1 s of retrieval each, even when the response is stored; no authentication and no streaming.
-- **Checked against the records.** Asked offline, 20 training questions got exactly the recorded paragraphs, requests, answers, citations and outcomes, at no cost ([`ask_check.json`](experiments/2026-12-11_answers-opus-v1-k10/ask_check.json)). Two new questions were sent once, for $0.0230 in all: one was answered with a citation and one declined, as expected. Asked again, both came from storage at no cost ([`ask_live_check.json`](experiments/2026-12-11_answers-opus-v1-k10/ask_live_check.json)). Design, checks and limitations: [docs/answer_notes.md](docs/answer_notes.md#serving-answers-post-ask-planned-2026-12-13-before-the-code).
+- **Checked against the records.** Asked offline, from the database, 20 training questions got exactly the recorded paragraphs, requests, answers, citations and outcomes, at no cost ([`ask_check.json`](experiments/2026-12-11_answers-opus-v1-k10/ask_check.json)). Two new questions, asked before the database, were sent once, for $0.0230 in all: one was answered with a citation and one declined, as expected. Asked again, both came from storage at no cost ([`ask_live_check.json`](experiments/2026-12-11_answers-opus-v1-k10/ask_live_check.json)). Design, checks and limitations: [docs/answer_notes.md](docs/answer_notes.md#serving-answers-post-ask-planned-2026-12-13-before-the-code).
+- **The database against the files** ([`db_check.json`](experiments/2026-12-11_answers-opus-v1-k10/db_check.json)). Every loaded paragraph and vector equals the files. Ranked again from the database, without the reranker, the recorded rankings come back, apart from 4 of the 8,565 that use dense scores:
+  - 2 of the 2,098 dense rankings of train;
+  - 1 of the 2,098 fusion rankings of train;
+  - the reranker's input for 1 of the 2,593 train questions, where the ten paragraphs given to Claude stay the same.
+
+  pgvector adds the 1,024 products of a score in another order than numpy, so scores differ by up to 1.4 × 10⁻⁶ and near-ties can swap. For each of the 4, numpy, given the same question vector, gives the recorded ranking. Details: [docs/answer_notes.md](docs/answer_notes.md#serving-from-postgresql-with-pgvector-planned-2026-12-13-before-the-code).
 
 ## Evaluation
 
@@ -279,7 +300,7 @@ python scripts/fusion_outcomes.py experiments/2026-12-05_rerank-qwen3 experiment
 | `docs/qasper_processing.md` | Generated counts of the processed corpus and annotations |
 | `docs/retrieval_notes.md` | Retrieval and evaluation design decisions, verification, findings and limitations |
 | `docs/error_analysis.md` | Why the BM25 baseline misses, and what to try next |
-| `docs/answer_notes.md` | Answer scoring and answer design decisions, checks, findings and limitations |
+| `docs/answer_notes.md` | Answer scoring and answer design decisions, checks, findings and limitations; serving them through the API, from PostgreSQL |
 | `docs/results.md` | Generated summary of all recorded experiments |
 | `experiments/` | One folder per experiment: configuration, results, code and data versions. `experiments/samples/` holds fixed samples of papers |
 | `docs/weekly/` | Weekly log: what was done, what was found, what is next |

@@ -394,6 +394,32 @@ def configs_within(config: dict) -> list[dict]:
     return found
 
 
+def dense_settings(config: dict):
+    """The dense.Settings of a dense retriever config, with search_dense's defaults."""
+    from evidencerag import dense
+
+    options = RETRIEVERS["dense"].options
+    return dense.Settings(
+        config["model"],
+        config["revision"],
+        config["query_instruction"],
+        config["max_length"],
+        config.get("device", options["device"][0]),
+        config.get("dtype", options["dtype"][0]),
+    )
+
+
+def dense_stores(config: dict) -> list[str]:
+    """The names of the embedding stores that a retriever config's dense parts use."""
+    return sorted(
+        {
+            dense_settings(part).store_name()
+            for part in configs_within(config)
+            if part["method"] == "dense"
+        }
+    )
+
+
 def changed_options(config: dict) -> dict:
     """The options in a retriever config that differ from the method's defaults."""
     method = RETRIEVERS[config["method"]]

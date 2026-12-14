@@ -28,13 +28,21 @@ dense = [
 claude = [
     "anthropic>=2.17,<3",
 ]
-# The HTTP API (scripts/serve.py). Serving also needs the dense and claude extras:
-# python -m pip install -e ".[api,dense,claude]"
+# The HTTP API (scripts/serve.py). Serving also needs the db, dense and claude extras:
+# python -m pip install -e ".[api,db,dense,claude]"
 # Both are before 1.0, where a minor release can change behaviour, so each range is
 # kept to one minor version.
 api = [
     "fastapi>=0.168,<0.169",
     "uvicorn>=0.56,<0.57",
+]
+# PostgreSQL with pgvector, which the API reads the papers and paragraph vectors from
+# (scripts/load_db.py loads them). The binary package brings its own client library.
+# pgvector's Python package is before 1.0, so its range is kept to one minor version.
+db = [
+    "pgvector>=0.5,<0.6",
+    "psycopg[binary]>=3.3,<3.4",
+    "psycopg-pool>=3.3,<3.4",
 ]
 dev = [
     # FastAPI's test client, for the tests of the API, needs httpx2.

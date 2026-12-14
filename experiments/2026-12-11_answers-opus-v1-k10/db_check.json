@@ -1,0 +1,376 @@
+{
+  "experiment": "2026-12-11_answers-opus-v1-k10",
+  "checked_at": "2026-12-13T22:03:08+00:00",
+  "git_commit": "56cf86859555e0eff752442bd63ea0e793858740",
+  "uncommitted_code_changes": false,
+  "database": {
+    "where": "localhost:5432/evidencerag",
+    "postgresql": "18.7 (Homebrew)",
+    "pgvector": "1.0.0",
+    "loads": [
+      {
+        "split": "dev",
+        "corpus_file": "corpus-dev.jsonl",
+        "corpus_sha256": "f310fc6d61f35850b2abc6fb5259839e5ccdb825282deda89a62212387aac98d",
+        "store": "Qwen--Qwen3-Embedding-0.6B-2028ba7e9bb3",
+        "vectors_sha256": "2216250340518f5e025b53ed1b7c0742aa053925b57f476b10b61008a6d0b5b5",
+        "ids_sha256": "c9615bd2f9f8dab98299b43b991fd6c9906c498d02195bd16df59e937b29fdc0",
+        "papers": 281,
+        "paragraphs": 13547,
+        "loaded_at": "2026-12-13T22:01:29+00:00",
+        "git_commit": "56cf86859555e0eff752442bd63ea0e793858740",
+        "uncommitted_code_changes": false
+      },
+      {
+        "split": "train",
+        "corpus_file": "corpus-train.jsonl",
+        "corpus_sha256": "175c58da9766a38021a5e5fdd22fbf8a7847c17c61ba765dd658b947bf05b186",
+        "store": "Qwen--Qwen3-Embedding-0.6B-2028ba7e9bb3",
+        "vectors_sha256": "ba6be61a82b45acb8e9a32622000a827de20252cc962edb53d904593138ca0f2",
+        "ids_sha256": "3ee8cc83b33b474559ab103d9cd930568d7968602098e094aa8d0d2f6d7a65d1",
+        "papers": 888,
+        "paragraphs": 47770,
+        "loaded_at": "2026-12-13T22:01:27+00:00",
+        "git_commit": "56cf86859555e0eff752442bd63ea0e793858740",
+        "uncommitted_code_changes": false
+      }
+    ]
+  },
+  "load": [
+    {
+      "split": "train",
+      "papers": 888,
+      "paragraphs": 47770,
+      "vectors": 47770,
+      "files": {
+        "papers": 888,
+        "paragraphs": 47770
+      },
+      "paragraphs_equal": 47770,
+      "vectors_equal": 47770,
+      "load_records_the_files": true,
+      "different": [],
+      "passed": true
+    },
+    {
+      "split": "dev",
+      "papers": 281,
+      "paragraphs": 13547,
+      "vectors": 13547,
+      "files": {
+        "papers": 281,
+        "paragraphs": 13547
+      },
+      "paragraphs_equal": 13547,
+      "vectors_equal": 13547,
+      "load_records_the_files": true,
+      "different": [],
+      "passed": true
+    }
+  ],
+  "rankings": [
+    {
+      "experiment": "2026-11-17_bm25-combined",
+      "split": "train",
+      "method": "bm25",
+      "first": 10,
+      "questions": 2098,
+      "equal": 2098,
+      "explained_by_arithmetic": 0,
+      "unexplained": 0,
+      "different": []
+    },
+    {
+      "experiment": "2026-11-17_dense-qwen3",
+      "split": "train",
+      "method": "dense",
+      "first": 10,
+      "questions": 2098,
+      "equal": 2096,
+      "explained_by_arithmetic": 2,
+      "unexplained": 0,
+      "different": [
+        {
+          "question_id": "4c7ac51a66c15593082e248451e8f6896e476ffb",
+          "paper_id": "1910.02339",
+          "recorded": [
+            "1910.02339:s17:p005",
+            "1910.02339:s17:p002",
+            "1910.02339:s13:p000",
+            "1910.02339:s11:p000",
+            "1910.02339:s20:p000",
+            "1910.02339:s18:p012",
+            "1910.02339:s17:p004",
+            "1910.02339:s24:p014",
+            "1910.02339:s24:p004",
+            "1910.02339:s24:p019"
+          ],
+          "database": [
+            "1910.02339:s17:p005",
+            "1910.02339:s17:p002",
+            "1910.02339:s13:p000",
+            "1910.02339:s11:p000",
+            "1910.02339:s20:p000",
+            "1910.02339:s18:p012",
+            "1910.02339:s17:p004",
+            "1910.02339:s24:p014",
+            "1910.02339:s24:p009",
+            "1910.02339:s24:p004"
+          ],
+          "numpy_gives_the_record": true,
+          "scores": [
+            {
+              "paragraph_id": "1910.02339:s24:p009",
+              "pgvector": 0.46793216466903687,
+              "numpy": 0.4679322838783264
+            },
+            {
+              "paragraph_id": "1910.02339:s24:p004",
+              "pgvector": 0.4679321348667145,
+              "numpy": 0.4679322838783264
+            },
+            {
+              "paragraph_id": "1910.02339:s24:p019",
+              "pgvector": 0.4679321348667145,
+              "numpy": 0.4679322838783264
+            }
+          ]
+        },
+        {
+          "question_id": "62afbf8b1090e56fdd2a2fa2bdb687c3995477f6",
+          "paper_id": "1908.02322",
+          "recorded": [
+            "1908.02322:s03:p002",
+            "1908.02322:s03:p001",
+            "1908.02322:s05:p002",
+            "1908.02322:s03:p007",
+            "1908.02322:s07:p000",
+            "1908.02322:s03:p009",
+            "1908.02322:s03:p008",
+            "1908.02322:s03:p010",
+            "1908.02322:s03:p005",
+            "1908.02322:s07:p001"
+          ],
+          "database": [
+            "1908.02322:s03:p002",
+            "1908.02322:s03:p001",
+            "1908.02322:s05:p002",
+            "1908.02322:s03:p007",
+            "1908.02322:s07:p000",
+            "1908.02322:s03:p009",
+            "1908.02322:s03:p008",
+            "1908.02322:s03:p010",
+            "1908.02322:s03:p005",
+            "1908.02322:s03:p004"
+          ],
+          "numpy_gives_the_record": true,
+          "scores": [
+            {
+              "paragraph_id": "1908.02322:s03:p004",
+              "pgvector": 0.5067633986473083,
+              "numpy": 0.5067631006240845
+            },
+            {
+              "paragraph_id": "1908.02322:s07:p001",
+              "pgvector": 0.5067631602287292,
+              "numpy": 0.5067634582519531
+            }
+          ]
+        }
+      ],
+      "largest_score_difference_from_numpy": 1.2516975402832031e-06,
+      "full_rankings_differing_from_numpy": 56,
+      "questions_differing_from_numpy": [
+        "1a43df221a567869964ad3b275de30af2ac35598",
+        "12f1919a3e8ca460b931c6cacc268a926399dff4",
+        "cd1034c183edf630018f47ff70b48d74d2bb1649",
+        "bd9930a613dd36646e2fc016b6eb21ab34c77621",
+        "5fa431b14732b3c47ab6eec373f51f2bca04f614",
+        "f7789313a804e41fcbca906a4e5cf69039eeef9f",
+        "e96adf8466e67bd19f345578d5a6dc68fd0279a1",
+        "6389d5a152151fb05aae00b53b521c117d7b5e54",
+        "0cd0755ac458c3bafbc70e4268c1e37b87b9721b",
+        "c1ce652085ef9a7f02cb5c363ce2b8757adbe213",
+        "96be67b1729c3a91ddf0ec7d6a80f2aa75e30a30",
+        "dcb18516369c3cf9838e83168357aed6643ae1b8",
+        "70797f66d96aa163a3bee2be30a328ba61c40a18",
+        "311a7fa62721e82265f4e0689b4adc05f6b74215",
+        "6073fa9050da76eeecd8aa3ccc7ecb16a238d83f",
+        "d2b3f2178a177183b1aeb88784e48ff7e3e5070c",
+        "d5ff8fc4d3996db2c96cb8af5a6d215484991e62",
+        "d9c6493e1c3d8d429d4ca608f5acf29e4e7c4c9b",
+        "0427ca83d6bf4ec113bc6fec484b2578714ae8ec",
+        "f1c70baee0fd02b8ecb0af4b2daa5a56f3e9ccc3"
+      ]
+    },
+    {
+      "experiment": "2026-11-21_fusion-rrf",
+      "split": "train",
+      "method": "fusion",
+      "first": 10,
+      "questions": 2098,
+      "equal": 2097,
+      "explained_by_arithmetic": 1,
+      "unexplained": 0,
+      "different": [
+        {
+          "question_id": "94ec0e205790ec663a5353f3c68c8d77701573c7",
+          "paper_id": "1907.04152",
+          "recorded": [
+            "1907.04152:s00:p004",
+            "1907.04152:s03:p000",
+            "1907.04152:s01:p001",
+            "1907.04152:s06:p007",
+            "1907.04152:s01:p000",
+            "1907.04152:s00:p002",
+            "1907.04152:s03:p004",
+            "1907.04152:s04:p002",
+            "1907.04152:s00:p003",
+            "1907.04152:s11:p000"
+          ],
+          "database": [
+            "1907.04152:s00:p004",
+            "1907.04152:s03:p000",
+            "1907.04152:s01:p001",
+            "1907.04152:s06:p007",
+            "1907.04152:s01:p000",
+            "1907.04152:s00:p002",
+            "1907.04152:s03:p004",
+            "1907.04152:s04:p002",
+            "1907.04152:s00:p003",
+            "1907.04152:s00:p008"
+          ],
+          "numpy_gives_the_record": true
+        }
+      ]
+    },
+    {
+      "experiment": "2026-12-05_dev-bm25-combined",
+      "split": "dev",
+      "method": "bm25",
+      "first": 10,
+      "questions": 888,
+      "equal": 888,
+      "explained_by_arithmetic": 0,
+      "unexplained": 0,
+      "different": []
+    },
+    {
+      "experiment": "2026-12-05_dev-dense-qwen3",
+      "split": "dev",
+      "method": "dense",
+      "first": 10,
+      "questions": 888,
+      "equal": 888,
+      "explained_by_arithmetic": 0,
+      "unexplained": 0,
+      "different": [],
+      "largest_score_difference_from_numpy": 1.430511474609375e-06,
+      "full_rankings_differing_from_numpy": 14,
+      "questions_differing_from_numpy": [
+        "2ea4347f1992b0b3958c4844681ff0fe4d0dd1dd",
+        "8ce11515634236165cdb06ba80b9a36a8b9099a2",
+        "c00ce1e3be14610fb4e1f0614005911bb5ff0302",
+        "2317ca8d475b01f6632537b95895608dc40c4415",
+        "6bf5620f295b5243230bc97b340fae6e92304595",
+        "4986f420884f917d1f60d3cea04dc8e64d3b5bf1",
+        "111afb77cfbf4c98e0458606378fa63a0e965e36",
+        "5c5aeee83ea3b34f5936404f5855ccb9869356c1",
+        "3e432d71512ffbd790a482c716e7079ee78ce732",
+        "dd76130ec5fac477123fe8880472d03fbafddef6",
+        "9122de265577e8f6b5160cd7d28be9e22da752b2",
+        "8dc707a0daf7bff61a97d9d854283e65c0c85064",
+        "49eb52b3ec0647e165a5e41488088c80a20cc78f",
+        "01f4a0a19467947a8f3bdd7ec9fac75b5222d710"
+      ]
+    },
+    {
+      "experiment": "2026-12-05_dev-fusion-rrf",
+      "split": "dev",
+      "method": "fusion",
+      "first": 10,
+      "questions": 888,
+      "equal": 888,
+      "explained_by_arithmetic": 0,
+      "unexplained": 0,
+      "different": []
+    }
+  ],
+  "reranker_input": {
+    "retrieval": "2026-12-05_rerank-qwen3",
+    "split": "train",
+    "first": 20,
+    "given_to_claude": 10,
+    "questions": 2593,
+    "equal": 2592,
+    "explained_by_arithmetic": 1,
+    "unexplained": 0,
+    "given_to_claude_changed": 0,
+    "different": [
+      {
+        "question_id": "5cb3d69607f60e1c5be2120462726a477ead9570",
+        "paper_id": "1909.00153",
+        "contexts": [
+          "1909.00153:s00:p001",
+          "1909.00153:s06:p002",
+          "1909.00153:s01:p000",
+          "1909.00153:s08:p000",
+          "1909.00153:s04:p008",
+          "1909.00153:s05:p002",
+          "1909.00153:s00:p002",
+          "1909.00153:s04:p001",
+          "1909.00153:s04:p002",
+          "1909.00153:s04:p012",
+          "1909.00153:s04:p004",
+          "1909.00153:s04:p000",
+          "1909.00153:s05:p003",
+          "1909.00153:s05:p000",
+          "1909.00153:s08:p001",
+          "1909.00153:s02:p000",
+          "1909.00153:s06:p000",
+          "1909.00153:s04:p005",
+          "1909.00153:s00:p000",
+          "1909.00153:s06:p003"
+        ],
+        "database": [
+          "1909.00153:s08:p000",
+          "1909.00153:s00:p001",
+          "1909.00153:s01:p000",
+          "1909.00153:s04:p004",
+          "1909.00153:s04:p012",
+          "1909.00153:s06:p002",
+          "1909.00153:s00:p002",
+          "1909.00153:s04:p008",
+          "1909.00153:s05:p002",
+          "1909.00153:s05:p003",
+          "1909.00153:s06:p003",
+          "1909.00153:s04:p002",
+          "1909.00153:s00:p000",
+          "1909.00153:s05:p000",
+          "1909.00153:s04:p001",
+          "1909.00153:s02:p000",
+          "1909.00153:s06:p000",
+          "1909.00153:s04:p005",
+          "1909.00153:s06:p001",
+          "1909.00153:s08:p001"
+        ],
+        "numpy_gives_the_contexts": true,
+        "given_to_claude": [
+          "1909.00153:s00:p001",
+          "1909.00153:s06:p002",
+          "1909.00153:s01:p000",
+          "1909.00153:s08:p000",
+          "1909.00153:s04:p008",
+          "1909.00153:s05:p002",
+          "1909.00153:s00:p002",
+          "1909.00153:s04:p001",
+          "1909.00153:s04:p002",
+          "1909.00153:s04:p012"
+        ],
+        "given_to_claude_unchanged": true
+      }
+    ]
+  },
+  "seconds": 95.4,
+  "passed": true
+}

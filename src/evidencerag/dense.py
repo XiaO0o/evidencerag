@@ -3,7 +3,8 @@
 An embedding model turns a text into a vector; texts with similar meaning get vectors
 that point in similar directions. Paragraph vectors do not depend on the question, so
 they are computed once per split by `scripts/build_embeddings.py` and stored under
-`data/embeddings/` (not committed). A question is embedded when it is asked.
+`data/embeddings/` (not committed). A question is embedded when it is asked. The API
+reads the same vectors from PostgreSQL, where pgvector scores them (`use_stores`).
 
 The neural model is only loaded when dense retrieval is used, so the rest of the
 package, and the tests, do not need PyTorch.
@@ -11,6 +12,7 @@ package, and the tests, do not need PyTorch.
 
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Protocol
@@ -169,18 +171,47 @@ class EmbeddingStore:
             out.append(vectors[row])
         return np.stack(out) if out else np.zeros((0, 0), dtype=np.float32)
 
+    def scores(self, units: list[dict], query: np.ndarray) -> list[float]:
+        """The inner product of the query vector with each unit's, computed by numpy."""
+        return [float(score) for score in self.vectors(units) @ query]
+
+
+class Store(Protocol):
+    """Where paragraph vectors are kept: the files, or the database for the API."""
+
+    def scores(self, units: list[dict], query: np.ndarray) -> list[float]:
+        """The query vector's similarity to each unit's vector, in the units' order."""
+
+
+def file_store(settings: Settings) -> Store:
+    return EmbeddingStore(EMBEDDINGS_DIR / settings.store_name())
+
+
+# The store each new backend takes its vectors from; see `use_stores`.
+_store_for: Callable[[Settings], Store] = file_store
+
+
+def use_stores(store_for: Callable[[Settings], Store]) -> None:
+    """Take paragraph vectors from `store_for(settings)` in this process from now on.
+
+    The API calls it with the database's stores before it builds its retriever; the
+    experiments keep the files. Backends loaded before are dropped, so none keeps the
+    old store.
+    """
+    global _store_for
+    _store_for = store_for
+    _BACKENDS.clear()
+
 
 @dataclass
 class Backend:
     encoder: Encoder
-    store: EmbeddingStore
+    store: Store
 
 
 def load_backend(settings: Settings) -> Backend:
-    return Backend(
-        SentenceTransformerEncoder(settings),
-        EmbeddingStore(EMBEDDINGS_DIR / settings.store_name()),
-    )
+    store = _store_for(settings)  # before the model, which takes longer to load
+    return Backend(SentenceTransformerEncoder(settings), store)
 
 
 _BACKENDS: dict[Settings, Backend] = {}
@@ -197,5 +228,4 @@ def similarities(backend: Backend, units: list[dict], question: str) -> list[flo
     """Cosine similarity of the question to each unit (vectors have unit length)."""
     if not units:
         return []
-    query = backend.encoder.encode_query(question)
-    return [float(score) for score in backend.store.vectors(units) @ query]
+    return backend.store.scores(units, backend.encoder.encode_query(question))
