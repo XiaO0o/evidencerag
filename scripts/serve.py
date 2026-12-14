@@ -19,15 +19,22 @@ A request whose response is stored costs nothing; this one is a train question a
 word for word. A new request is sent to the Claude API at standard prices, about
 $0.015 a question with Claude Opus 5.5, and only while this process has spent less than
 --budget-usd (default $1). With --offline the API is never called. Credentials come
-from `ant auth login` (or ANTHROPIC_API_KEY). Needs the api, db, dense and claude
-extras. Run from the repository root.
+from `ant auth login` (or ANTHROPIC_API_KEY); online, the server does not start
+without them.
+
+Every question is logged to the database's queries table, with its status, outcome,
+cost and times, but not the answer. GET /health says whether the database answers. If
+it stops answering, questions get 503 until it is back; the server needs no restart.
+Needs the api, db, dense and claude extras. Run from the repository root.
 """
 
 import argparse
+import logging
 import sys
 from pathlib import Path
 
 from evidencerag import ask
+from evidencerag.provenance import git_state
 
 HOST = "127.0.0.1"
 EXTRAS = 'python -m pip install -e ".[api,db,dense,claude]"'
@@ -67,13 +74,16 @@ def main() -> None:
         sys.exit(f"{error}; install the extras: {EXTRAS}")
     except (FileNotFoundError, ValueError, db.DatabaseError) as error:
         sys.exit(str(error))
+    queries = db.QueryLog(service.database, git_state())
+    # Warnings, such as a question that could not be logged, as uvicorn prints its own.
+    logging.basicConfig(format="%(levelname)s:  %(name)s: %(message)s")
     paying = "offline" if args.offline else f"budget ${args.budget_usd:.2f}"
     print(
         f"{service.setting.experiment}: {len(service.papers):,} papers of train and "
-        f"dev from {service.database.where}, {paying}",
+        f"dev from {service.database.where}, which logs each question; {paying}",
         flush=True,
     )
-    uvicorn.run(create_app(service), host=HOST, port=args.port)
+    uvicorn.run(create_app(service, queries), host=HOST, port=args.port)
 
 
 if __name__ == "__main__":

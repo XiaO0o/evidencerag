@@ -15,15 +15,17 @@ Offline (ask_check.json): 20 questions of the experiment, drawn with a fixed see
 asked word for word about their papers, and the Claude API is never called. For each,
 the ten paragraphs must be the question's stored contexts (data/contexts/), the
 request the one recorded with its answer, and the answer, citations and outcome those
-recorded in data/experiments/<id>/predictions.jsonl, at no cost. Exits with an error if
-any differs.
+recorded in data/experiments/<id>/predictions.jsonl, at no cost. Each question must
+also have exactly one row in the database's query log, saying what its reply said;
+the record gives the IDs of these rows. Exits with an error if any differs.
 
 Live (ask_live_check.json): two questions written here about papers of train, neither
 a QASPER question of its paper. Each is asked twice, within a budget of $0.10. The
 first time it is sent to the Claude API at standard prices, and its response is stored
 under data/responses-ask/, not under data/responses/. The second time it must be
 answered from the store, the same, at no cost. Without --yes nothing is sent. The
-answers are printed, not recorded. Exits with an error if a check fails.
+answers are printed, not recorded. Exits with an error if a check fails. Its questions
+are logged too, as every question to the app.
 
 Credentials come from `ant auth login` (or ANTHROPIC_API_KEY). Needs the api, db, dense
 and claude extras. Run from the repository root.
@@ -61,7 +63,7 @@ def now() -> str:
 
 
 def build(experiment: Path, database_url: str | None, budget_usd: float, offline: bool):
-    """The service and a client of the app around it, in this process."""
+    """The service, its query log, and a client of the app around them, in this process."""
     try:
         from fastapi.testclient import TestClient
 
@@ -78,12 +80,35 @@ def build(experiment: Path, database_url: str | None, budget_usd: float, offline
         sys.exit(f"{error}; install the extras: {EXTRAS}")
     except (FileNotFoundError, ValueError, db.DatabaseError) as error:
         sys.exit(str(error))
-    return service, TestClient(create_app(service))
+    queries = db.QueryLog(service.database, git_state())
+    return service, queries, TestClient(create_app(service, queries))
 
 
 def seconds(rows: list[dict], name: str) -> float | None:
     values = [row[name] for row in rows if name in row]
     return ev.mean(values) if values else None
+
+
+def logged_as_replied(logged: dict, sent: dict, status: int, body: dict) -> bool:
+    """Whether a row of the query log says what the reply to the body sent said."""
+    expected = {
+        "paper_id": sent["paper_id"],
+        "question": sent["question"],
+        "status": status,
+    }
+    if status == 200:
+        expected |= {
+            "error": None,
+            "outcome": body["outcome"],
+            "request_key": body["request_key"],
+            "stored": body["stored"],
+            "cost_usd": body["cost_usd"],
+            "context": body["context"],
+            "citations": [c["paragraph_id"] for c in body["citations"]],
+        }
+    else:
+        expected["error"] = body["detail"]
+    return all(logged[name] == value for name, value in expected.items())
 
 
 def check_offline(experiment: Path, processed: Path, database_url: str | None) -> bool:
@@ -93,7 +118,9 @@ def check_offline(experiment: Path, processed: Path, database_url: str | None) -
         sys.exit(f"{predictions} not found; it is written when the run is recorded")
     with predictions.open(encoding="utf-8") as f:
         chosen = random.Random(SEED).sample([json.loads(line) for line in f], QUESTIONS)
-    service, client = build(experiment, database_url, budget_usd=0, offline=True)
+    service, queries, client = build(
+        experiment, database_url, budget_usd=0, offline=True
+    )
     setting = service.setting
     contexts, _ = ctx.load(setting.retrieval, "train")
     questions = {
@@ -101,13 +128,12 @@ def check_offline(experiment: Path, processed: Path, database_url: str | None) -
         for q in ev.load_annotations(processed / "annotations-train.jsonl")
     }
 
-    rows = []
+    before = queries.last_id()
+    rows, asked = [], []
     for record in chosen:
         question = questions[record["question_id"]]
-        reply = client.post(
-            "/ask",
-            json={"paper_id": question["paper_id"], "question": question["question"]},
-        )
+        sent = {"paper_id": question["paper_id"], "question": question["question"]}
+        reply = client.post("/ask", json=sent)
         row = {
             "question_id": record["question_id"],
             "paper_id": record["paper_id"],
@@ -115,6 +141,7 @@ def check_offline(experiment: Path, processed: Path, database_url: str | None) -
         }
         rows.append(row)
         body = reply.json()
+        asked.append((sent, reply.status_code, body))
         if reply.status_code != 200:
             row["error"] = body["detail"]
             continue
@@ -144,11 +171,19 @@ def check_offline(experiment: Path, processed: Path, database_url: str | None) -
             )
         }
 
-    passed = all(
+    # Each question's row in the query log, in the order they were asked.
+    logged = queries.rows_after(before)
+    if len(logged) == len(rows):
+        for row, entry, (sent, status, body) in zip(rows, logged, asked, strict=True):
+            row["query_id"] = entry["query_id"]
+            row["logged_equal"] = logged_as_replied(entry, sent, status, body)
+
+    passed = len(logged) == len(rows) and all(
         row["status"] == 200
         and all(row[f"{name}_equal"] for name in EQUAL)
         and row["stored"]
         and row["cost_usd"] == 0
+        and row["logged_equal"]
         for row in rows
     )
     check = {
@@ -174,6 +209,12 @@ def check_offline(experiment: Path, processed: Path, database_url: str | None) -
             "retrieval": seconds(rows, "retrieval_seconds"),
             "answer": seconds(rows, "answer_seconds"),
         },
+        "log": {
+            "rows": len(logged),
+            "first_query_id": logged[0]["query_id"] if logged else None,
+            "last_query_id": logged[-1]["query_id"] if logged else None,
+            "equal_to_the_replies": sum(row.get("logged_equal", False) for row in rows),
+        },
         "per_question": rows,
         "passed": passed,
     }
@@ -190,6 +231,14 @@ def check_offline(experiment: Path, processed: Path, database_url: str | None) -
             f"  per question: {check['mean_seconds']['retrieval']:.2f} s retrieval, "
             f"{check['mean_seconds']['answer']:.3f} s answer"
         )
+    log = check["log"]
+    if log["rows"] == len(rows):
+        print(
+            f"  logged as queries {log['first_query_id']} to {log['last_query_id']}; "
+            f"equal to the replies: {log['equal_to_the_replies']} of {len(rows)}"
+        )
+    else:
+        print(f"  logged {log['rows']} rows for {len(rows)} questions")
     for row in rows:
         if row["status"] != 200:
             print(f"  {row['question_id']}: status {row['status']}: {row['error']}")
@@ -221,7 +270,7 @@ def check_live(
         print("Nothing sent. Add --yes to send them.")
         return True
 
-    service, client = build(
+    service, _, client = build(
         experiment, database_url, budget_usd=LIVE_BUDGET_USD, offline=False
     )
     rows = []

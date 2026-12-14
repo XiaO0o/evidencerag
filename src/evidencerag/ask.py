@@ -22,6 +22,9 @@ sent to the Claude API at standard prices, and its response is stored under
 data/responses-ask/, apart from the evaluation responses. It is sent only while what
 the service has spent is below its budget, and never when it runs offline. Questions
 are answered one at a time.
+
+As a question goes through, the service notes what it reached in a trace (TRACED),
+which the API logs, also for a question that fails half way.
 """
 
 import json
@@ -40,6 +43,23 @@ from evidencerag.retrieval import dense_stores, make_retriever
 
 ASK_RESPONSES_DIR = Path("data/responses-ask")
 MAX_QUESTION_CHARS = 1000
+# How long one attempt of a new request may wait for Claude, and how often the SDK
+# tries again. Its own default is 10 minutes; the live answers took about 2 s.
+TIMEOUT_SECONDS = 60
+MAX_RETRIES = 2
+# What `AskService.ask` notes in a trace, in the order it reaches it: the paragraphs
+# given to Claude and the retrieval time; the request's key; whether its response was
+# stored and what it cost; the outcome, the paragraphs cited and the answer time.
+TRACED = (
+    "context",
+    "retrieval_seconds",
+    "request_key",
+    "stored",
+    "cost_usd",
+    "outcome",
+    "citations",
+    "answer_seconds",
+)
 
 # Sends a request to the Claude API and returns the response as it is stored.
 Send = Callable[[dict], dict]
@@ -139,17 +159,29 @@ def check_budget(budget_usd: float) -> None:
 def claude_sender() -> Send:
     """Send requests with the Anthropic SDK; credentials from `ant auth login`.
 
-    ANTHROPIC_API_KEY works too. Errors of the API, after the SDK's retries, are
-    raised as ClaudeError.
+    ANTHROPIC_API_KEY works too. Without credentials it raises ValueError at once: the
+    SDK would only fail at the first new question, and with a TypeError. Each attempt
+    waits at most TIMEOUT_SECONDS for Claude, and the SDK tries MAX_RETRIES times
+    more. Every error of the SDK that remains (anthropic.AnthropicError: the API's, a
+    timeout, no connection) is raised as ClaudeError.
     """
     import anthropic
 
-    client = anthropic.Anthropic()
+    client = anthropic.Anthropic(timeout=TIMEOUT_SECONDS, max_retries=MAX_RETRIES)
+    if (
+        client.api_key is None
+        and client.auth_token is None
+        and client.credentials is None
+    ):
+        raise ValueError(
+            "no credentials for the Claude API: run `ant auth login` or set "
+            "ANTHROPIC_API_KEY, or answer stored questions only (serve.py --offline)"
+        )
 
     def send(request: dict) -> dict:
         try:
             message = client.messages.create(**request)
-        except anthropic.APIError as error:
+        except anthropic.AnthropicError as error:
             raise ClaudeError(f"the Claude API failed: {error}") from error
         return message.to_dict(mode="json")
 
@@ -189,12 +221,15 @@ class AskService:
         self.spent_usd = 0.0
         self._one_at_a_time = threading.Lock()
 
-    def ask(self, paper_id: str, question: str) -> dict:
+    def ask(self, paper_id: str, question: str, trace: dict | None = None) -> dict:
         """The answer to a question about a paper, what it cites, and how it was made.
 
         The answer is None when Claude declines or its reply cannot be used; the
-        outcome says which (claude_answers.OUTCOMES).
+        outcome says which (claude_answers.OUTCOMES). `trace`, when given, gets the
+        fields of TRACED as the question reaches them; one that fails half way leaves
+        those it reached.
         """
+        trace = {} if trace is None else trace
         check_question(question)
         units = self.papers.get(paper_id)
         if units is None:
@@ -208,6 +243,8 @@ class AskService:
             ranked = self.retriever(units, question, top_k=self.setting.k)
             retrieved = time.perf_counter()
             context = [by_id[result["paragraph_id"]] for result in ranked]
+            trace["context"] = [unit["paragraph_id"] for unit in context]
+            trace["retrieval_seconds"] = retrieved - started
             request = claude.build_request(
                 self.setting.answerer,
                 question,
@@ -215,10 +252,15 @@ class AskService:
                 context,
                 self.setting.k,
             )
-            key = request_key(request, self.setting.answerer.repeat)
+            key = trace["request_key"] = request_key(
+                request, self.setting.answerer.repeat
+            )
             response, stored, cost = self._response(request, key)
+            trace["stored"], trace["cost_usd"] = stored, cost
             answer, outcome = claude.read_answer(response, context)
             answered = time.perf_counter()
+            trace["outcome"], trace["citations"] = outcome, list(answer.evidence)
+            trace["answer_seconds"] = answered - retrieved
         return {
             "paper_id": paper_id,
             "answer": None if answer.refused else answer.text,
