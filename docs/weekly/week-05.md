@@ -10,7 +10,7 @@
   - the same files again change nothing, and other files are not loaded over them.
 - `POST /ask` reads a paper's paragraphs from PostgreSQL, and pgvector scores their vectors against the question's. The experiments still read the files.
 - `scripts/check_db.py` checks the database against the files and against the recorded rankings, without the Claude API and without the reranker. A ranking that differs is ranked again with numpy, for the same question vector, to tell whether pgvector's arithmetic explains it.
-- 14 new tests (375 to 389). 10 of them run on a real PostgreSQL: in CI, in the pgvector container; here, in a test database.
+- Tests: 375 to 391, with 17 new and 1 removed. 11 of them run on a real PostgreSQL: in CI, in the pgvector container; here, in a test database.
 
 ## Findings
 

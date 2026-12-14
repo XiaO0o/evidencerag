@@ -848,7 +848,7 @@ The API reads the papers and their paragraph vectors from PostgreSQL with the pg
 6. **Floating point.** pgvector and numpy add the 1,024 products of a score in a different order, so near-equal scores can swap. The rule set before the checks: any ranking that differs from the record is explained before merging.
    - How a difference counts as explained was written into `check_db.py` after a first run on a scratch database had shown four, and before the recorded run. The question is ranked again with numpy, from the files, for the same question vector. If numpy gives the record, the difference comes from pgvector's arithmetic. Any other difference fails the check.
 7. **The API.** At startup it checks that train and dev are loaded and that the vectors of the setting's store are there, before the models are loaded. It keeps a pool of at most two connections.
-8. **Tests.** Unit tests need no database. Ten database tests run on a made-up corpus with vectors of 1,024 dimensions: in CI against the pgvector container, and on this computer when `EVIDENCERAG_TEST_DATABASE_URL` names a database whose name ends in `_test`. Without it they are skipped, except in CI, where they fail.
+8. **Tests.** Unit tests need no database. Eleven tests need one: ten run on a made-up corpus with vectors of 1,024 dimensions, and one asks the server for a database that does not exist. They run in CI against the pgvector container, and on this computer when `EVIDENCERAG_TEST_DATABASE_URL` names a database whose name ends in `_test`. Without it they are skipped, except in CI, where they fail.
 
 ### Checks (run 2026-12-13, from commit `56cf868`)
 
