@@ -1,6 +1,8 @@
 -- What POST /ask reads: the papers and paragraphs of train and dev, and the stored
 -- paragraph vectors. Only scripts/load_db.py writes them (evidencerag.database).
--- Every statement can run again on a database that already has the schema.
+-- And what it writes: a row for every question asked (queries).
+-- Every statement can run again on a database that already has the schema, so running
+-- scripts/load_db.py again adds what a newer schema has, and changes no load.
 
 CREATE EXTENSION IF NOT EXISTS vector;
 
@@ -48,4 +50,31 @@ CREATE TABLE IF NOT EXISTS embeddings (
     paragraph_id text NOT NULL REFERENCES paragraphs (paragraph_id),
     embedding vector(1024) NOT NULL,
     PRIMARY KEY (store, paragraph_id)
+);
+
+-- One row per POST /ask, whatever its status, written by the API (evidencerag.api).
+-- The paper ID and question are kept as sent, so they need not be a loaded paper or
+-- a valid question, and are NULL when the body has none. The answer and the text of
+-- paragraphs are not kept, since answers can quote the paper; the request key finds
+-- the stored response. Columns of what a question did not reach are NULL: no request
+-- key for an unknown paper, no seconds for a body refused before it was read.
+CREATE TABLE IF NOT EXISTS queries (
+    query_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    asked_at timestamptz NOT NULL DEFAULT now(),
+    paper_id text,
+    question text,
+    status integer NOT NULL,
+    outcome text,
+    error text,
+    experiment text NOT NULL,
+    request_key text,
+    stored boolean,
+    cost_usd double precision,
+    context text[],
+    citations text[],
+    retrieval_seconds double precision,
+    answer_seconds double precision,
+    seconds double precision,
+    git_commit text,
+    uncommitted_code_changes boolean
 );

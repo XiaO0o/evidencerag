@@ -1,11 +1,15 @@
-"""Tests for the database POST /ask reads (evidencerag.database), on a real PostgreSQL.
+"""Tests for the database POST /ask reads and logs to (evidencerag.database).
 
-They use the test database and the made-up corpus of conftest.py; without a test
-database they are skipped, except in CI.
+Most use a real PostgreSQL: the test database and the made-up corpus of conftest.py;
+without a test database they are skipped, except in CI. The few that need no server
+say so.
 """
 
 import json
 import re
+import time
+from contextlib import contextmanager
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -195,3 +199,141 @@ def test_the_vector_store_refuses_what_it_does_not_hold(
     edited = dict(made_up_corpus["train"][1], text="The seed lexicon has six words.")
     with pytest.raises(dense.MissingEmbeddings, match="differs from the database"):
         store.scores([edited], query)
+
+
+def test_a_url_that_cannot_be_read_is_reported_without_repeating_it(db):
+    """No server needed."""
+    for url in ("nonsense", "host=localhost password secret"):
+        with pytest.raises(db.InvalidURL, match="^the database URL cannot be read; "):
+            db.Database(url)
+        with pytest.raises(db.InvalidURL) as raised:
+            db.connect(url)
+        assert "secret" not in str(raised.value)
+
+
+def test_the_api_needs_the_query_log(db, database_url, database_files):
+    with db.connect(database_url) as connection:
+        db.create_schema(connection)
+        for split in db.SPLITS:
+            db.load_split(connection, database_files[split], {})
+        connection.execute("DROP TABLE queries")  # a database loaded before the log
+        loads = db.read_loads(connection)
+    with pytest.raises(db.NotLoaded, match="no queries table.*load_db.py again"):
+        db.Database(database_url)
+    with db.connect(database_url) as connection:
+        db.create_schema(connection)  # what scripts/load_db.py runs again
+        assert db.has_table(connection, "queries")
+        assert db.read_loads(connection) == loads
+    db.Database(database_url).close()
+
+
+def test_a_query_row_is_written_and_read_back(db, loaded_database):
+    log = db.QueryLog(
+        loaded_database,
+        {"git_commit": "abc", "uncommitted_code_changes": False, "branch": "x"},
+    )
+    before = log.last_id()
+    answered = {
+        "paper_id": "a",
+        "question": "How many words has the seed lexicon?",
+        "status": 200,
+        "outcome": "answered",
+        "experiment": "e",
+        "request_key": "k",
+        "stored": True,
+        "cost_usd": 0.0,
+        "context": ["a:s00:p000", "a:s00:p001"],
+        "citations": ["a:s00:p000"],
+        "retrieval_seconds": 1.0,
+        "answer_seconds": 0.001,
+        "seconds": 1.01,
+    }
+    refused = {
+        "status": 422,
+        "error": "body.paper_id: Field required",
+        "experiment": "e",
+    }
+    first, second = log.write(answered), log.write(refused)
+    assert before < first < second == log.last_id()
+    rows = log.rows_after(before)
+    assert [row["query_id"] for row in rows] == [first, second]
+    assert {name: rows[0][name] for name in answered} == answered
+    assert rows[0]["git_commit"] == "abc"
+    assert rows[0]["uncommitted_code_changes"] is False
+    assert rows[1]["paper_id"] is None and rows[1]["question"] is None
+    assert rows[1]["request_key"] is None and rows[1]["seconds"] is None
+    assert rows[0]["asked_at"] <= rows[1]["asked_at"]
+    with pytest.raises(ValueError, match="not columns of queries: answer"):
+        log.write({"status": 200, "experiment": "e", "answer": "fifteen"})
+
+
+def test_health_reads_the_splits_loaded(db, loaded_database):
+    assert loaded_database.health() == ["dev", "train"]
+
+
+def test_a_connection_the_server_closed_is_replaced_before_use(db, loaded_database):
+    papers = db.Papers(loaded_database)
+    units = papers["a"]
+    others = (
+        "FROM pg_stat_activity WHERE datname = current_database() "
+        "AND pid <> pg_backend_pid() AND backend_type = 'client backend'"
+    )
+    with db.connect(loaded_database.url) as admin:
+        (closed,) = admin.execute(
+            f"SELECT count(pg_terminate_backend(pid)) {others}"
+        ).fetchone()
+        for _ in range(200):  # wait until the backends have gone
+            if admin.execute(f"SELECT count(*) {others}").fetchone() == (0,):
+                break
+            time.sleep(0.01)
+    assert closed >= 1
+    assert papers["a"] == units  # the pool found the closed connection and replaced it
+
+
+class FakePool:
+    """Hands out `connection`, or raises `error` instead."""
+
+    def __init__(self, error=None, connection=None):
+        self.error, self.handed = error, connection
+
+    @contextmanager
+    def connection(self):
+        if self.error is not None:
+            raise self.error
+        yield self.handed
+
+
+def pooled(db, pool):
+    """A Database around a stand-in pool, without a server."""
+    database = object.__new__(db.Database)
+    database.where, database.timeout, database.pool = "localhost:5432/x_test", 5, pool
+    return database
+
+
+def test_no_connection_within_the_timeout_is_unavailable(db):
+    """No server needed."""
+    from psycopg_pool import PoolTimeout
+
+    database = pooled(db, FakePool(PoolTimeout("couldn't get a connection")))
+    message = "the database at localhost:5432/x_test did not answer within 5 s"
+    with pytest.raises(db.Unavailable, match=f"^{re.escape(message)}$"):
+        database.health()
+
+
+def test_a_connection_lost_while_used_is_unavailable(db):
+    """No server needed."""
+    import psycopg
+
+    def lost(*args):
+        raise psycopg.errors.AdminShutdown(
+            "terminating connection due to administrator command"
+        )
+
+    database = pooled(db, FakePool(connection=SimpleNamespace(execute=lost)))
+    with pytest.raises(
+        db.Unavailable,
+        match="stopped answering: terminating connection due to administrator command$",
+    ):
+        database.health()
+    with pytest.raises(KeyError), database.connection():
+        raise KeyError("other errors pass through")

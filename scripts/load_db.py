@@ -14,8 +14,10 @@ loaded in one transaction and recorded with the checksums of its files. A split 
 before from the same files is left as it is; one loaded from other files is refused.
 
 The database comes from --database-url, else DATABASE_URL, else the local server
-(postgresql://localhost:5432/evidencerag); its schema is created if it is missing.
-Needs the db extra. Run from the repository root.
+(postgresql://localhost:5432/evidencerag). What the schema has and the database does
+not is created: all of it the first time, and on a database loaded before, the tables
+added since, such as queries, where the API logs each question. Loads are left as
+they are. Needs the db extra. Run from the repository root.
 """
 
 import argparse
@@ -66,7 +68,10 @@ def main() -> None:
         print("note: the code differs from its commit; the loads record that")
     try:
         with db.connect(url) as connection:
+            logged = db.has_table(connection, "queries")
             db.create_schema(connection)
+            if not logged:
+                print("queries: created the table where the API logs each question")
             for split in db.SPLITS:
                 files = db.SplitFiles(
                     split, args.processed / f"corpus-{split}.jsonl", store
