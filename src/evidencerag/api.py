@@ -15,15 +15,15 @@ Status codes of POST /ask; every error has a JSON body {"detail": ...}:
 - 503: no response is stored for the request, and the service is offline or its
   budget is spent; or the database did not answer.
 
-A row that cannot be logged changes no reply; the server prints a warning instead.
+A question's row is written after its reply is sent, so the log never delays a reply.
+A row that cannot be written changes no reply; the server prints a warning instead.
 """
 
 import json
 import logging
 import time
 
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.concurrency import run_in_threadpool
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -134,6 +134,7 @@ def create_app(service: ask.AskService, queries: db.QueryLog | None = None) -> F
 
     @app.exception_handler(RequestValidationError)
     async def invalid_body(request: Request, error: RequestValidationError):
+        response = await request_validation_exception_handler(request, error)
         if request.url.path == "/ask":
             body = error.body if isinstance(error.body, dict) else {}
             row = {
@@ -142,8 +143,9 @@ def create_app(service: ask.AskService, queries: db.QueryLog | None = None) -> F
                 "status": 422,
                 "error": problems(error),
             }
-            await run_in_threadpool(record, row)
-        return await request_validation_exception_handler(request, error)
+            response.background = BackgroundTasks()
+            response.background.add_task(record, row)
+        return response
 
     @app.exception_handler(Exception)
     async def unexpected(request: Request, error: Exception):
@@ -162,33 +164,37 @@ def create_app(service: ask.AskService, queries: db.QueryLog | None = None) -> F
             },
         },
     )
-    def answer(body: Question) -> Reply:
+    def answer(body: Question, background: BackgroundTasks) -> Reply:
         # A plain function, which FastAPI runs in a worker thread: the server keeps
         # responding while a question waits for retrieval or Claude. The service
-        # still answers one question at a time.
+        # still answers one question at a time. The row is logged in the background,
+        # once the reply is sent.
         started = time.perf_counter()
         trace = {}
-        status, error_logged = 200, None
         try:
-            return service.ask(body.paper_id, body.question, trace=trace)
+            reply = service.ask(body.paper_id, body.question, trace=trace)
         except (ask.AskError, db.Unavailable) as error:
-            status, error_logged = status_of(error), str(error)
-            raise HTTPException(status, str(error)) from error
+            status, detail, logged = status_of(error), str(error), str(error)
         except Exception as error:
             log.exception("POST /ask failed for paper %r", body.paper_id)
-            status, error_logged = 500, f"{type(error).__name__}: {error}"
-            raise HTTPException(500, INTERNAL) from error
-        finally:
-            record(
-                {
-                    "paper_id": body.paper_id,
-                    "question": body.question,
-                    "status": status,
-                    "error": error_logged,
-                    "seconds": time.perf_counter() - started,
-                }
-                | {name: trace.get(name) for name in ask.TRACED}
-            )
+            status, detail, logged = 500, INTERNAL, f"{type(error).__name__}: {error}"
+        else:
+            status, detail, logged = 200, None, None
+        row = {
+            "paper_id": body.paper_id,
+            "question": body.question,
+            "status": status,
+            "error": logged,
+            "seconds": time.perf_counter() - started,
+        }
+        background.add_task(
+            record, row | {name: trace.get(name) for name in ask.TRACED}
+        )
+        if status == 200:
+            return reply
+        return JSONResponse(
+            {"detail": detail}, status_code=status, background=background
+        )
 
     @app.get("/health", responses={503: {"description": "The database did not answer"}})
     def health() -> Health:
