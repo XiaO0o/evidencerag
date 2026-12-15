@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EvidenceRAG</title>
+  <!-- Before the page is drawn: the appearance and the language chosen before. -->
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/strings.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <span class="brand">EvidenceRAG</span>
+      <div class="tools">
+        <span id="status" class="status" role="status">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="status-text" data-i18n="connecting">Connecting…</span>
+        </span>
+        <div class="languages" role="group" aria-label="Language" data-i18n-label="language">
+          <button type="button" class="language" data-language="en" lang="en" aria-pressed="true">EN</button>
+          <button type="button" class="language" data-language="fr" lang="fr" aria-pressed="false">FR</button>
+        </div>
+        <button id="theme" type="button" class="icon-button" aria-label="Switch to dark appearance">
+          <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>
+          </svg>
+          <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1 data-i18n="headline">Ask a paper.</h1>
+      <p data-i18n="lead">Answers that cite the paragraphs they rest on, or say that the paper does not answer.</p>
+    </section>
+
+    <section class="search" role="search">
+      <label class="visually-hidden" for="search" data-i18n="findPaper">Find a paper</label>
+      <input id="search" type="search" autocomplete="off" spellcheck="false"
+             placeholder="Search papers by title or ID" data-i18n-placeholder="searchPapers"
+             aria-controls="results">
+      <ul id="results" class="results" hidden></ul>
+    </section>
+
+    <article id="paper" class="card" hidden>
+      <p id="paper-meta" class="eyebrow"></p>
+      <h2 id="paper-title" lang="en"></h2>
+      <p id="paper-abstract" class="abstract" lang="en"></p>
+
+      <div id="examples-block">
+        <h3 data-i18n="fromQasper">Questions from QASPER</h3>
+        <p class="note" data-i18n="storedNote">Their answers are stored, so asking them costs nothing.</p>
+        <div id="examples" class="examples" lang="en"></div>
+      </div>
+      <p id="dev-note" class="note" data-i18n="devNote" hidden>
+        This paper is from the dev split, which has no stored answers: a new question is
+        answered only while the server is online.
+      </p>
+
+      <form id="ask" class="ask">
+        <label class="visually-hidden" for="question" data-i18n="yourQuestion">Your question</label>
+        <textarea id="question" rows="2" maxlength="1000" required
+                  placeholder="Ask a question about this paper"
+                  data-i18n-placeholder="questionPlaceholder"></textarea>
+        <button id="ask-button" class="button" type="submit" data-i18n="ask">Ask</button>
+      </form>
+      <p id="counter" class="counter">0 / 1,000</p>
+    </article>
+
+    <section id="reply" class="card reply" aria-live="polite" hidden></section>
+  </main>
+
+  <footer id="footer" class="footer"></footer>
+</body>
+</html>
