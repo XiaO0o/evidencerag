@@ -27,7 +27,7 @@ All experiments are summarised in [docs/results.md](../docs/results.md).
 
 The responses of the Claude API are stored with their requests under `data/responses/`, and the batches sent under `data/batches/`. Both quote paper text and are not committed. Scoring reads only the stored responses, so it is free and gives the same answers every time. The API's responses to new questions are stored apart, under `data/responses-ask/`, and are not committed either.
 
-The API reads the papers and paragraph vectors of train and dev from PostgreSQL, loaded from the processed corpus and `data/embeddings/` by `scripts/load_db.py`. The experiments still read the files, and the database is checked against them (`db_check.json`). The API also logs every question it is asked in the same database, in the `queries` table, which is not committed either; the checks of the API write rows there too, and `ask_check.json` gives the IDs of its own.
+The API reads the papers and paragraph vectors of train and dev from PostgreSQL, loaded from the processed corpus and `data/embeddings/` by `scripts/load_db.py`. The experiments still read the files, and the database is checked against them (`db_check.json`). The API also logs every question it is asked in the same database, in the `queries` table, which is not committed either; the checks of the API write rows there too, and `ask_check.json` gives the IDs of its own. For the web page, the database also holds the papers' titles and the QASPER questions of train, without their answers or evidence; the annotations stay in the files.
 
 ## Rules
 
@@ -101,7 +101,7 @@ Pair a recorded answer experiment with the run it is compared with, within the g
 python scripts/compare_answer_groups.py experiments/2026-12-06_answers-opus-v1-k10-sample
 ```
 
-Load the papers and paragraph vectors the API reads into PostgreSQL, from the processed corpus and the embedding store of the experiment's retriever, then check the database against those files and against the recorded rankings (no Claude API; about a minute and a half). Run again on a database loaded before, the load adds the tables the schema has gained, such as the query log, and changes no load. Install the extras first, `python -m pip install -e ".[api,db,dense,claude]"`:
+Load the papers and paragraph vectors the API reads into PostgreSQL, from the processed corpus and the embedding store of the experiment's retriever, then check the database against those files and against the recorded rankings (no Claude API; about a minute and a half). Run again on a database loaded before, the load adds what the schema has gained since, such as the query log, the papers' titles and the questions of train, and changes no load. Install the extras first, `python -m pip install -e ".[api,db,dense,claude]"`:
 
 ```bash
 python scripts/load_db.py experiments/2026-12-11_answers-opus-v1-k10

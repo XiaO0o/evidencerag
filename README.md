@@ -4,7 +4,7 @@ Question answering over English scientific papers, with citations that can be ch
 
 **Goal.** A user picks one paper from a fixed corpus and asks a question about it. The system retrieves the relevant paragraphs from that paper, generates an answer grounded in them, cites the paragraphs it used, and says so when the evidence is insufficient. Retrieval and answers are evaluated against the human annotations in [QASPER](https://arxiv.org/abs/2105.03011).
 
-> **Status: work in progress, week 5 of 8.** Only the rows marked *Implemented* below exist in this repository. The results so far are retrieval results on the training and dev splits, and answers on the training split: Claude Opus 5.5 with citations and refusals, and two floors that need no model. A local API, `POST /ask`, answers with the chosen setting, reading the papers and their paragraph vectors from PostgreSQL with pgvector, and logs every question there. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
+> **Status: work in progress, week 6 of 8.** Only the rows marked *Implemented* below exist in this repository. The results so far are retrieval results on the training and dev splits, and answers on the training split: Claude Opus 5.5 with citations and refusals, and two floors that need no model. A local API, `POST /ask`, answers with the chosen setting, reading the papers and their paragraph vectors from PostgreSQL with pgvector, and logs every question there. A web page on the same server asks it about one paper. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
 
 ## Status
 
@@ -27,7 +27,8 @@ Question answering over English scientific papers, with citations that can be ch
 | API: `POST /ask` on this computer, answering with the setting read from the records of the full train run; checked offline against 20 recorded answers and live on two new questions | Implemented | Week 4 |
 | PostgreSQL with pgvector: the papers, paragraphs and vectors of train and dev, which the API reads and pgvector scores; checked against the files and the recorded rankings | Implemented | Week 5 |
 | Query log in PostgreSQL: a row for every question, with its status, outcome, cost and times; errors with a JSON reason, a 503 while the database does not answer, and `GET /health`; checked against the replies and through a database outage | Implemented | Week 5 |
-| Web UI, Docker startup | Planned | Week 6 |
+| Web page: find a paper by title or ID, ask about it or pick one of its QASPER questions, and read the answer with the paragraphs it cites; light or dark, in English or French; walked through in a browser on the real server | Implemented | Week 6 |
+| Docker startup | Planned | Week 6 |
 | Held-out evaluation, manual citation review, error analysis | Planned | Week 7 |
 
 Not planned for the first version: arbitrary PDF upload, OCR, cross-paper synthesis, multi-agent workflows, model fine-tuning.
@@ -166,7 +167,7 @@ Design decisions and known limitations are in [docs/retrieval_notes.md](docs/ret
 
 `POST /ask` answers a question about one paper with the setting of the full train run, read from its records: the first ten paragraphs of the reranked retrieval, the abstract as background, and Claude Opus 5.5 with prompt v1. Serving also needs PyTorch, the Anthropic SDK, PostgreSQL and the credentials described in [Development setup](#development-setup).
 
-The papers of train and dev and their paragraph vectors are loaded into PostgreSQL once, from the processed corpus and the stored embeddings, after checking that these agree. Loading the same files again changes nothing, and other files are not loaded over them. The same database keeps the log of questions; on a database loaded before the log existed, running `load_db.py` again adds its table and leaves the loads as they are. The database is the local `evidencerag` unless `--database-url` or `DATABASE_URL` names another:
+The papers of train and dev and their paragraph vectors are loaded into PostgreSQL once, from the processed corpus and the stored embeddings, after checking that these agree. Loading the same files again changes nothing, and other files are not loaded over them. The same database keeps the log of questions, and the papers' titles and the QASPER questions of train, which the [web page](#web-page) shows. On a database loaded before, running `load_db.py` again adds what was added since and leaves the loads as they are; until then, the server does not start, and says so. The database is the local `evidencerag` unless `--database-url` or `DATABASE_URL` names another:
 
 ```bash
 python -m pip install -e ".[api,db,dense,claude]"
@@ -202,6 +203,22 @@ Every question is logged in the database. The last ten:
 
   pgvector adds the 1,024 products of a score in another order than numpy, so scores differ by up to 1.4 × 10⁻⁶ and near-ties can swap. For each of the 4, numpy, given the same question vector, gives the recorded ranking. Details: [docs/answer_notes.md](docs/answer_notes.md#serving-from-postgresql-with-pgvector-planned-2026-12-13-before-the-code).
 - **A database outage**, on a scratch PostgreSQL stopped and started again under a running server: while it was stopped, questions and `GET /health` got 503 after the 5 s wait; once it was started again, questions were answered without restarting the server. Design, checks and limitations of the log and the errors: [docs/answer_notes.md](docs/answer_notes.md#query-log-and-error-handling-planned-2026-12-14-before-the-code).
+
+## Web page
+
+The server of the [API](#api) also serves a web page, at http://127.0.0.1:8000. Find a paper, read its abstract, and ask a question about it, or pick one of its QASPER questions. To try it at no cost, start the server with `--offline`:
+
+```bash
+python scripts/serve.py experiments/2026-12-11_answers-opus-v1-k10 --offline
+```
+
+- **Finding a paper.** The search box looks through the titles and IDs of the 1,169 papers of train and dev: every word typed must be in the title or the ID, and the papers whose ID starts with what is typed, such as `1909.006`, come first. A paper opened has its own address, such as http://127.0.0.1:8000/#1909.00694.
+- **Questions.** A train paper offers its QASPER questions, each asked with one click, exactly as QASPER writes it. Their responses are stored, so they cost nothing and get the recorded answers. Dev has no stored responses: a question about a dev paper is answered only while the server is online.
+- **The reply**: the answer or the refusal; the cited paragraphs, with their section and ID; the ten paragraphs given to Claude, folded; whether the response was stored, its cost and the time. An error shows its reason, such as the 503 of a new question while the server is offline. A status line at the top says whether the server is online and, if so, what it has spent of its budget, or that the server or its database does not answer.
+- **Light or dark, English or French**, with the buttons at the top. Until one is chosen, the page follows the system's appearance and the browser's language; the choice is kept in the browser. Paper text, questions, answers and the server's messages stay in English.
+- **Nothing from elsewhere.** The page loads no script, style, font or image from another host, and shows paper and answer text as text, never as HTML. It works by keyboard and at a phone's width.
+
+Two endpoints serve the page, and are not logged: `GET /papers` lists each paper's ID, title, split and number of questions, and `GET /papers/{paper_id}` gives a paper's title, split, abstract, paragraphs and questions, or 404 for a paper that is not loaded. Design, checks and limitations: [docs/answer_notes.md](docs/answer_notes.md#web-page-planned-2026-12-14-before-the-code).
 
 ## Evaluation
 
@@ -302,6 +319,7 @@ python scripts/fusion_outcomes.py experiments/2026-12-05_rerank-qwen3 experiment
 | Path | Contents |
 | --- | --- |
 | `src/evidencerag/` | Library code, importable as `evidencerag` |
+| `src/evidencerag/web/` | The web page: HTML, CSS and plain JavaScript, served as they are, without a build step |
 | `scripts/` | Command-line entry points that call the library |
 | `tests/` | pytest tests |
 | `docs/data_notes.md` | Where the data comes from, what it looks like, and what the statistics imply |
@@ -309,7 +327,7 @@ python scripts/fusion_outcomes.py experiments/2026-12-05_rerank-qwen3 experiment
 | `docs/qasper_processing.md` | Generated counts of the processed corpus and annotations |
 | `docs/retrieval_notes.md` | Retrieval and evaluation design decisions, verification, findings and limitations |
 | `docs/error_analysis.md` | Why the BM25 baseline misses, and what to try next |
-| `docs/answer_notes.md` | Answer scoring and answer design decisions, checks, findings and limitations; serving them through the API, from PostgreSQL, with a query log and error handling |
+| `docs/answer_notes.md` | Answer scoring and answer design decisions, checks, findings and limitations; serving them through the API, from PostgreSQL, with a query log, error handling and a web page |
 | `docs/results.md` | Generated summary of all recorded experiments |
 | `experiments/` | One folder per experiment: configuration, results, code and data versions. `experiments/samples/` holds fixed samples of papers |
 | `docs/weekly/` | Weekly log: what was done, what was found, what is next |

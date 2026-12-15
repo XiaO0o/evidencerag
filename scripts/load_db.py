@@ -12,12 +12,16 @@ The files are checked against each other first: the vectors were built from this
 corpus file, one for every paragraph, each from its current text. Each split is then
 loaded in one transaction and recorded with the checksums of its files. A split loaded
 before from the same files is left as it is; one loaded from other files is refused.
+For the web page, the papers then get their titles (papers-<split>.jsonl), and the
+QASPER questions of train are loaded (annotations-train.jsonl): only what is missing,
+and refused if it differs from what is there.
 
 The database comes from --database-url, else DATABASE_URL, else the local server
 (postgresql://localhost:5432/evidencerag). What the schema has and the database does
-not is created: all of it the first time, and on a database loaded before, the tables
-added since, such as queries, where the API logs each question. Loads are left as
-they are. Needs the db extra. Run from the repository root.
+not is created: all of it the first time, and on a database loaded before, what was
+added since, such as the queries table, where the API logs each question, and the
+titles and questions. Loads are left as they are. Needs the db extra. Run from the
+repository root.
 """
 
 import argparse
@@ -85,6 +89,21 @@ def main() -> None:
                     )
                 else:
                     print(f"{split}: loaded before from the same files; unchanged")
+            for split in db.SPLITS:
+                path = args.processed / f"papers-{split}.jsonl"
+                added = db.load_titles(connection, split, path)
+                print(
+                    f"{split}: titles of {added:,} papers added from {path.name}"
+                    if added
+                    else f"{split}: every paper has its title; unchanged"
+                )
+            path = args.processed / "annotations-train.jsonl"
+            added = db.load_questions(connection, path)
+            print(
+                f"questions: {added:,} of train loaded from {path.name}"
+                if added
+                else "questions: those of train loaded before; unchanged"
+            )
             loads = db.read_loads(connection)
             server = db.server_info(connection)
     except (FileNotFoundError, db.DatabaseError) as error:

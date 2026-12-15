@@ -5,6 +5,10 @@ papers, the stored responses and the budget, and a query log (database.QueryLog)
 which gets a row for every POST /ask, whatever its status. scripts/serve.py builds both
 and serves the app on 127.0.0.1 only, without authentication.
 
+The web page is at /, with its files under /static/ (evidencerag/web/). It reads the
+papers from GET /papers and GET /papers/{paper_id}, which the query log leaves out,
+and asks through POST /ask. It loads nothing from another host.
+
 Status codes of POST /ask; every error has a JSON body {"detail": ...}:
 - 200: an answer, a refusal, or a reply that could not be used, as "outcome" says;
 - 404: the paper is not one of train or dev;
@@ -22,17 +26,28 @@ A row that cannot be written changes no reply; the server prints a warning inste
 import json
 import logging
 import time
+from pathlib import Path
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.types import Scope
 
 from evidencerag import ask
 from evidencerag import database as db
 
 log = logging.getLogger(__name__)
+
+WEB = Path(__file__).with_name("web")
+# The page may load only its own files: no script, style, font or image from
+# elsewhere, and no inline script or style either.
+PAGE_POLICY = "default-src 'self'; base-uri 'none'; frame-ancestors 'none'"
+# The page's files keep their names when they change, so the browser asks for them
+# again each time (a short 304 while unchanged) rather than show an old copy.
+FRESH = "no-cache"
 
 STATUS = {
     ask.UnknownPaper: 404,
@@ -90,6 +105,39 @@ class Health(BaseModel):
     offline: bool = Field(description="Whether new requests are never sent")
     budget_usd: float
     spent_usd: float = Field(description="Spent on new requests since the start")
+
+
+class PaperSummary(BaseModel):
+    paper_id: str
+    title: str
+    split: str = Field(description="train or dev")
+    questions: int = Field(
+        description="How many of its QASPER questions are offered; none on dev"
+    )
+
+
+class Paragraph(BaseModel):
+    paragraph_id: str
+    section: str | None = Field(description="Null when the paper names no section")
+    text: str
+
+
+class Example(BaseModel):
+    question_id: str
+    question: str
+
+
+class Paper(BaseModel):
+    paper_id: str
+    title: str
+    split: str = Field(description="train or dev")
+    abstract: str | None
+    paragraphs: list[Paragraph] = Field(
+        description="The paragraphs after the abstract, in the paper's order"
+    )
+    questions: list[Example] = Field(
+        description="Its QASPER questions, whose answers are stored; none on dev"
+    )
 
 
 def status_of(error: Exception) -> int:
@@ -214,4 +262,52 @@ def create_app(service: ask.AskService, queries: db.QueryLog | None = None) -> F
             spent_usd=service.spent_usd,
         )
 
+    def read_papers(read):
+        """What `read` gets from the database, or a 503 if it does not answer."""
+        if service.database is None:
+            raise HTTPException(503, "no database holds the papers")
+        try:
+            return read(service.database)
+        except db.Unavailable as error:
+            raise HTTPException(503, str(error)) from error
+
+    @app.get("/papers", responses={503: {"description": "The database did not answer"}})
+    def papers() -> list[PaperSummary]:
+        return read_papers(lambda database: database.papers())
+
+    @app.get(
+        "/papers/{paper_id}",
+        responses={
+            404: {"description": "The paper is not one of train or dev"},
+            503: {"description": "The database did not answer"},
+        },
+    )
+    def paper(paper_id: str) -> Paper:
+        found = read_papers(lambda database: database.paper(paper_id))
+        if found is None:
+            raise HTTPException(
+                404,
+                f"paper {paper_id!r} is not one of the {len(service.papers):,} papers "
+                "of train and dev",
+            )
+        return found
+
+    @app.get("/", include_in_schema=False)
+    def page() -> FileResponse:
+        return FileResponse(
+            WEB / "index.html",
+            headers={"Content-Security-Policy": PAGE_POLICY, "Cache-Control": FRESH},
+        )
+
+    app.mount("/static", WebFiles(directory=WEB), name="static")
+
     return app
+
+
+class WebFiles(StaticFiles):
+    """The page's files, which the browser checks are current before each use."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = FRESH
+        return response

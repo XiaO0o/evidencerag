@@ -7,6 +7,7 @@ errors the API maps.
 """
 
 import json
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,7 +15,7 @@ from fastapi.testclient import TestClient
 from evidencerag import ask
 from evidencerag import claude_answers as claude
 from evidencerag import database as db
-from evidencerag.api import INTERNAL, create_app
+from evidencerag.api import INTERNAL, PAGE_POLICY, WEB, create_app
 from evidencerag.responses import ResponseStore
 
 PAPER = "1909.00694"
@@ -87,20 +88,46 @@ class FakeLog:
         return len(self.rows)
 
 
+LISTED = {
+    "paper_id": PAPER,
+    "title": "A made-up title about affective events",
+    "split": "train",
+    "abstract": ABSTRACT["text"],
+    "paragraphs": [
+        {
+            "paragraph_id": LEXICON["paragraph_id"],
+            "section": "Seed Lexicon",
+            "text": LEXICON["text"],
+        }
+    ],
+    "questions": [{"question_id": "q1", "question": QUESTION}],
+}
+
+
 class FakeDatabase:
-    """Says which splits are loaded, or that it does not answer."""
+    """Says which splits are loaded and lists the paper, or does not answer."""
 
     where = "localhost:5432/evidencerag_test"
 
     def __init__(self, down=False):
         self.down = down
 
-    def health(self):
+    def answer(self, value):
         if self.down:
             raise db.Unavailable(
                 f"the database at {self.where} did not answer within 5 s"
             )
-        return ["dev", "train"]
+        return value
+
+    def health(self):
+        return self.answer(["dev", "train"])
+
+    def papers(self):
+        summary = {name: LISTED[name] for name in ("paper_id", "title", "split")}
+        return self.answer([summary | {"questions": 1}])
+
+    def paper(self, paper_id):
+        return self.answer(LISTED if paper_id == PAPER else None)
 
 
 class DownPapers(dict):
@@ -229,9 +256,15 @@ def test_a_failed_claude_request_is_502(tmp_path):
 
 def test_the_documentation_lists_every_status_code(tmp_path):
     schema = client(tmp_path).get("/openapi.json").json()
-    codes = set(schema["paths"]["/ask"]["post"]["responses"])
-    assert codes == {"200", "404", "422", "500", "502", "503"}
-    assert set(schema["paths"]["/health"]["get"]["responses"]) == {"200", "503"}
+
+    def codes(path, method="get"):
+        return set(schema["paths"][path][method]["responses"])
+
+    assert codes("/ask", "post") == {"200", "404", "422", "500", "502", "503"}
+    assert codes("/health") == {"200", "503"}
+    assert codes("/papers") == {"200", "503"}
+    assert codes("/papers/{paper_id}") == {"200", "404", "422", "503"}
+    assert "/" not in schema["paths"]  # the page is not part of the API
 
 
 def test_an_answer_is_logged_with_what_its_reply_says(tmp_path):
@@ -379,3 +412,117 @@ def test_health_is_503_when_the_database_does_not_answer(tmp_path):
     reply = client(tmp_path, database=FakeDatabase(down=True)).get("/health")
     assert reply.status_code == 503
     assert reply.json()["detail"].endswith("did not answer within 5 s")
+
+
+SCRIPTS = ("theme.js", "strings.js", "app.js")
+
+
+def test_the_page_and_its_files_are_served(tmp_path):
+    app = client(tmp_path)
+    page = app.get("/")
+    assert page.status_code == 200
+    assert page.headers["content-type"].startswith("text/html")
+    assert page.headers["content-security-policy"] == PAGE_POLICY
+    assert page.headers["cache-control"] == "no-cache"  # no old page after an update
+    for name in SCRIPTS:
+        assert f'src="/static/{name}"' in page.text
+    files = [(name, "javascript") for name in SCRIPTS] + [("style.css", "text/css")]
+    for name, kind in files:
+        served = app.get(f"/static/{name}")
+        assert served.status_code == 200
+        assert kind in served.headers["content-type"]
+        assert served.headers["cache-control"] == "no-cache"
+        assert served.text == (WEB / name).read_text(encoding="utf-8")
+        unchanged = app.get(
+            f"/static/{name}", headers={"if-none-match": served.headers["etag"]}
+        )
+        assert unchanged.status_code == 304  # asking again costs little
+        assert unchanged.headers["cache-control"] == "no-cache"
+
+
+def test_the_page_loads_nothing_from_elsewhere_and_writes_text_only():
+    files = {path.name: path.read_text(encoding="utf-8") for path in WEB.iterdir()}
+    assert set(files) == {"index.html", "style.css", *SCRIPTS}
+    for name, text in files.items():
+        assert not re.search(r"https?:|//[a-z]", text), name  # every URL is this site's
+    for name in SCRIPTS:
+        for html_sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "write("):
+            assert html_sink not in files[name], (name, html_sink)
+    assert "style=" not in files["index.html"]  # the policy refuses inline styles
+
+
+def test_the_appearance_and_language_are_set_before_the_page_is_drawn():
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    head = html[: html.index("</head>")]
+    # In the head, neither deferred nor async, before the style sheet.
+    assert head.index('<script src="/static/theme.js"></script>') < head.index(
+        'rel="stylesheet"'
+    )
+
+
+def test_every_word_of_the_page_is_in_english_and_french():
+    text = (WEB / "strings.js").read_text(encoding="utf-8")
+    strings = json.loads(text[text.index("= {") + 2 : text.rindex("}") + 1])
+    assert set(strings) == {"en", "fr"}
+    keys = set(strings["en"])
+    assert set(strings["fr"]) == keys
+    for key in keys:  # the same {names} to fill in
+        en, fr = (set(re.findall(r"\{(\w+)\}", strings[lang][key])) for lang in strings)
+        assert en == fr, key
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    app = (WEB / "app.js").read_text(encoding="utf-8")
+    in_html = set(re.findall(r'data-i18n(?:-placeholder|-label)?="(\w+)"', html))
+    asked = set(re.findall(r'\bt\(\s*"(\w+)"', app))
+    assert in_html | asked <= keys  # no word is missing
+    named_elsewhere = {f"error{code}" for code in (404, 422, 500, 502, 503)}
+    named_elsewhere |= {"train", "dev"}  # the split of a paper, as the API gives it
+    literals = set(re.findall(r'"(\w+)"', app))
+    assert keys <= in_html | literals | named_elsewhere  # and none is left unused
+
+
+def test_papers_lists_every_paper(tmp_path):
+    reply = client(tmp_path, database=FakeDatabase()).get("/papers")
+    assert reply.status_code == 200
+    assert reply.json() == [
+        {
+            "paper_id": PAPER,
+            "title": "A made-up title about affective events",
+            "split": "train",
+            "questions": 1,
+        }
+    ]
+
+
+def test_a_paper_comes_with_its_abstract_paragraphs_and_questions(tmp_path):
+    reply = client(tmp_path, database=FakeDatabase()).get(f"/papers/{PAPER}")
+    assert reply.status_code == 200
+    assert reply.json() == LISTED
+
+
+def test_a_paper_that_is_not_loaded_is_404(tmp_path):
+    reply = client(tmp_path, database=FakeDatabase()).get("/papers/2105.00000")
+    assert reply.status_code == 404
+    assert reply.json() == {
+        "detail": "paper '2105.00000' is not one of the 1 papers of train and dev"
+    }
+
+
+def test_the_papers_are_503_without_a_database_that_answers(tmp_path):
+    down = "the database at localhost:5432/evidencerag_test did not answer within 5 s"
+    for database, detail in (
+        (FakeDatabase(down=True), down),
+        (None, "no database holds the papers"),
+    ):
+        app = client(tmp_path, database=database)
+        for path in ("/papers", f"/papers/{PAPER}"):
+            reply = app.get(path)
+            assert reply.status_code == 503
+            assert reply.json() == {"detail": detail}
+
+
+def test_reading_the_papers_writes_no_log_row(tmp_path):
+    log = FakeLog()
+    app = client(tmp_path, queries=log, database=FakeDatabase())
+    for path in ("/", "/papers", f"/papers/{PAPER}", "/health", "/static/app.js"):
+        assert app.get(path).status_code == 200
+    assert log.rows == []

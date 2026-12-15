@@ -211,11 +211,12 @@ def test_a_url_that_cannot_be_read_is_reported_without_repeating_it(db):
         assert "secret" not in str(raised.value)
 
 
-def test_the_api_needs_the_query_log(db, database_url, database_files):
+def test_the_api_needs_the_query_log(db, database_url, database_files, fill_catalog):
     with db.connect(database_url) as connection:
         db.create_schema(connection)
         for split in db.SPLITS:
             db.load_split(connection, database_files[split], {})
+        fill_catalog(connection, database_files)
         connection.execute("DROP TABLE queries")  # a database loaded before the log
         loads = db.read_loads(connection)
     with pytest.raises(db.NotLoaded, match="no queries table.*load_db.py again"):
@@ -225,6 +226,151 @@ def test_the_api_needs_the_query_log(db, database_url, database_files):
         assert db.has_table(connection, "queries")
         assert db.read_loads(connection) == loads
     db.Database(database_url).close()
+
+
+def test_titles_and_questions_are_loaded_once(
+    db, database_url, database_files, catalog_paths
+):
+    titles, annotations = catalog_paths
+    with db.connect(database_url) as connection:
+        db.create_schema(connection)
+        for split in db.SPLITS:
+            db.load_split(connection, database_files[split], {})
+        added = [db.load_titles(connection, s, titles[s]) for s in db.SPLITS]
+        assert added == [2, 1]
+        assert db.load_questions(connection, annotations) == 3
+        again = [db.load_titles(connection, s, titles[s]) for s in db.SPLITS]
+        assert again == [0, 0]
+        assert db.load_questions(connection, annotations) == 0
+        rows = connection.execute(
+            "SELECT question_id, paper_id, position, question FROM questions "
+            "ORDER BY paper_id, position"
+        ).fetchall()
+    assert rows == [
+        ("qa1", "a", 0, "How many words has the lexicon?"),
+        ("qa2", "a", 1, "What corpus is used?"),
+        ("qb1", "b", 0, " What does the parser read?"),  # its space kept
+    ]
+
+
+def test_other_titles_or_questions_are_refused(
+    db, database_url, database_files, catalog_paths, tmp_path
+):
+    titles, annotations = catalog_paths
+
+    def lines(*records):
+        path = tmp_path / f"{len(list(tmp_path.iterdir()))}.jsonl"
+        path.write_text("".join(json.dumps(r) + "\n" for r in records))
+        return path
+
+    with db.connect(database_url) as connection:
+        db.create_schema(connection)
+        for split in db.SPLITS:
+            db.load_split(connection, database_files[split], {})
+        partial = lines({"paper_id": "a", "title": "Only a"})
+        with pytest.raises(
+            db.LoadRefused, match="lists other papers than the 2 of train"
+        ):
+            db.load_titles(connection, "train", partial)
+        db.load_titles(connection, "train", titles["train"])
+        retitled = lines(*({"paper_id": p, "title": "Another"} for p in ("a", "b")))
+        with pytest.raises(
+            db.LoadRefused, match="another title than theirs, such as a"
+        ):
+            db.load_titles(connection, "train", retitled)
+
+        stray = lines({"question_id": "qc1", "paper_id": "c", "question": "Why?"})
+        with pytest.raises(
+            db.LoadRefused, match="not loaded papers of train, such as c"
+        ):
+            db.load_questions(connection, stray)
+        db.load_questions(connection, annotations)
+        edited = lines({"question_id": "qa1", "paper_id": "a", "question": "Why?"})
+        with pytest.raises(db.LoadRefused, match="other questions are loaded"):
+            db.load_questions(connection, edited)
+        titled = connection.execute("SELECT paper_id, title FROM papers ORDER BY 1")
+        assert titled.fetchall() == [
+            ("a", "Seed lexicons for affective events"),
+            ("b", "Parsing sentences with trees"),
+            ("c", None),
+        ]
+        assert connection.execute("SELECT count(*) FROM questions").fetchone() == (3,)
+
+
+def test_the_api_needs_titles_and_questions(
+    db, database_url, database_files, fill_catalog
+):
+    with db.connect(database_url) as connection:
+        db.create_schema(connection)
+        for split in db.SPLITS:
+            db.load_split(connection, database_files[split], {})
+        # A database loaded before the web page: no titles, no questions.
+        connection.execute("ALTER TABLE papers DROP COLUMN title")
+        connection.execute("DROP TABLE questions")
+        loads = db.read_loads(connection)
+    with pytest.raises(
+        db.NotLoaded, match="lacks the papers' titles.*load_db.py again"
+    ):
+        db.Database(database_url)
+    with db.connect(database_url) as connection:
+        db.create_schema(connection)  # what scripts/load_db.py runs again
+        assert db.has_column(connection, "papers", "title")
+        assert db.has_table(connection, "questions")
+        fill_catalog(connection, database_files)
+        assert db.read_loads(connection) == loads
+    db.Database(database_url).close()
+
+
+def test_the_page_lists_the_papers_and_shows_one(db, loaded_database):
+    assert loaded_database.papers() == [
+        {
+            "paper_id": "a",
+            "title": "Seed lexicons for affective events",
+            "split": "train",
+            "questions": 2,
+        },
+        {
+            "paper_id": "b",
+            "title": "Parsing sentences with trees",
+            "split": "train",
+            "questions": 1,
+        },
+        {
+            "paper_id": "c",
+            "title": "Tagging words in two layers",
+            "split": "dev",
+            "questions": 0,
+        },
+    ]
+    assert loaded_database.paper("a") == {
+        "paper_id": "a",
+        "title": "Seed lexicons for affective events",
+        "split": "train",
+        "abstract": "Paper a builds a seed lexicon.",
+        "paragraphs": [
+            {
+                "paragraph_id": "a:s00:p000",
+                "section": None,
+                "text": "The seed lexicon has fifteen words.",
+            },
+            {
+                "paragraph_id": "a:s00:p001",
+                "section": None,  # an empty section name, as the API gives it
+                "text": "The corpus is web text.",
+            },
+            {
+                "paragraph_id": "a:s01:p000",
+                "section": "Experiments ::: Setup",
+                "text": "Training took two days.",
+            },
+        ],
+        "questions": [
+            {"question_id": "qa1", "question": "How many words has the lexicon?"},
+            {"question_id": "qa2", "question": "What corpus is used?"},
+        ],
+    }
+    assert loaded_database.paper("c")["questions"] == []
+    assert loaded_database.paper("z") is None
 
 
 def test_a_query_row_is_written_and_read_back(db, loaded_database):

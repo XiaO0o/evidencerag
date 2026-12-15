@@ -1,0 +1,577 @@
+/* A minimal page: the system font, white and light grey surfaces, one blue accent,
+   and rounded controls. Light or dark: the system's appearance until one is chosen
+   with the button at the top (data-theme on <html>, set by theme.js and app.js).
+   Each colour is light-dark(light, dark). Nothing is loaded from another host. */
+
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #000000);
+  --surface: light-dark(#f5f5f7, #1d1d1f);
+  --raised: light-dark(#ffffff, #2c2c2e);
+  --text: light-dark(#1d1d1f, #f5f5f7);
+  --muted: light-dark(#6e6e73, #a1a1a6);
+  --line: light-dark(#d2d2d7, #424245);
+  --accent: #0071e3;
+  --accent-hover: #0077ed;
+  --link: light-dark(#0066cc, #2997ff);
+  --ok: light-dark(#248a3d, #30d158);
+  --warn: light-dark(#c93400, #ff9f0a);
+  --error: light-dark(#d70015, #ff453a);
+  --nav: light-dark(rgba(255, 255, 255, 0.72), rgba(22, 22, 23, 0.8));
+  --focus: rgba(0, 113, 227, 0.32);
+  --shadow: 0 12px 32px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.6));
+  --radius: 18px;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  font-size: 17px;
+  line-height: 1.47;
+  letter-spacing: -0.022em;
+  -webkit-font-smoothing: antialiased;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* The bar at the top */
+
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  height: 48px;
+  background: var(--nav);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+.nav-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 980px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 22px;
+}
+
+.brand {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* English or French */
+
+.languages {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 980px;
+  background: var(--surface);
+}
+
+.language {
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 980px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.language[aria-pressed="true"] {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+/* Light or dark: the moon switches to dark, the sun to light */
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.icon-button:hover {
+  background: var(--surface);
+}
+
+.icon {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:root[data-theme="dark"] .icon-moon,
+:root:not([data-theme="dark"]) .icon-sun {
+  display: none;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.status.online .dot,
+.outcome.ok .dot {
+  background: var(--ok);
+}
+
+.status.offline .dot,
+.outcome.warn .dot {
+  background: var(--warn);
+}
+
+.status.down .dot,
+.outcome.error .dot {
+  background: var(--error);
+}
+
+/* The headline */
+
+main {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 0 22px 80px;
+}
+
+.hero {
+  padding: 96px 0 44px;
+  text-align: center;
+}
+
+.hero h1 {
+  margin: 0;
+  font-size: 56px;
+  font-weight: 600;
+  line-height: 1.07;
+  letter-spacing: -0.005em;
+}
+
+.hero p {
+  max-width: 620px;
+  margin: 16px auto 0;
+  font-size: 24px;
+  line-height: 1.17;
+  letter-spacing: 0.009em;
+  color: var(--muted);
+}
+
+/* Finding a paper */
+
+.search {
+  position: relative;
+  max-width: 692px;
+  margin: 0 auto 64px;
+}
+
+.search input {
+  width: 100%;
+  padding: 16px 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 19px;
+  text-overflow: ellipsis; /* a hint too long for a narrow phone ends in "…" */
+}
+
+.search input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--focus);
+}
+
+.results {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  max-height: 440px;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+
+.results button {
+  display: block;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.results button:hover,
+.results button:focus-visible {
+  outline: none;
+  background: var(--surface);
+}
+
+.results .title {
+  display: block;
+  font-size: 15px;
+  line-height: 1.33;
+}
+
+.results .meta,
+.results .empty {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.results .empty {
+  padding: 10px 14px;
+}
+
+/* The paper and the reply */
+
+.card {
+  margin: 0 0 28px;
+  padding: 44px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  scroll-margin-top: 64px; /* below the bar at the top, when scrolled to */
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  color: var(--muted);
+}
+
+.card h2 {
+  margin: 6px 0 18px;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.125;
+  letter-spacing: 0.004em;
+}
+
+.card h3 {
+  margin: 36px 0 8px;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.19;
+  letter-spacing: 0.011em;
+}
+
+.abstract {
+  margin: 0;
+}
+
+.note {
+  margin: 0 0 16px;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  color: var(--muted);
+}
+
+#dev-note {
+  margin-top: 28px;
+}
+
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.chip {
+  padding: 9px 18px;
+  border: 1px solid var(--line);
+  border-radius: 980px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.chip:hover {
+  border-color: var(--accent);
+  color: var(--link);
+}
+
+.chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ask {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 36px;
+}
+
+.ask textarea {
+  flex: 1;
+  min-height: 52px;
+  padding: 13px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+.ask textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--focus);
+}
+
+.button {
+  padding: 13px 26px;
+  border: 0;
+  border-radius: 980px;
+  background: var(--accent);
+  color: #ffffff;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.button:hover {
+  background: var(--accent-hover);
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.counter {
+  margin: 8px 0 0;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-align: right;
+  color: var(--muted);
+}
+
+.outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.answer {
+  margin: 14px 0 0;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.14;
+  letter-spacing: 0.007em;
+}
+
+.detail {
+  margin: 12px 0 0;
+}
+
+.citations {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.citation {
+  padding: 18px 22px;
+  border-radius: 14px;
+  background: var(--raised);
+}
+
+.citation p {
+  margin: 0;
+}
+
+.citation .section {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.citation .id {
+  font-family: var(--mono);
+  font-weight: 400;
+}
+
+.given {
+  margin-top: 28px;
+}
+
+.given summary {
+  margin-bottom: 14px;
+  font-size: 15px;
+  color: var(--link);
+  cursor: pointer;
+}
+
+.meta {
+  margin: 28px 0 0;
+  font-size: 12px;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.footer {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 24px 22px 40px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  letter-spacing: 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* A phone's width */
+
+@media (max-width: 520px) {
+  /* The bar keeps the coloured dot; the words stay for screen readers. */
+  #status-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 734px) {
+  .hero {
+    padding: 56px 0 32px;
+  }
+
+  .hero h1 {
+    font-size: 40px;
+  }
+
+  .hero p {
+    font-size: 19px;
+  }
+
+  .search {
+    margin-bottom: 40px;
+  }
+
+  .card {
+    padding: 26px 22px;
+  }
+
+  .card h2 {
+    font-size: 26px;
+  }
+
+  .ask {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .answer {
+    font-size: 22px;
+  }
+}
