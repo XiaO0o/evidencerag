@@ -247,6 +247,7 @@ main {
   color: var(--text);
   font: inherit;
   font-size: 19px;
+  text-overflow: ellipsis; /* a hint too long for a narrow phone ends in "…" */
 }
 
 .search input:focus {
