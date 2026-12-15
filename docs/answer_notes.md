@@ -1,6 +1,6 @@
 # Answer notes
 
-Design decisions, checks and results of the answer step: how answers are scored, and what each answerer is given.
+Design decisions, checks and results of the answer step: how answers are scored, and what each answerer is given. Then how the answers are served: the API, the database it reads, its query log and errors, and the web page.
 
 ## Answer scoring and floors without a model (planned 2026-12-05, before any answer run)
 
@@ -794,7 +794,7 @@ The API answers a question about one paper with the setting kept on train. Plan 
 ### Checks
 
 - **Unit tests.** 38 new tests of the service and the app, without network access, the SDK or PyTorch.
-- **Offline, against the record** (run from commit `2165ee1`, with the papers and vectors read from files, and recorded in `ask_check.json` in commit `7146aae`; the file now holds the same check run later, [on PostgreSQL](#checks-run-2026-12-13-from-commit-56cf868), then [with the query log](#checks-run-2026-12-14)). 20 questions of the full train run, drawn with seed 0, were asked word for word through the app, with the Claude API off and a budget of $0:
+- **Offline, against the record** (run from commit `2165ee1`, with the papers and vectors read from files, and recorded in `ask_check.json` in commit `7146aae`; the file now holds the same check run later, [on PostgreSQL](#checks-run-2026-12-13-from-commit-56cf868), then [with the query log](#checks-run-2026-12-14), then [with the web page's titles and questions](#checks-run-2026-12-15)). 20 questions of the full train run, drawn with seed 0, were asked word for word through the app, with the Claude API off and a budget of $0:
   - all 20 were answered with status 200;
   - for all 20, the ten paragraphs equal the stored contexts, and the request, answer, citations and outcome equal those recorded with the run;
   - all 20 came from stored responses, at no cost; 19 were answered and 1 declined;
@@ -852,7 +852,7 @@ The API reads the papers and their paragraph vectors from PostgreSQL with the pg
 
 ### Checks (run 2026-12-13, from commit `56cf868`)
 
-All are free; the Claude API is not called. Train and dev were loaded from the same commit. Records: [`db_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/db_check.json) and [`ask_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_check.json); the API check was run again from commit `05150cf`, with the query log ([below](#checks-run-2026-12-14)).
+All are free; the Claude API is not called. Train and dev were loaded from the same commit. Records: [`db_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/db_check.json) and [`ask_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_check.json); the API check was run again from commit `05150cf`, with the query log ([below](#checks-run-2026-12-14)), and from `8ec7210`, with the web page's titles and questions ([further below](#checks-run-2026-12-15)).
 
 - **The load.** Train has 888 papers and 47,770 paragraphs, dev 281 and 13,547. Every paragraph's fields, position, abstract mark and text hash, and every vector, equal the files. The loads record the files' checksums.
 - **The rankings, without the reranker.** Every recorded experiment whose retriever is part of the served one ranked its questions again from the database. The first ten of each are compared with the record:
@@ -928,7 +928,7 @@ Measured before the code (issue #41): with the database stopped under a running 
 
 ### Checks (run 2026-12-14)
 
-All are free; the Claude API is not called. Record: [`ask_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_check.json), from commit `05150cf`.
+All are free; the Claude API is not called. Record: [`ask_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_check.json), from commit `05150cf`; the file now holds the same check run again from `8ec7210` ([below](#checks-run-2026-12-15)).
 
 - **The offline check, with the log.** The 20 questions were answered exactly as recorded, at no cost, with 1.01 s of retrieval a question. Each has exactly one row in the log, queries 29 to 48, and each row says what its reply said: status, outcome, request key, whether the response was stored, cost, and the paragraphs given and cited.
 - **The table added to the loaded database** (from commit `300f81e`; `05150cf` changed only when a row is written). Without it, `serve.py` stopped with one line: run `scripts/load_db.py` again to add it. Run again, `load_db.py` created the table, and the loads of train and dev stayed as loaded from `56cf868`.
@@ -948,3 +948,75 @@ All are free; the Claude API is not called. Record: [`ask_check.json`](../experi
 - **The budget still belongs to one server process**, and starts again at $0 when the server restarts. The logged costs would allow keeping it across restarts.
 - **503 has two meanings**: a response that is not stored while the server is offline or out of budget, and a database that does not answer. The detail tells them apart.
 - **`GET /health` can take 5 s** while the database is down, so a health check, such as Docker's in week 6, needs a longer timeout.
+
+
+## Web page (planned 2026-12-14, before the code)
+
+A web page, served by the API at `/`, asks about one paper: find it by title or ID, read its abstract, ask a question or pick one of its QASPER questions, and see the answer with the paragraphs it cites, or the refusal. The answers do not change. Plan and acceptance criteria: [issue #43](https://github.com/XiaO0o/evidencerag/issues/43). The page is in `src/evidencerag/web/`; `src/evidencerag/api.py` serves it and the endpoints it reads. Usage: [README](../README.md#web-page).
+
+Counted before the code: train has 888 papers, all with a title, and 2,593 QASPER questions, 1 to 12 a paper (median 3). The full train run answered all of them, so their responses are stored. Dev has 281 papers, all with a title, and 1,005 questions, none with a stored response.
+
+### Decisions
+
+1. **One page, without a build step.** An HTML file, a style sheet and plain JavaScript, in the package, served by the same FastAPI app. The page reads JSON from the API, so there is still one API.
+   - Changed after the walkthrough: the page and its files are served with `Cache-Control: no-cache` ([below](#checks-run-2026-12-15)).
+2. **Minimal, after the manner of Apple's website**: the system font, generous white space, light grey surfaces, near-black text, one blue accent, rounded controls. Nothing of Apple's is used: no logo, font file, picture or text.
+3. **Nothing from another host, and text as text.** The page's Content-Security-Policy allows only its own files, and no inline script or style. Paper text, questions and answers are inserted as text, never as HTML, and are marked as English.
+4. **Titles and questions in the database**, loaded by `scripts/load_db.py`:
+   - each paper's title, from `papers-<split>.jsonl`, in a new column of `papers`;
+   - a `questions` table with the QASPER questions of train, in the order of the annotations file: ID, paper and text, without answers or evidence.
+
+   Run again on a loaded database, `load_db.py` adds only what is missing and changes no load. Titles or questions that differ from those loaded are refused, not loaded over them. The API checks at startup that both are there, and does not start without them.
+5. **Two endpoints, not logged.** `GET /papers` gives each paper's ID, title, split and number of questions; `GET /papers/{paper_id}` gives a paper's title, split, abstract and questions, or 404. The query log stays for `POST /ask`.
+   - Changed while writing the code: `GET /papers/{paper_id}` also gives the paper's other paragraphs, with their sections. The reply names the ten paragraphs given to Claude by ID only, and the page shows them with their text.
+6. **QASPER's questions are sent as QASPER writes them**, spaces and spelling included: the request, and with it the stored response, depends on the exact text.
+7. **What the page shows**:
+   - a status line from `GET /health`: online or offline, and what has been spent of the budget;
+   - a search box over the titles and IDs of the 1,169 papers;
+   - the paper: title, ID, split and abstract;
+   - for a train paper, its QASPER questions, each asked with one click; for a dev paper, a note that a new question is answered only online;
+   - a question box with the API's limit of 1,000 characters;
+   - the reply: the answer or the refusal, the cited paragraphs, the ten paragraphs given (folded), whether the response was stored, its cost and the time; or an error's reason.
+8. **Appearance and language.**
+   - Planned: the page follows the system's light or dark appearance.
+   - Changed at the author's request, while writing the code: a button switches between light and dark, and two buttons between English and French. Until a choice is made, the page follows the system's appearance and the browser's language; the browser keeps the choice. Both are applied before the page is drawn, so it does not flash in the other appearance.
+   - Every string of the page is in both languages, and numbers, costs and times are written as each language writes them. Paper text, questions, answers and the server's messages are not translated; the French page says that a server message is in English.
+9. **Tests**, without a browser, the SDK or PyTorch: the two endpoints, the page and its files, the titles and questions loaded into the test database, an API that refuses a database without them, a page that loads nothing from another host and writes no HTML, the appearance and language set before the page is drawn, and every string in both languages. 13 new tests (414 to 427); 19 of all the tests need a database.
+
+### Checks (run 2026-12-15)
+
+All are free; the Claude API is not called. Record: [`ask_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_check.json), from commit `8ec7210`.
+
+- **The titles and questions added to the loaded database** (from commit `8ec7210`). Without them, `serve.py` stopped with one line, before loading the models: run `scripts/load_db.py` again to add them. Run again, `load_db.py` added the titles of the papers of train and dev and the questions of train, as many as counted before the code, and the loads of train and dev stayed as loaded from `56cf868`. Run once more, it changed nothing.
+- **The offline check.** The 20 questions were answered exactly as recorded, at no cost, with 1.01 s of retrieval a question. Each has exactly one row in the log, queries 57 to 76, and each row says what its reply said.
+- **A walkthrough in a browser**, on the real server, offline, from commit `8ec7210`:
+  - a paper was found by title and another by the start of its ID, and one was opened by keyboard;
+  - one of its QASPER questions was answered from its stored response, at no cost, with its citations and the ten paragraphs given;
+  - a new question got the 503's reason, with a hint to pick one of the paper's questions;
+  - a dev paper offered no questions and said why; an ID that is not loaded got the 404's reason;
+  - in French and in light and dark, the page, the status line and a reply were shown in the chosen language and appearance, and both choices were kept after a reload; a reply already shown changed language with the page;
+  - at the width of a desktop and of phones, nothing ran off the side;
+  - the browser's console showed no error, other than those of the 503 and 404 asked for;
+  - reading the papers wrote no row in the log.
+
+  The screenshots show paper text, so they were shown to the author only. What each step showed is in the pull request.
+- **Two fixes after the walkthrough**, checked again in the browser and committed unchanged (`838a08d` and `6cf68cc`):
+  - At a phone's width, the French hint of the search box was cut off. In both languages the hint now names only how many papers there are, and a hint too long for a narrower screen ends in "…".
+  - The page's files came without a caching rule, so the browser reused its copies without asking: after the hint was shortened, the page still showed the old one. The page and its files now tell the browser to check its copy before each use, and an unchanged file is answered with a short 304.
+
+### What the checks do not show
+
+- **Other browsers and real phones.** The walkthrough used one browser, based on Chromium, and phone widths were emulated in it. Safari, Firefox and phones were not tried.
+- **Screen readers.** The page has labels, roles and a live region for the reply, but was not tried with a screen reader.
+- **The French.** It was written by an AI assistant, and has not been reviewed by the author or by a French speaker.
+- **A new question sent from the page.** The page ran offline, so nothing was sent to the Claude API.
+
+### Limitations
+
+- **QASPER's questions are offered for train only**: those of dev have no stored responses, and are not loaded.
+- **The search reads titles and IDs**, not the papers' text or authors.
+- **One question at a time**, as in the API: a question waits for the one before it.
+- **The choices are kept in one browser**: there are no accounts.
+- **The server's messages are in English**, on the French page too.
+- **`HEAD` requests to `/` and `/health` get 405**: FastAPI answers only the methods declared, here `GET`, which is what browsers send.
+- **No screenshot in the README**: it would show paper text.
