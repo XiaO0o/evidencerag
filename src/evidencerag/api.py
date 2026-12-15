@@ -1,24 +1,38 @@
-"""The HTTP API: POST /ask answers a question about one paper.
+"""The HTTP API: POST /ask answers a question about one paper, GET /health says if it can.
 
 `create_app` wraps an ask service (evidencerag.ask), which holds the setting, the
-papers, the stored responses and the budget. scripts/serve.py builds the service from a
-recorded answer experiment and serves the app on 127.0.0.1 only, without
-authentication.
+papers, the stored responses and the budget, and a query log (database.QueryLog),
+which gets a row for every POST /ask, whatever its status. scripts/serve.py builds both
+and serves the app on 127.0.0.1 only, without authentication.
 
-Status codes:
+Status codes of POST /ask; every error has a JSON body {"detail": ...}:
 - 200: an answer, a refusal, or a reply that could not be used, as "outcome" says;
 - 404: the paper is not one of train or dev;
 - 422: the question is empty or longer than 1,000 characters, or the body is not
   {"paper_id": ..., "question": ...};
-- 502: the Claude API failed;
+- 500: an unexpected error, whose traceback goes to the server's output;
+- 502: the Claude API failed, or could not be reached;
 - 503: no response is stored for the request, and the service is offline or its
-  budget is spent.
+  budget is spent; or the database did not answer.
+
+A question's row is written after its reply is sent, so the log never delays a reply.
+A row that cannot be written changes no reply; the server prints a warning instead.
 """
 
-from fastapi import FastAPI, HTTPException
+import json
+import logging
+import time
+
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from evidencerag import ask
+from evidencerag import database as db
+
+log = logging.getLogger(__name__)
 
 STATUS = {
     ask.UnknownPaper: 404,
@@ -26,7 +40,9 @@ STATUS = {
     ask.ClaudeError: 502,
     ask.NotStored: 503,
     ask.BudgetSpent: 503,
+    db.Unavailable: 503,
 }
+INTERNAL = "internal error; its traceback is in the server's output"
 
 
 class Question(BaseModel):
@@ -63,28 +79,139 @@ class Reply(BaseModel):
     answer_seconds: float
 
 
-def create_app(service: ask.AskService) -> FastAPI:
+class Health(BaseModel):
+    status: str = Field(description="ok")
+    experiment: str = Field(description="The recorded experiment whose setting answers")
+    database: str | None = Field(
+        description="Host, port and database, without user or password"
+    )
+    splits: list[str] = Field(description="The splits loaded, read from it just now")
+    papers: int
+    offline: bool = Field(description="Whether new requests are never sent")
+    budget_usd: float
+    spent_usd: float = Field(description="Spent on new requests since the start")
+
+
+def status_of(error: Exception) -> int:
+    return next(code for kind, code in STATUS.items() if isinstance(error, kind))
+
+
+def as_sent(value) -> str | None:
+    """A field of a body as it was sent: text as it is, another JSON value as JSON."""
+    if value is None or isinstance(value, str):
+        return value
+    return json.dumps(value)
+
+
+def problems(error: RequestValidationError) -> str:
+    """What is wrong with a body, without its values: 'body.question: Field required'."""
+    return "; ".join(
+        f"{'.'.join(str(part) for part in item['loc'])}: {item['msg']}"
+        for item in error.errors()
+    )
+
+
+def create_app(service: ask.AskService, queries: db.QueryLog | None = None) -> FastAPI:
+    """The app around a service; with `queries`, every POST /ask is logged there."""
     app = FastAPI(
         title="EvidenceRAG",
         summary="Answers about a QASPER paper, citing its paragraphs, or a refusal",
     )
+
+    def record(row: dict) -> None:
+        """Log a POST /ask. A failure is printed, and changes no reply."""
+        if queries is None:
+            return
+        try:
+            queries.write({"experiment": service.setting.experiment} | row)
+        except Exception as error:  # noqa: BLE001 - whatever failed, reply all the same
+            log.warning(
+                "query not logged (status %s, paper %r): %s",
+                row["status"],
+                row.get("paper_id"),
+                error,
+            )
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_body(request: Request, error: RequestValidationError):
+        response = await request_validation_exception_handler(request, error)
+        if request.url.path == "/ask":
+            body = error.body if isinstance(error.body, dict) else {}
+            row = {
+                "paper_id": as_sent(body.get("paper_id")),
+                "question": as_sent(body.get("question")),
+                "status": 422,
+                "error": problems(error),
+            }
+            response.background = BackgroundTasks()
+            response.background.add_task(record, row)
+        return response
+
+    @app.exception_handler(Exception)
+    async def unexpected(request: Request, error: Exception):
+        return JSONResponse({"detail": INTERNAL}, status_code=500)
 
     @app.post(
         "/ask",
         responses={
             404: {"description": "The paper is not one of train or dev"},
             422: {"description": "The question is empty or too long"},
+            500: {"description": "An unexpected error"},
             502: {"description": "The Claude API failed"},
-            503: {"description": "Not stored, and offline or the budget is spent"},
+            503: {
+                "description": "Not stored, and offline or the budget is spent; "
+                "or the database did not answer"
+            },
         },
     )
-    def answer(body: Question) -> Reply:
+    def answer(body: Question, background: BackgroundTasks) -> Reply:
         # A plain function, which FastAPI runs in a worker thread: the server keeps
         # responding while a question waits for retrieval or Claude. The service
-        # still answers one question at a time.
+        # still answers one question at a time. The row is logged in the background,
+        # once the reply is sent.
+        started = time.perf_counter()
+        trace = {}
         try:
-            return service.ask(body.paper_id, body.question)
-        except ask.AskError as error:
-            raise HTTPException(STATUS[type(error)], str(error)) from error
+            reply = service.ask(body.paper_id, body.question, trace=trace)
+        except (ask.AskError, db.Unavailable) as error:
+            status, detail, logged = status_of(error), str(error), str(error)
+        except Exception as error:
+            log.exception("POST /ask failed for paper %r", body.paper_id)
+            status, detail, logged = 500, INTERNAL, f"{type(error).__name__}: {error}"
+        else:
+            status, detail, logged = 200, None, None
+        row = {
+            "paper_id": body.paper_id,
+            "question": body.question,
+            "status": status,
+            "error": logged,
+            "seconds": time.perf_counter() - started,
+        }
+        background.add_task(
+            record, row | {name: trace.get(name) for name in ask.TRACED}
+        )
+        if status == 200:
+            return reply
+        return JSONResponse(
+            {"detail": detail}, status_code=status, background=background
+        )
+
+    @app.get("/health", responses={503: {"description": "The database did not answer"}})
+    def health() -> Health:
+        database = service.database
+        try:
+            splits = database.health() if database is not None else []
+        except db.Unavailable as error:
+            raise HTTPException(503, str(error)) from error
+        return Health(
+            status="ok",
+            experiment=service.setting.experiment,
+            database=database.where if database is not None else None,
+            splits=splits,
+            papers=len(service.papers),
+            offline=service.send is None,
+            budget_usd=service.budget_usd,
+            spent_usd=service.spent_usd,
+        )
 
     return app

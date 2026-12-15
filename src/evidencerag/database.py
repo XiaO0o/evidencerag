@@ -1,19 +1,24 @@
-"""PostgreSQL with pgvector: the papers, paragraphs and paragraph vectors POST /ask reads.
+"""PostgreSQL with pgvector: what POST /ask reads, and the log of what it is asked.
 
 `scripts/load_db.py` loads train and dev once, from the processed corpus and an
 embedding store under data/embeddings/ (`read_split`, `load_split`); nothing else
 writes them, and test is not loaded. The API then reads a paper's units (`Papers`) and
-has pgvector score them against a question's vector (`VectorStore`). The schema is
-schema.sql, next to this module.
+has pgvector score them against a question's vector (`VectorStore`), through a small
+pool of connections (`Database`). It writes a row for every question to the queries
+table (`QueryLog`). The schema is schema.sql, next to this module.
 
 The connection comes from DATABASE_URL, by default the local server without a password
-(DEFAULT_URL). Needs the db extra: psycopg, psycopg-pool and pgvector.
+(DEFAULT_URL). A request that gets no connection within the timeout, or loses it,
+raises Unavailable. The pool checks a connection before handing it out and replaces
+broken ones, so requests succeed again once the database is back. Needs the db extra:
+psycopg, psycopg-pool and pgvector.
 """
 
 import hashlib
 import json
 import os
 from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC
 from pathlib import Path
@@ -42,10 +47,37 @@ UNIT_COLUMNS = (
     "text",
 )
 LOAD_COLUMNS = ("corpus_file", "corpus_sha256", "store", "vectors_sha256", "ids_sha256")
+# What the API writes to the queries table; query_id and asked_at are filled in.
+QUERY_COLUMNS = (
+    "paper_id",
+    "question",
+    "status",
+    "outcome",
+    "error",
+    "experiment",
+    "request_key",
+    "stored",
+    "cost_usd",
+    "context",
+    "citations",
+    "retrieval_seconds",
+    "answer_seconds",
+    "seconds",
+    "git_commit",
+    "uncommitted_code_changes",
+)
+UNREADABLE_URL = (
+    "the database URL cannot be read; "
+    "it should look like postgresql://localhost:5432/evidencerag"
+)
 
 
 class DatabaseError(Exception):
     """The database cannot be used as it is."""
+
+
+class InvalidURL(DatabaseError):
+    """The database URL cannot be read."""
 
 
 class Unavailable(DatabaseError):
@@ -53,7 +85,7 @@ class Unavailable(DatabaseError):
 
 
 class NotLoaded(DatabaseError):
-    """The database does not hold train and dev, or not the vectors asked for."""
+    """The database does not hold train and dev, the vectors asked for, or the log."""
 
 
 class LoadRefused(DatabaseError):
@@ -66,8 +98,15 @@ def database_url(url: str | None = None) -> str:
 
 
 def where(url: str) -> str:
-    """Host, port and database of a URL, without user or password, for messages."""
-    info = conninfo_to_dict(url)
+    """Host, port and database of a URL, without user or password, for messages.
+
+    Raises InvalidURL if the URL cannot be read. The message does not repeat the URL,
+    which could hold a password.
+    """
+    try:
+        info = conninfo_to_dict(url)
+    except psycopg.ProgrammingError as error:
+        raise InvalidURL(UNREADABLE_URL) from error
     host = info.get("host") or "localhost"
     return f"{host}:{info.get('port') or 5432}/{info.get('dbname') or ''}"
 
@@ -100,12 +139,15 @@ def connect(url: str, timeout: int = 5, vectors: bool = False) -> psycopg.Connec
 
     With `vectors`, it reads and writes the vector type, which needs the schema.
     """
+    place = where(url)
     try:
         connection = psycopg.connect(url, autocommit=True, connect_timeout=timeout)
     except psycopg.OperationalError as error:
         raise Unavailable(
-            f"cannot connect to the database at {where(url)}: {failure_reason(error)}"
+            f"cannot connect to the database at {place}: {failure_reason(error)}"
         ) from error
+    except psycopg.ProgrammingError as error:
+        raise InvalidURL(UNREADABLE_URL) from error
     if vectors:
         register_vector(connection)
     return connection
@@ -115,6 +157,12 @@ def create_schema(connection: psycopg.Connection) -> None:
     """Create what does not exist yet of schema.sql, then read and write vectors."""
     connection.execute(SCHEMA.read_text(encoding="utf-8"))
     register_vector(connection)
+
+
+def has_table(connection: psycopg.Connection, name: str) -> bool:
+    """Whether the database has a table of that name."""
+    (found,) = connection.execute("SELECT to_regclass(%s)", (name,)).fetchone()
+    return found is not None
 
 
 def server_info(connection: psycopg.Connection) -> dict:
@@ -338,8 +386,11 @@ def stored_vectors(
 class Database:
     """A loaded database for the API: a small pool of connections, and what it holds.
 
-    Raises Unavailable if it cannot be reached, and NotLoaded if it does not hold
-    both train and dev.
+    Raises InvalidURL if the URL cannot be read, Unavailable if the database cannot be
+    reached, and NotLoaded if it does not hold both train and dev, or has no queries
+    table. A request then waits at most `timeout` seconds for a connection
+    (`connection`). The pool holds up to four: a question's reads, its log row and
+    GET /health.
     """
 
     def __init__(self, url: str, timeout: int = 5):
@@ -347,20 +398,29 @@ class Database:
 
         self.url = url
         self.where = where(url)
+        self.timeout = timeout
         with connect(url, timeout) as connection:
             self.server = server_info(connection)
             self.loads = read_loads(connection)
+            logged = has_table(connection, "queries")
         loaded = [load["split"] for load in self.loads]
         if sorted(loaded) != sorted(SPLITS):
             raise NotLoaded(
                 f"the database at {self.where} holds {' and '.join(loaded) or 'nothing'}, "
                 "not train and dev; run scripts/load_db.py first"
             )
+        if not logged:
+            raise NotLoaded(
+                f"the database at {self.where} has no queries table, where the API logs "
+                "each question; run scripts/load_db.py again to add it"
+            )
         self.pool = ConnectionPool(
             url,
             min_size=1,
-            max_size=2,
+            max_size=4,
             open=False,
+            timeout=timeout,
+            check=ConnectionPool.check_connection,
             kwargs={"autocommit": True, "connect_timeout": timeout},
             configure=register_vector,
             name="evidencerag",
@@ -371,6 +431,35 @@ class Database:
             raise Unavailable(
                 f"cannot open connections to the database at {self.where}"
             ) from error
+
+    @contextmanager
+    def connection(self) -> Iterator[psycopg.Connection]:
+        """A connection from the pool, checked before it is handed out.
+
+        Raises Unavailable if none comes within the timeout, or if the database stops
+        answering while it is used. The pool then replaces the broken connection on
+        its own, so a later request can succeed once the database is back.
+        """
+        from psycopg_pool import PoolTimeout
+
+        try:
+            with self.pool.connection() as connection:
+                yield connection
+        except PoolTimeout as error:
+            raise Unavailable(
+                f"the database at {self.where} did not answer within {self.timeout} s"
+            ) from error
+        except psycopg.OperationalError as error:
+            reason = failure_reason(error)
+            raise Unavailable(
+                f"the database at {self.where} stopped answering: {reason}"
+            ) from error
+
+    def health(self) -> list[str]:
+        """The splits loaded, read now; raises Unavailable if the database is down."""
+        with self.connection() as connection:
+            rows = connection.execute("SELECT split FROM loads ORDER BY split")
+            return [split for (split,) in rows.fetchall()]
 
     def describe(self) -> dict:
         """Where the database is, its versions and its loads, for records."""
@@ -389,14 +478,14 @@ class Papers(Mapping):
 
     def __init__(self, database: Database):
         self.database = database
-        with database.pool.connection() as connection:
+        with database.connection() as connection:
             rows = connection.execute("SELECT paper_id FROM papers").fetchall()
         self.ids = frozenset(paper_id for (paper_id,) in rows)
 
     def __getitem__(self, paper_id: str) -> list[dict]:
         if paper_id not in self.ids:
             raise KeyError(paper_id)
-        with self.database.pool.connection() as connection:
+        with self.database.connection() as connection:
             rows = connection.execute(
                 f"SELECT {', '.join(UNIT_COLUMNS)} FROM paragraphs "
                 "WHERE paper_id = %s ORDER BY position",
@@ -423,7 +512,7 @@ class VectorStore:
     def __init__(self, database: Database, store: str):
         self.database = database
         self.store = store
-        with database.pool.connection() as connection:
+        with database.connection() as connection:
             (count,) = connection.execute(
                 "SELECT count(*) FROM embeddings WHERE store = %s", (store,)
             ).fetchone()
@@ -441,7 +530,7 @@ class VectorStore:
         """
         if not units:
             return []
-        with self.database.pool.connection() as connection:
+        with self.database.connection() as connection:
             rows = connection.execute(
                 "SELECT p.paragraph_id, p.text_sha256, e.embedding <#> %b "
                 "FROM embeddings AS e JOIN paragraphs AS p USING (paragraph_id) "
@@ -464,3 +553,54 @@ class VectorStore:
                 )
             scores.append(score)
         return scores
+
+
+class QueryLog:
+    """The queries table: a row for every POST /ask, written by the API.
+
+    `provenance` is the server's code version (provenance.git_state), written with
+    every row.
+    """
+
+    def __init__(self, database: Database, provenance: dict):
+        self.database = database
+        self.provenance = {
+            "git_commit": provenance.get("git_commit"),
+            "uncommitted_code_changes": provenance.get("uncommitted_code_changes"),
+        }
+
+    def write(self, row: dict) -> int:
+        """Write a row and return its query_id; columns it does not name are NULL.
+
+        Raises Unavailable if the database does not answer.
+        """
+        unknown = set(row) - set(QUERY_COLUMNS)
+        if unknown:
+            raise ValueError(f"not columns of queries: {', '.join(sorted(unknown))}")
+        values = self.provenance | row
+        with self.database.connection() as connection:
+            (query_id,) = connection.execute(
+                f"INSERT INTO queries ({', '.join(QUERY_COLUMNS)}) "
+                f"VALUES ({', '.join(['%s'] * len(QUERY_COLUMNS))}) RETURNING query_id",
+                [values.get(name) for name in QUERY_COLUMNS],
+            ).fetchone()
+        return query_id
+
+    def last_id(self) -> int:
+        """The query_id of the last row written, or 0."""
+        with self.database.connection() as connection:
+            (last,) = connection.execute(
+                "SELECT coalesce(max(query_id), 0) FROM queries"
+            ).fetchone()
+        return last
+
+    def rows_after(self, query_id: int) -> list[dict]:
+        """The rows written after `query_id`, in order, with their query_id and time."""
+        names = ("query_id", "asked_at", *QUERY_COLUMNS)
+        with self.database.connection() as connection:
+            rows = connection.execute(
+                f"SELECT {', '.join(names)} FROM queries WHERE query_id > %s "
+                "ORDER BY query_id",
+                (query_id,),
+            ).fetchall()
+        return [dict(zip(names, row, strict=True)) for row in rows]

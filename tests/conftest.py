@@ -114,7 +114,9 @@ def database_url(db):
     if not name.endswith("_test"):
         pytest.fail(f"{name!r} does not end in _test, and its tables would be dropped")
     with db.connect(TEST_URL) as connection:
-        connection.execute("DROP TABLE IF EXISTS embeddings, paragraphs, papers, loads")
+        connection.execute(
+            "DROP TABLE IF EXISTS queries, embeddings, paragraphs, papers, loads"
+        )
     return TEST_URL
 
 

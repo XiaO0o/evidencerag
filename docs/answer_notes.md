@@ -794,7 +794,7 @@ The API answers a question about one paper with the setting kept on train. Plan 
 ### Checks
 
 - **Unit tests.** 38 new tests of the service and the app, without network access, the SDK or PyTorch.
-- **Offline, against the record** (run from commit `2165ee1`, with the papers and vectors read from files, and recorded in `ask_check.json` in commit `7146aae`; the file now holds the same check run on PostgreSQL, [below](#checks-run-2026-12-13-from-commit-56cf868)). 20 questions of the full train run, drawn with seed 0, were asked word for word through the app, with the Claude API off and a budget of $0:
+- **Offline, against the record** (run from commit `2165ee1`, with the papers and vectors read from files, and recorded in `ask_check.json` in commit `7146aae`; the file now holds the same check run later, [on PostgreSQL](#checks-run-2026-12-13-from-commit-56cf868), then [with the query log](#checks-run-2026-12-14)). 20 questions of the full train run, drawn with seed 0, were asked word for word through the app, with the Claude API off and a budget of $0:
   - all 20 were answered with status 200;
   - for all 20, the ten paragraphs equal the stored contexts, and the request, answer, citations and outcome equal those recorded with the run;
   - all 20 came from stored responses, at no cost; 19 were answered and 1 declined;
@@ -821,7 +821,7 @@ Both came out as expected:
 
 - No authentication and no streaming; the server listens on this computer only.
 - The budget belongs to one server process. It starts again at $0 when the server restarts, and the last request sent can go over it by its own cost.
-- An error of the Anthropic SDK that is not an API error gives a 500.
+- An error of the Anthropic SDK that is not an API error gives a 500. (Since the query log, every error of the SDK gives a 502, and online the server does not start without credentials: [below](#query-log-and-error-handling-planned-2026-12-14-before-the-code).)
 - Run again, the live check sends nothing, since both responses are now stored, and its new record says so. The record of the paid run is the one committed in `7146aae`.
 - The API's stored responses quote paper text, so they are not committed.
 
@@ -852,7 +852,7 @@ The API reads the papers and their paragraph vectors from PostgreSQL with the pg
 
 ### Checks (run 2026-12-13, from commit `56cf868`)
 
-All are free; the Claude API is not called. Train and dev were loaded from the same commit. Records: [`db_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/db_check.json) and [`ask_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_check.json).
+All are free; the Claude API is not called. Train and dev were loaded from the same commit. Records: [`db_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/db_check.json) and [`ask_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_check.json); the API check was run again from commit `05150cf`, with the query log ([below](#checks-run-2026-12-14)).
 
 - **The load.** Train has 888 papers and 47,770 paragraphs, dev 281 and 13,547. Every paragraph's fields, position, abstract mark and text hash, and every vector, equal the files. The loads record the files' checksums.
 - **The rankings, without the reranker.** Every recorded experiment whose retriever is part of the served one ranked its questions again from the database. The first ten of each are compared with the record:
@@ -892,5 +892,59 @@ The four differences:
 ### Limitations
 
 - **Not bit for bit the files.** 4 of the 8,565 compared rankings that use dense scores differ from the record, each by a near-tie. A train question asked word for word may therefore, rarely, get other paragraphs than in the full run, and then make a request that is not stored.
-- **Loaded before serving.** The API stops at startup if the database cannot be reached or does not hold train and dev. If the database goes away while the API runs, a question gets a 500. Error handling is the next task.
+- **Loaded before serving.** The API stops at startup if the database cannot be reached or does not hold train and dev. If the database goes away while the API runs, a question gets a 500. Error handling is the next task. (Since the query log, a question gets a 503 after a wait of at most 5 s, and once the database is back, the next one is answered without restarting the server: [below](#query-log-and-error-handling-planned-2026-12-14-before-the-code).)
 - **The database is local.** No password is set; the server trusts connections from this computer.
+
+
+## Query log and error handling (planned 2026-12-14, before the code)
+
+The API logs every question in PostgreSQL, and answers every failure with a fitting status code and a JSON reason, without long waits and without stopping. The answers do not change. Plan and acceptance criteria: [issue #41](https://github.com/XiaO0o/evidencerag/issues/41). The log is the `queries` table of `src/evidencerag/schema.sql`, which `src/evidencerag/api.py` writes through `database.QueryLog`. Usage: [README](../README.md#api).
+
+Measured before the code (issue #41): with the database stopped under a running server, a question got a plain-text 500 at once, the next one after the pool's default wait of 30 s, and once the database was back, questions were answered again without a restart. Of the Anthropic SDK's errors, only those of the API were caught, and nothing kept the questions asked.
+
+### Decisions
+
+1. **The log is a table of the same database.** One row per `POST /ask`, whatever its status: 200, 404, 422 (a malformed body included), 500, 502 and 503. A row holds:
+   - the time, and the paper ID and question as sent;
+   - the status, the outcome and the error's detail;
+   - the experiment, the request key, whether the response was stored, and the cost;
+   - the IDs of the paragraphs given to Claude and of those cited;
+   - the retrieval, answer and total seconds;
+   - the server's commit, and whether its code had uncommitted changes.
+
+   A question that fails half way keeps what it reached: a 503 for a response that is not stored has its request key and the paragraphs given.
+2. **No answer and no paper text in the log.** Answers can quote the paper; the request key finds the stored response. The questions asked are kept as sent, in the local database, which is not committed.
+3. **The log never changes a reply.** A row that cannot be written prints a warning instead.
+   - Changed while writing the code: the row is written after the reply is sent. The first outage check showed why: with the database down, a question waited 5 s for its reads, then 5 s more for its own row.
+4. **A request waits at most 5 s for the database**, instead of the pool's default 30 s, then gets a 503 naming it. The pool checks a connection before handing it out and replaces broken ones, so once the database is back, the next question is answered without restarting the server. The pool now holds up to four connections, not two: a question's reads, its row and `GET /health`.
+5. **Every error has a JSON reason.**
+   - Every error of the Anthropic SDK (`AnthropicError`) gives a 502. Each attempt waits at most 60 s, instead of the SDK's 10 minutes, and the SDK still tries twice more. The two live answers had taken 2.0 s and 1.1 s.
+   - An unexpected exception gives a 500. Its traceback goes to the server's output, its row has status 500 and the exception's type, and the server keeps serving.
+   - A database URL that cannot be read, or a database without the `queries` table, stops `serve.py` with one line. The line does not repeat the URL, which could hold a password.
+   - Changed while writing the code: without credentials, the SDK (2.17) raises a `TypeError`, not one of its own errors, and only at the first new question. Online, the server now checks at startup that the SDK has credentials (a key, a token, or those of `ant auth login`), and does not start without them.
+6. **`GET /health`** says whether the database answers, with the splits it holds, read just now, the number of papers, whether the server is offline, and its budget and spending. It gives 503 when the database does not answer.
+7. **`scripts/load_db.py` creates the table.** Run again on a loaded database, it adds the table and leaves the loads as they are. The API checks at startup that the table exists, and creates no table itself.
+8. **Tests.** 23 new tests (391 to 414), without network access, the SDK or PyTorch: each error's status and JSON reason, and the row logged for it; the trace of a question; the sender's timeout, retries and credentials; the log table; and the pool, with connections the server has closed (`pg_terminate_backend`). 15 of all the tests need a database; without one they are skipped, except in CI.
+
+### Checks (run 2026-12-14)
+
+All are free; the Claude API is not called. Record: [`ask_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_check.json), from commit `05150cf`.
+
+- **The offline check, with the log.** The 20 questions were answered exactly as recorded, at no cost, with 1.01 s of retrieval a question. Each has exactly one row in the log, queries 29 to 48, and each row says what its reply said: status, outcome, request key, whether the response was stored, cost, and the paragraphs given and cited.
+- **The table added to the loaded database** (from commit `300f81e`; `05150cf` changed only when a row is written). Without it, `serve.py` stopped with one line: run `scripts/load_db.py` again to add it. Run again, `load_db.py` created the table, and the loads of train and dev stayed as loaded from `56cf868`.
+- **A database outage** (from commit `05150cf`), on a scratch PostgreSQL stopped and started again under a server running offline. While it was stopped, questions and `GET /health` got 503 after the 5 s wait, naming the database. Once it was started again, questions were answered, without restarting the server. Of the two questions asked while it was down, one row was written, as the database came back within its wait; a warning was printed for the other. The times are in the pull request.
+- **Without credentials** (from commit `05150cf`), online, `serve.py` stopped with one line, before loading the models.
+
+### What the checks do not show
+
+- **Many questions at once.** Questions are still answered one at a time, and the log was not tried under load.
+- **The paid path.** No new question was sent: the 502, the timeout and the retries were tested with a stand-in SDK only.
+- **Long outages.** The outage lasted seconds. While the database is down, a row waits 5 s and is then lost, with a warning, so the log is not a complete record of an outage.
+
+### Limitations
+
+- **The questions asked are kept as sent**, in the local database, and nothing prunes the log.
+- **Rows can be lost** while the database is down; a warning is printed instead.
+- **The budget still belongs to one server process**, and starts again at $0 when the server restarts. The logged costs would allow keeping it across restarts.
+- **503 has two meanings**: a response that is not stored while the server is offline or out of budget, and a database that does not answer. The detail tells them apart.
+- **`GET /health` can take 5 s** while the database is down, so a health check, such as Docker's in week 6, needs a longer timeout.

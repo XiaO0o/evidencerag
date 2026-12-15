@@ -217,6 +217,24 @@ def test_a_failed_request_is_neither_stored_nor_paid(tmp_path):
     assert not list(tmp_path.rglob("*.json"))
 
 
+def test_the_trace_notes_how_far_a_question_went(tmp_path):
+    answers = service(tmp_path)
+    answers.evaluation.put(experiment_request(), 1, response(), "batch", "msgbatch_01")
+    trace = {}
+    reply = answers.ask(PAPER, QUESTION, trace=trace)
+    assert list(trace) == list(ask.TRACED)
+    same = ("context", "request_key", "stored", "cost_usd", "outcome")
+    assert {name: trace[name] for name in same} == {name: reply[name] for name in same}
+    assert trace["citations"] == [c["paragraph_id"] for c in reply["citations"]]
+    seconds = ("retrieval_seconds", "answer_seconds")
+    assert [trace[name] for name in seconds] == [reply[name] for name in seconds]
+
+    stopped = {}
+    with pytest.raises(ask.NotStored):  # offline, and asked for the first time
+        service(tmp_path / "new").ask(PAPER, "Who wrote it?", trace=stopped)
+    assert list(stopped) == ["context", "retrieval_seconds", "request_key"]
+
+
 def test_an_unknown_paper_is_refused_before_retrieval(tmp_path):
     answers = service(tmp_path)
     with pytest.raises(ask.UnknownPaper, match="2105.00000"):
@@ -334,18 +352,34 @@ def test_the_service_reads_papers_and_vectors_from_the_database(
         service.database.close()
 
 
-class FakeAPIError(Exception):
+class FakeAnthropicError(Exception):
+    """The base of the SDK's errors."""
+
+
+class FakeAPIError(FakeAnthropicError):
     pass
 
 
-def fake_sdk(create):
-    """A stand-in for the anthropic package, whose messages.create calls `create`."""
+class FakeTimeoutError(FakeAnthropicError):
+    """Not an error of the API itself."""
+
+
+def fake_sdk(create, credentials="from ant auth login", options=None):
+    """A stand-in for the anthropic package, whose messages.create calls `create`.
+
+    The client's options are put in `options`.
+    """
 
     class Anthropic:
-        def __init__(self):
+        def __init__(self, **given):
+            (options if options is not None else {}).update(given)
+            self.api_key = self.auth_token = None
+            self.credentials = credentials
             self.messages = SimpleNamespace(create=lambda **request: create(request))
 
-    return SimpleNamespace(Anthropic=Anthropic, APIError=FakeAPIError)
+    return SimpleNamespace(
+        Anthropic=Anthropic, AnthropicError=FakeAnthropicError, APIError=FakeAPIError
+    )
 
 
 def test_the_sender_returns_the_response_as_stored(monkeypatch):
@@ -354,10 +388,29 @@ def test_the_sender_returns_the_response_as_stored(monkeypatch):
     assert ask.claude_sender()({"model": "claude-opus-5-5"}) == {"mode": "json"}
 
 
-def test_the_sender_raises_api_errors_as_claude_errors(monkeypatch):
+@pytest.mark.parametrize(
+    "error", [FakeAPIError("overloaded"), FakeTimeoutError("60 s")]
+)
+def test_the_sender_raises_any_error_of_the_sdk_as_a_claude_error(monkeypatch, error):
     def create(request):
-        raise FakeAPIError("overloaded")
+        raise error
 
     monkeypatch.setitem(sys.modules, "anthropic", fake_sdk(create))
-    with pytest.raises(ask.ClaudeError, match="overloaded"):
+    with pytest.raises(ask.ClaudeError, match=f"the Claude API failed: {error}"):
         ask.claude_sender()({"model": "claude-opus-5-5"})
+
+
+def test_the_sender_waits_60_s_an_attempt_and_retries_twice(monkeypatch):
+    options = {}
+    monkeypatch.setitem(sys.modules, "anthropic", fake_sdk(None, options=options))
+    ask.claude_sender()
+    assert options == {"timeout": 60, "max_retries": 2}
+
+
+def test_without_credentials_the_sender_is_refused_at_once(monkeypatch):
+    def create(request):
+        raise AssertionError("nothing is sent")
+
+    monkeypatch.setitem(sys.modules, "anthropic", fake_sdk(create, credentials=None))
+    with pytest.raises(ValueError, match="no credentials for the Claude API"):
+        ask.claude_sender()
