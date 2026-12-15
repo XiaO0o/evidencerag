@@ -97,3 +97,12 @@ def test_load_needs_built_contexts(tmp_path, monkeypatch):
     monkeypatch.setattr(ctx, "CONTEXTS_DIR", tmp_path)
     with pytest.raises(FileNotFoundError):
         ctx.load("retrieval-run", "train")
+
+
+def test_first_difference_is_the_first_rank_that_differs():
+    stored = ["a", "b", "c"]
+    assert ctx.first_difference(["a", "b", "c"], stored) is None
+    assert ctx.first_difference(["a", "c", "b"], stored) == 2  # another order
+    assert ctx.first_difference(["x", "b", "c"], stored) == 1  # another paragraph
+    assert ctx.first_difference(["a", "b"], stored) == 3  # one fewer
+    assert ctx.first_difference([], []) is None
