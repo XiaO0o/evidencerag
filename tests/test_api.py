@@ -423,6 +423,7 @@ def test_the_page_and_its_files_are_served(tmp_path):
     assert page.status_code == 200
     assert page.headers["content-type"].startswith("text/html")
     assert page.headers["content-security-policy"] == PAGE_POLICY
+    assert page.headers["cache-control"] == "no-cache"  # no old page after an update
     for name in SCRIPTS:
         assert f'src="/static/{name}"' in page.text
     files = [(name, "javascript") for name in SCRIPTS] + [("style.css", "text/css")]
@@ -430,7 +431,13 @@ def test_the_page_and_its_files_are_served(tmp_path):
         served = app.get(f"/static/{name}")
         assert served.status_code == 200
         assert kind in served.headers["content-type"]
+        assert served.headers["cache-control"] == "no-cache"
         assert served.text == (WEB / name).read_text(encoding="utf-8")
+        unchanged = app.get(
+            f"/static/{name}", headers={"if-none-match": served.headers["etag"]}
+        )
+        assert unchanged.status_code == 304  # asking again costs little
+        assert unchanged.headers["cache-control"] == "no-cache"
 
 
 def test_the_page_loads_nothing_from_elsewhere_and_writes_text_only():

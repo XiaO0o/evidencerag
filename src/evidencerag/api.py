@@ -31,9 +31,10 @@ from pathlib import Path
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.types import Scope
 
 from evidencerag import ask
 from evidencerag import database as db
@@ -44,6 +45,9 @@ WEB = Path(__file__).with_name("web")
 # The page may load only its own files: no script, style, font or image from
 # elsewhere, and no inline script or style either.
 PAGE_POLICY = "default-src 'self'; base-uri 'none'; frame-ancestors 'none'"
+# The page's files keep their names when they change, so the browser asks for them
+# again each time (a short 304 while unchanged) rather than show an old copy.
+FRESH = "no-cache"
 
 STATUS = {
     ask.UnknownPaper: 404,
@@ -291,9 +295,19 @@ def create_app(service: ask.AskService, queries: db.QueryLog | None = None) -> F
     @app.get("/", include_in_schema=False)
     def page() -> FileResponse:
         return FileResponse(
-            WEB / "index.html", headers={"Content-Security-Policy": PAGE_POLICY}
+            WEB / "index.html",
+            headers={"Content-Security-Policy": PAGE_POLICY, "Cache-Control": FRESH},
         )
 
-    app.mount("/static", StaticFiles(directory=WEB), name="static")
+    app.mount("/static", WebFiles(directory=WEB), name="static")
 
     return app
+
+
+class WebFiles(StaticFiles):
+    """The page's files, which the browser checks are current before each use."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = FRESH
+        return response
