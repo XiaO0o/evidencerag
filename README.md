@@ -4,7 +4,7 @@ Question answering over English scientific papers, with citations that can be ch
 
 **Goal.** A user picks one paper from a fixed corpus and asks a question about it. The system retrieves the relevant paragraphs from that paper, generates an answer grounded in them, cites the paragraphs it used, and says so when the evidence is insufficient. Retrieval and answers are evaluated against the human annotations in [QASPER](https://arxiv.org/abs/2105.03011).
 
-> **Status: work in progress, week 5 of 8.** Only the rows marked *Implemented* below exist in this repository. The results so far are retrieval results on the training and dev splits, and answers on the training split: Claude Opus 5.5 with citations and refusals, and two floors that need no model. A local API, `POST /ask`, answers with the chosen setting, reading the papers and their paragraph vectors from PostgreSQL with pgvector. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
+> **Status: work in progress, week 5 of 8.** Only the rows marked *Implemented* below exist in this repository. The results so far are retrieval results on the training and dev splits, and answers on the training split: Claude Opus 5.5 with citations and refusals, and two floors that need no model. A local API, `POST /ask`, answers with the chosen setting, reading the papers and their paragraph vectors from PostgreSQL with pgvector, and logs every question there. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
 
 ## Status
 
@@ -26,7 +26,7 @@ Question answering over English scientific papers, with citations that can be ch
 | Answers by Claude Opus 5.5 with paragraph citations and insufficient-evidence refusals: stored responses, a cost estimate and a budget before every paid run, settings chosen on a fixed sample of 100 papers, one recorded run on all of train | Implemented | Week 4 |
 | API: `POST /ask` on this computer, answering with the setting read from the records of the full train run; checked offline against 20 recorded answers and live on two new questions | Implemented | Week 4 |
 | PostgreSQL with pgvector: the papers, paragraphs and vectors of train and dev, which the API reads and pgvector scores; checked against the files and the recorded rankings | Implemented | Week 5 |
-| Query logging, error handling | Planned | Week 5 |
+| Query log in PostgreSQL: a row for every question, with its status, outcome, cost and times; errors with a JSON reason, a 503 while the database does not answer, and `GET /health`; checked against the replies and through a database outage | Implemented | Week 5 |
 | Web UI, Docker startup | Planned | Week 6 |
 | Held-out evaluation, manual citation review, error analysis | Planned | Week 7 |
 
@@ -166,7 +166,7 @@ Design decisions and known limitations are in [docs/retrieval_notes.md](docs/ret
 
 `POST /ask` answers a question about one paper with the setting of the full train run, read from its records: the first ten paragraphs of the reranked retrieval, the abstract as background, and Claude Opus 5.5 with prompt v1. Serving also needs PyTorch, the Anthropic SDK, PostgreSQL and the credentials described in [Development setup](#development-setup).
 
-The papers of train and dev and their paragraph vectors are loaded into PostgreSQL once, from the processed corpus and the stored embeddings, after checking that these agree. Loading the same files again changes nothing, and other files are not loaded over them. The database is the local `evidencerag` unless `--database-url` or `DATABASE_URL` names another:
+The papers of train and dev and their paragraph vectors are loaded into PostgreSQL once, from the processed corpus and the stored embeddings, after checking that these agree. Loading the same files again changes nothing, and other files are not loaded over them. The same database keeps the log of questions; on a database loaded before the log existed, running `load_db.py` again adds its table and leaves the loads as they are. The database is the local `evidencerag` unless `--database-url` or `DATABASE_URL` names another:
 
 ```bash
 python -m pip install -e ".[api,db,dense,claude]"
@@ -181,18 +181,27 @@ curl -s http://127.0.0.1:8000/ask -H 'content-type: application/json' \
   -d '{"paper_id": "1909.00694", "question": "What is the seed lexicon?"}'
 ```
 
+Every question is logged in the database. The last ten:
+
+```bash
+/opt/homebrew/opt/postgresql@18/bin/psql evidencerag -c "SELECT query_id, asked_at, status, paper_id, outcome, cost_usd, round(seconds::numeric, 2) AS seconds FROM queries ORDER BY query_id DESC LIMIT 10"
+```
+
 - **The reply** gives the answer (`null` when Claude declines), the `outcome`, the cited paragraphs with their IDs, section names and text, and the IDs of the ten paragraphs given. It also says whether the response was stored, what it cost, and how long retrieval and answering took.
 - **Papers**: the 1,169 of train and dev, from PostgreSQL. The test split is not loaded.
 - **Cost.** A stored response is reused at no cost: the answer experiments' responses are looked up first, then the API's own. A training question asked word for word, like the one above, gets its recorded answer. A new question is sent at standard prices, about $0.015 at the full train run's mean token counts, and its response is stored under `data/responses-ask/` (not committed). The server stops sending once it has spent `--budget-usd`, $1 by default; with `--offline` it never sends.
-- **Errors**: 404 for an unknown paper; 422 for an empty question or one over 1,000 characters; 502 when the Claude API fails; 503 when the response is not stored and the server is offline or has spent its budget.
+- **Errors**, each with a JSON reason, `{"detail": ...}`: 404 for an unknown paper; 422 for an empty question, one over 1,000 characters, or a malformed body; 500 for an unexpected error, whose traceback goes to the server's output; 502 when the Claude API fails or cannot be reached, each attempt waiting at most 60 s; 503 when the response is not stored and the server is offline or has spent its budget, or when the database does not answer within 5 s. Once the database is back, the next question is answered without restarting the server. Online, the server does not start without credentials.
+- **Health**: `GET /health` says whether the database answers, which splits it holds and whether the server is offline, with its budget and spending; 503 when the database does not answer.
+- **The query log**: a row in the `queries` table for every `POST /ask`, whatever its status. It holds the paper ID and question as sent, the status, outcome and error, the request key, whether the response was stored, its cost, the paragraphs given and cited, the times, and the server's commit. Not the answer, which can quote the paper; the request key finds it among the stored responses. The questions asked stay in the local database. A row is written after its reply is sent, and one that cannot be written, for instance while the database is down, changes no reply: the server prints a warning instead.
 - **Limits**: one question at a time, with about 1 s of retrieval each, even when the response is stored; no authentication and no streaming.
-- **Checked against the records.** Asked offline, from the database, 20 training questions got exactly the recorded paragraphs, requests, answers, citations and outcomes, at no cost ([`ask_check.json`](experiments/2026-12-11_answers-opus-v1-k10/ask_check.json)). Two new questions, asked before the database, were sent once, for $0.0230 in all: one was answered with a citation and one declined, as expected. Asked again, both came from storage at no cost ([`ask_live_check.json`](experiments/2026-12-11_answers-opus-v1-k10/ask_live_check.json)). Design, checks and limitations: [docs/answer_notes.md](docs/answer_notes.md#serving-answers-post-ask-planned-2026-12-13-before-the-code).
+- **Checked against the records.** Asked offline, from the database, 20 training questions got exactly the recorded paragraphs, requests, answers, citations and outcomes, at no cost, and each has exactly one row in the query log that says what its reply said ([`ask_check.json`](experiments/2026-12-11_answers-opus-v1-k10/ask_check.json)). Two new questions, asked before the database, were sent once, for $0.0230 in all: one was answered with a citation and one declined, as expected. Asked again, both came from storage at no cost ([`ask_live_check.json`](experiments/2026-12-11_answers-opus-v1-k10/ask_live_check.json)). Design, checks and limitations: [docs/answer_notes.md](docs/answer_notes.md#serving-answers-post-ask-planned-2026-12-13-before-the-code).
 - **The database against the files** ([`db_check.json`](experiments/2026-12-11_answers-opus-v1-k10/db_check.json)). Every loaded paragraph and vector equals the files. Ranked again from the database, without the reranker, the recorded rankings come back, apart from 4 of the 8,565 that use dense scores:
   - 2 of the 2,098 dense rankings of train;
   - 1 of the 2,098 fusion rankings of train;
   - the reranker's input for 1 of the 2,593 train questions, where the ten paragraphs given to Claude stay the same.
 
   pgvector adds the 1,024 products of a score in another order than numpy, so scores differ by up to 1.4 × 10⁻⁶ and near-ties can swap. For each of the 4, numpy, given the same question vector, gives the recorded ranking. Details: [docs/answer_notes.md](docs/answer_notes.md#serving-from-postgresql-with-pgvector-planned-2026-12-13-before-the-code).
+- **A database outage**, on a scratch PostgreSQL stopped and started again under a running server: while it was stopped, questions and `GET /health` got 503 after the 5 s wait; once it was started again, questions were answered without restarting the server. Design, checks and limitations of the log and the errors: [docs/answer_notes.md](docs/answer_notes.md#query-log-and-error-handling-planned-2026-12-14-before-the-code).
 
 ## Evaluation
 
@@ -300,7 +309,7 @@ python scripts/fusion_outcomes.py experiments/2026-12-05_rerank-qwen3 experiment
 | `docs/qasper_processing.md` | Generated counts of the processed corpus and annotations |
 | `docs/retrieval_notes.md` | Retrieval and evaluation design decisions, verification, findings and limitations |
 | `docs/error_analysis.md` | Why the BM25 baseline misses, and what to try next |
-| `docs/answer_notes.md` | Answer scoring and answer design decisions, checks, findings and limitations; serving them through the API, from PostgreSQL |
+| `docs/answer_notes.md` | Answer scoring and answer design decisions, checks, findings and limitations; serving them through the API, from PostgreSQL, with a query log and error handling |
 | `docs/results.md` | Generated summary of all recorded experiments |
 | `experiments/` | One folder per experiment: configuration, results, code and data versions. `experiments/samples/` holds fixed samples of papers |
 | `docs/weekly/` | Weekly log: what was done, what was found, what is next |
