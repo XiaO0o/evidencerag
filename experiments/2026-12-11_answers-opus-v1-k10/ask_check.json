@@ -1,7 +1,7 @@
 {
   "experiment": "2026-12-11_answers-opus-v1-k10",
-  "checked_at": "2026-12-14T20:47:04+00:00",
-  "git_commit": "05150cf499661b3581af3f3bb9f093cd807cb59f",
+  "checked_at": "2026-12-15T18:17:26+00:00",
+  "git_commit": "8ec7210717e4886fc8a2f1cdec6da626f42108db",
   "uncommitted_code_changes": false,
   "database": {
     "where": "localhost:5432/evidencerag",
@@ -54,13 +54,13 @@
     "declined": 1
   },
   "mean_seconds": {
-    "retrieval": 1.0138073874579276,
-    "answer": 0.00024296669871546329
+    "retrieval": 1.0149490668205545,
+    "answer": 0.0010860521288122982
   },
   "log": {
     "rows": 20,
-    "first_query_id": 29,
-    "last_query_id": 48,
+    "first_query_id": 57,
+    "last_query_id": 76,
     "equal_to_the_replies": 20
   },
   "per_question": [
@@ -76,9 +76,9 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.1671338329324499,
-      "answer_seconds": 0.0002886250149458647,
-      "query_id": 29,
+      "retrieval_seconds": 1.2203826250042766,
+      "answer_seconds": 0.000518333981744945,
+      "query_id": 57,
       "logged_equal": true
     },
     {
@@ -93,9 +93,9 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.0200058750342578,
-      "answer_seconds": 0.00024020799901336432,
-      "query_id": 30,
+      "retrieval_seconds": 1.0326536250067875,
+      "answer_seconds": 0.00021358300000429153,
+      "query_id": 58,
       "logged_equal": true
     },
     {
@@ -110,9 +110,9 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 0.8492349580628797,
-      "answer_seconds": 0.0002277499297633767,
-      "query_id": 31,
+      "retrieval_seconds": 0.8442509169690311,
+      "answer_seconds": 0.00448195799253881,
+      "query_id": 59,
       "logged_equal": true
     },
     {
@@ -127,9 +127,9 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.133753624977544,
-      "answer_seconds": 0.00030562502797693014,
-      "query_id": 32,
+      "retrieval_seconds": 1.1275289170444012,
+      "answer_seconds": 0.00023991696070879698,
+      "query_id": 60,
       "logged_equal": true
     },
     {
@@ -144,9 +144,9 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.0119744170224294,
-      "answer_seconds": 0.0002342079533264041,
-      "query_id": 33,
+      "retrieval_seconds": 1.0091876249061897,
+      "answer_seconds": 0.00021929200738668442,
+      "query_id": 61,
       "logged_equal": true
     },
     {
@@ -161,9 +161,9 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.0147527500521392,
-      "answer_seconds": 0.00022970896679908037,
-      "query_id": 34,
+      "retrieval_seconds": 1.0129395000403747,
+      "answer_seconds": 0.0027727920096367598,
+      "query_id": 62,
       "logged_equal": true
     },
     {
@@ -178,9 +178,9 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 0.757284416933544,
-      "answer_seconds": 0.0002009579911828041,
-      "query_id": 35,
+      "retrieval_seconds": 0.7572503330884501,
+      "answer_seconds": 0.0002156669506803155,
+      "query_id": 63,
       "logged_equal": true
     },
     {
@@ -195,9 +195,9 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.3841524579329416,
-      "answer_seconds": 0.00025929207913577557,
-      "query_id": 36,
+      "retrieval_seconds": 1.3800953750032932,
+      "answer_seconds": 0.00023187499027699232,
+      "query_id": 64,
       "logged_equal": true
     },
     {
@@ -212,9 +212,9 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 0.8466554170008749,
-      "answer_seconds": 0.00022612500470131636,
-      "query_id": 37,
+      "retrieval_seconds": 0.8458029590547085,
+      "answer_seconds": 0.002646624925546348,
+      "query_id": 65,
       "logged_equal": true
     },
     {
@@ -229,9 +229,9 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.1276091249892488,
-      "answer_seconds": 0.00022808404173702002,
-      "query_id": 38,
+      "retrieval_seconds": 1.1264959579566494,
+      "answer_seconds": 0.0002017921069636941,
+      "query_id": 66,
       "logged_equal": true
     },
     {
@@ -246,9 +246,9 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.0686663329834118,
-      "answer_seconds": 0.0002749590203166008,
-      "query_id": 39,
+      "retrieval_seconds": 1.0688167919870466,
+      "answer_seconds": 0.00024237495381385088,
+      "query_id": 67,
       "logged_equal": true
     },
     {
@@ -263,9 +263,9 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 0.9421855000546202,
-      "answer_seconds": 0.00021829199977219105,
-      "query_id": 40,
+      "retrieval_seconds": 0.9457823340781033,
+      "answer_seconds": 0.00021074991673231125,
+      "query_id": 68,
       "logged_equal": true
     },
     {
@@ -280,9 +280,9 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 0.9055755831068382,
-      "answer_seconds": 0.00022291694767773151,
-      "query_id": 41,
+      "retrieval_seconds": 0.9048394591081887,
+      "answer_seconds": 0.0002079999540001154,
+      "query_id": 69,
       "logged_equal": true
     },
     {
@@ -297,9 +297,9 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.0636303750798106,
-      "answer_seconds": 0.00026599992997944355,
-      "query_id": 42,
+      "retrieval_seconds": 1.062952792039141,
+      "answer_seconds": 0.00281708303373307,
+      "query_id": 70,
       "logged_equal": true
     },
     {
@@ -314,9 +314,9 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.0967461249092594,
-      "answer_seconds": 0.0002470830222591758,
-      "query_id": 43,
+      "retrieval_seconds": 1.1064290839713067,
+      "answer_seconds": 0.0028925410006195307,
+      "query_id": 71,
       "logged_equal": true
     },
     {
@@ -331,9 +331,9 @@
       "outcome": "declined",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.1066798750543967,
-      "answer_seconds": 0.00023995793890208006,
-      "query_id": 44,
+      "retrieval_seconds": 1.1070948330452666,
+      "answer_seconds": 0.0002491249470040202,
+      "query_id": 72,
       "logged_equal": true
     },
     {
@@ -348,9 +348,9 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 0.7894221249734983,
-      "answer_seconds": 0.00024029100313782692,
-      "query_id": 45,
+      "retrieval_seconds": 0.7810118750203401,
+      "answer_seconds": 0.00022841698955744505,
+      "query_id": 73,
       "logged_equal": true
     },
     {
@@ -365,9 +365,9 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 0.9322057079989463,
-      "answer_seconds": 0.0002316250465810299,
-      "query_id": 46,
+      "retrieval_seconds": 0.9193982500582933,
+      "answer_seconds": 0.0026988749159500003,
+      "query_id": 74,
       "logged_equal": true
     },
     {
@@ -382,9 +382,9 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 1.146820000023581,
-      "answer_seconds": 0.00026345904916524887,
-      "query_id": 47,
+      "retrieval_seconds": 1.143212833092548,
+      "answer_seconds": 0.00023874989710748196,
+      "query_id": 75,
       "logged_equal": true
     },
     {
@@ -399,9 +399,9 @@
       "outcome": "answered",
       "stored": true,
       "cost_usd": 0.0,
-      "retrieval_seconds": 0.911659250035882,
-      "answer_seconds": 0.00021416600793600082,
-      "query_id": 48,
+      "retrieval_seconds": 0.9028552499366924,
+      "answer_seconds": 0.00019329204224050045,
+      "query_id": 76,
       "logged_equal": true
     }
   ],
