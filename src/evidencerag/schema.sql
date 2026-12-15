@@ -1,6 +1,7 @@
 -- What POST /ask reads: the papers and paragraphs of train and dev, and the stored
--- paragraph vectors. Only scripts/load_db.py writes them (evidencerag.database).
--- And what it writes: a row for every question asked (queries).
+-- paragraph vectors; and for the web page, the papers' titles and the QASPER questions
+-- of train. Only scripts/load_db.py writes them (evidencerag.database).
+-- And what the API writes: a row for every question asked (queries).
 -- Every statement can run again on a database that already has the schema, so running
 -- scripts/load_db.py again adds what a newer schema has, and changes no load.
 
@@ -24,7 +25,22 @@ CREATE TABLE IF NOT EXISTS loads (
 
 CREATE TABLE IF NOT EXISTS papers (
     paper_id text PRIMARY KEY,
-    split text NOT NULL REFERENCES loads (split)
+    split text NOT NULL REFERENCES loads (split),
+    title text
+);
+-- The title came with the web page; a database loaded before gets the column here,
+-- and scripts/load_db.py fills it.
+ALTER TABLE papers ADD COLUMN IF NOT EXISTS title text;
+
+-- The QASPER questions of train, in the order of the annotations file, which the web
+-- page offers as examples: the full train run answered every one, so each has a
+-- stored response. Their answers and evidence are not kept here.
+CREATE TABLE IF NOT EXISTS questions (
+    question_id text PRIMARY KEY,
+    paper_id text NOT NULL REFERENCES papers (paper_id),
+    position integer NOT NULL CHECK (position >= 0),
+    question text NOT NULL,
+    UNIQUE (paper_id, position)
 );
 
 -- A paper's units in the order of the corpus file. The abstract is position 0. A

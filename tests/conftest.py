@@ -85,6 +85,39 @@ CORPUS = {
         unit("c:s00:p000", "The tagger has two layers."),
     ],
 }
+TITLES = {
+    "a": "Seed lexicons for affective events",
+    "b": "Parsing sentences with trees",
+    "c": "Tagging words in two layers",
+}
+# The QASPER questions of train, as annotations-train.jsonl lists them. One begins
+# with a space, as 34 real ones do.
+QUESTIONS = [
+    {
+        "question_id": "qa1",
+        "paper_id": "a",
+        "question": "How many words has the lexicon?",
+    },
+    {"question_id": "qb1", "paper_id": "b", "question": " What does the parser read?"},
+    {"question_id": "qa2", "paper_id": "a", "question": "What corpus is used?"},
+]
+
+
+def catalog_files(files: dict) -> tuple[dict, Path]:
+    """The titles file of each split, and the annotations of train, next to the corpus."""
+    titles = {
+        split: split_files.corpus.with_name(f"papers-{split}.jsonl")
+        for split, split_files in files.items()
+    }
+    return titles, files["train"].corpus.with_name("annotations-train.jsonl")
+
+
+def load_catalog(db, connection, files: dict) -> None:
+    """Load the titles and the questions of train, as scripts/load_db.py does."""
+    titles, annotations = catalog_files(files)
+    for split, path in titles.items():
+        db.load_titles(connection, split, path)
+    db.load_questions(connection, annotations)
 
 
 def skip_or_fail(reason: str):
@@ -115,7 +148,8 @@ def database_url(db):
         pytest.fail(f"{name!r} does not end in _test, and its tables would be dropped")
     with db.connect(TEST_URL) as connection:
         connection.execute(
-            "DROP TABLE IF EXISTS queries, embeddings, paragraphs, papers, loads"
+            "DROP TABLE IF EXISTS queries, questions, embeddings, paragraphs, papers, "
+            "loads"
         )
     return TEST_URL
 
@@ -144,7 +178,11 @@ def served_store() -> str:
 
 @pytest.fixture
 def write_database_files(db):
-    """Write the made-up corpus files and their store under a folder, as the scripts do."""
+    """Write the made-up corpus files and their store under a folder, as the scripts do.
+
+    Next to each corpus file, the papers' titles (papers-<split>.jsonl), and for
+    train the questions (annotations-train.jsonl).
+    """
 
     def write(root: Path, salt: str = "") -> dict:
         processed = root / "processed"
@@ -158,6 +196,18 @@ def write_database_files(db):
             details = {"corpus_sha256": sha256_of(path), "settings": {"max_length": 50}}
             dense.build_store(units, MadeUpEncoder(salt), store, split, details)
             files[split] = db.SplitFiles(split, path, store)
+            papers = dict.fromkeys(u["paper_id"] for u in units)
+            (processed / f"papers-{split}.jsonl").write_text(
+                "".join(
+                    json.dumps({"paper_id": p, "title": TITLES[p], "units": 0}) + "\n"
+                    for p in papers
+                ),
+                encoding="utf-8",
+            )
+        (processed / "annotations-train.jsonl").write_text(
+            "".join(json.dumps(q | {"answers": []}) + "\n" for q in QUESTIONS),
+            encoding="utf-8",
+        )
         return files
 
     return write
@@ -170,6 +220,18 @@ def database_files(write_database_files, tmp_path) -> dict:
 
 
 @pytest.fixture
+def catalog_paths(database_files) -> tuple[dict, Path]:
+    """({split: titles file}, the annotations of train) of the made-up corpus."""
+    return catalog_files(database_files)
+
+
+@pytest.fixture
+def fill_catalog(db):
+    """Load the made-up titles and questions of train, as scripts/load_db.py does."""
+    return lambda connection, files: load_catalog(db, connection, files)
+
+
+@pytest.fixture
 def loaded_database(db, database_url, database_files):
     """The test database with the made-up train and dev loaded, open for the API."""
     with db.connect(database_url) as connection:
@@ -178,6 +240,7 @@ def loaded_database(db, database_url, database_files):
             assert db.load_split(
                 connection, database_files[split], {"git_commit": "abc"}
             )
+        load_catalog(db, connection, database_files)
     database = db.Database(database_url)
     yield database
     database.close()

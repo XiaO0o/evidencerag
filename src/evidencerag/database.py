@@ -1,10 +1,12 @@
 """PostgreSQL with pgvector: what POST /ask reads, and the log of what it is asked.
 
 `scripts/load_db.py` loads train and dev once, from the processed corpus and an
-embedding store under data/embeddings/ (`read_split`, `load_split`); nothing else
-writes them, and test is not loaded. The API then reads a paper's units (`Papers`) and
-has pgvector score them against a question's vector (`VectorStore`), through a small
-pool of connections (`Database`). It writes a row for every question to the queries
+embedding store under data/embeddings/ (`read_split`, `load_split`), then the papers'
+titles and the QASPER questions of train for the web page (`load_titles`,
+`load_questions`); nothing else writes them, and test is not loaded. The API then
+reads a paper's units (`Papers`) and has pgvector score them against a question's
+vector (`VectorStore`), through a small pool of connections (`Database`, which also
+lists the papers for the web page). It writes a row for every question to the queries
 table (`QueryLog`). The schema is schema.sql, next to this module.
 
 The connection comes from DATABASE_URL, by default the local server without a password
@@ -85,7 +87,7 @@ class Unavailable(DatabaseError):
 
 
 class NotLoaded(DatabaseError):
-    """The database does not hold train and dev, the vectors asked for, or the log."""
+    """The database lacks train and dev, the vectors asked for, the log, or titles."""
 
 
 class LoadRefused(DatabaseError):
@@ -163,6 +165,30 @@ def has_table(connection: psycopg.Connection, name: str) -> bool:
     """Whether the database has a table of that name."""
     (found,) = connection.execute("SELECT to_regclass(%s)", (name,)).fetchone()
     return found is not None
+
+
+def has_column(connection: psycopg.Connection, table: str, column: str) -> bool:
+    """Whether a table of the database has a column of that name."""
+    (found,) = connection.execute(
+        "SELECT count(*) FROM information_schema.columns "
+        "WHERE table_schema = current_schema() AND table_name = %s "
+        "AND column_name = %s",
+        (table, column),
+    ).fetchone()
+    return found > 0
+
+
+def catalog_ready(connection: psycopg.Connection) -> bool:
+    """Whether every paper has its title and the questions of train are loaded."""
+    if not (
+        has_column(connection, "papers", "title") and has_table(connection, "questions")
+    ):
+        return False
+    (untitled,) = connection.execute(
+        "SELECT count(*) FROM papers WHERE title IS NULL"
+    ).fetchone()
+    (questions,) = connection.execute("SELECT count(*) FROM questions").fetchone()
+    return untitled == 0 and questions > 0
 
 
 def server_info(connection: psycopg.Connection) -> dict:
@@ -357,6 +383,109 @@ def load_split(
     return True
 
 
+def read_jsonl(path: Path) -> list[dict]:
+    with path.open(encoding="utf-8") as lines:
+        return [json.loads(line) for line in lines]
+
+
+def load_titles(connection: psycopg.Connection, split: str, path: Path) -> int:
+    """Give the papers of a loaded split their titles, from papers-<split>.jsonl.
+
+    Returns how many titles were added, 0 if every paper had its title. Raises
+    LoadRefused, before anything is written, if the file lists other papers than the
+    split's, or gives a paper another title than the one it has.
+    """
+    titles = {paper["paper_id"]: paper["title"] for paper in read_jsonl(path)}
+    with connection.transaction():
+        loaded = dict(
+            connection.execute(
+                "SELECT paper_id, title FROM papers WHERE split = %s FOR UPDATE",
+                (split,),
+            ).fetchall()
+        )
+        if set(titles) != set(loaded):
+            raise LoadRefused(
+                f"{path} lists other papers than the {len(loaded):,} of {split} loaded"
+            )
+        other = sorted(
+            paper_id
+            for paper_id, title in loaded.items()
+            if title is not None and title != titles[paper_id]
+        )
+        if other:
+            raise LoadRefused(
+                f"{path} gives {len(other):,} papers another title than theirs, such "
+                f"as {other[0]}; it is not loaded over them"
+            )
+        missing = [
+            (titles[paper_id], paper_id)
+            for paper_id, title in sorted(loaded.items())
+            if title is None
+        ]
+        if missing:
+            with connection.cursor() as cursor:
+                cursor.executemany(
+                    "UPDATE papers SET title = %s WHERE paper_id = %s", missing
+                )
+    return len(missing)
+
+
+def load_questions(connection: psycopg.Connection, path: Path) -> int:
+    """Load the QASPER questions of train, from annotations-train.jsonl.
+
+    Only the ID, the paper and the text of each question, in the file's order. Returns
+    how many were loaded, 0 if these questions were loaded before. Raises LoadRefused,
+    before anything is written, if a question is about a paper that is not a loaded
+    paper of train, or if other questions are loaded.
+    """
+    questions = []
+    positions: dict[str, int] = {}
+    for annotation in read_jsonl(path):
+        paper_id = annotation["paper_id"]
+        positions[paper_id] = positions.get(paper_id, -1) + 1
+        questions.append(
+            (
+                annotation["question_id"],
+                paper_id,
+                positions[paper_id],
+                annotation["question"],
+            )
+        )
+    with connection.transaction():
+        connection.execute("LOCK TABLE questions IN EXCLUSIVE MODE")
+        train = {
+            paper_id
+            for (paper_id,) in connection.execute(
+                "SELECT paper_id FROM papers WHERE split = 'train'"
+            )
+        }
+        elsewhere = sorted({paper_id for _, paper_id, _, _ in questions} - train)
+        if elsewhere:
+            raise LoadRefused(
+                f"{path} has questions about {len(elsewhere):,} papers that are not "
+                f"loaded papers of train, such as {elsewhere[0]}"
+            )
+        before = connection.execute(
+            "SELECT question_id, paper_id, position, question FROM questions"
+        ).fetchall()
+        if before:
+            if sorted(before) == sorted(questions):
+                return 0
+            raise LoadRefused(
+                f"other questions are loaded than those of {path}; "
+                "they are not loaded over them"
+            )
+        with (
+            connection.cursor() as cursor,
+            cursor.copy(
+                "COPY questions (question_id, paper_id, position, question) FROM STDIN"
+            ) as copy,
+        ):
+            for row in questions:
+                copy.write_row(row)
+    return len(questions)
+
+
 def stored_paragraphs(connection: psycopg.Connection, split: str) -> list[dict]:
     """Every paragraph row of a loaded split, by paper and position."""
     columns = (*UNIT_COLUMNS, "position", "is_abstract", "text_sha256")
@@ -387,10 +516,10 @@ class Database:
     """A loaded database for the API: a small pool of connections, and what it holds.
 
     Raises InvalidURL if the URL cannot be read, Unavailable if the database cannot be
-    reached, and NotLoaded if it does not hold both train and dev, or has no queries
-    table. A request then waits at most `timeout` seconds for a connection
-    (`connection`). The pool holds up to four: a question's reads, its log row and
-    GET /health.
+    reached, and NotLoaded if it does not hold both train and dev, the queries table,
+    and the titles and questions of the web page. A request then waits at most
+    `timeout` seconds for a connection (`connection`). The pool holds up to four: a
+    question's reads, its log row, GET /health and the web page's reads.
     """
 
     def __init__(self, url: str, timeout: int = 5):
@@ -403,6 +532,7 @@ class Database:
             self.server = server_info(connection)
             self.loads = read_loads(connection)
             logged = has_table(connection, "queries")
+            listed = catalog_ready(connection)
         loaded = [load["split"] for load in self.loads]
         if sorted(loaded) != sorted(SPLITS):
             raise NotLoaded(
@@ -413,6 +543,12 @@ class Database:
             raise NotLoaded(
                 f"the database at {self.where} has no queries table, where the API logs "
                 "each question; run scripts/load_db.py again to add it"
+            )
+        if not listed:
+            raise NotLoaded(
+                f"the database at {self.where} lacks the papers' titles or the "
+                "questions of train, which the web page shows; run scripts/load_db.py "
+                "again to add them"
             )
         self.pool = ConnectionPool(
             url,
@@ -460,6 +596,58 @@ class Database:
         with self.connection() as connection:
             rows = connection.execute("SELECT split FROM loads ORDER BY split")
             return [split for (split,) in rows.fetchall()]
+
+    def papers(self) -> list[dict]:
+        """Every paper, by ID: its title, split and number of QASPER questions."""
+        with self.connection() as connection:
+            rows = connection.execute(
+                "SELECT p.paper_id, p.title, p.split, count(q.question_id) "
+                "FROM papers AS p LEFT JOIN questions AS q USING (paper_id) "
+                "GROUP BY p.paper_id ORDER BY p.paper_id"
+            ).fetchall()
+        return [
+            {"paper_id": paper_id, "title": title, "split": split, "questions": count}
+            for paper_id, title, split, count in rows
+        ]
+
+    def paper(self, paper_id: str) -> dict | None:
+        """A paper's title, split, abstract, other paragraphs and QASPER questions.
+
+        The paragraphs come in the paper's order, with their section (None when the
+        paper names none). None if the paper is not loaded.
+        """
+        with self.connection() as connection:
+            found = connection.execute(
+                "SELECT title, split FROM papers WHERE paper_id = %s", (paper_id,)
+            ).fetchone()
+            if found is None:
+                return None
+            units = connection.execute(
+                "SELECT paragraph_id, is_abstract, section_name, text FROM paragraphs "
+                "WHERE paper_id = %s ORDER BY position",
+                (paper_id,),
+            ).fetchall()
+            questions = connection.execute(
+                "SELECT question_id, question FROM questions WHERE paper_id = %s "
+                "ORDER BY position",
+                (paper_id,),
+            ).fetchall()
+        title, split = found
+        return {
+            "paper_id": paper_id,
+            "title": title,
+            "split": split,
+            "abstract": next((text for _, top, _, text in units if top), None),
+            "paragraphs": [
+                {"paragraph_id": unit_id, "section": section or None, "text": text}
+                for unit_id, top, section, text in units
+                if not top
+            ],
+            "questions": [
+                {"question_id": question_id, "question": question}
+                for question_id, question in questions
+            ],
+        }
 
     def describe(self) -> dict:
         """Where the database is, its versions and its loads, for records."""
