@@ -10,7 +10,7 @@ and returns ranked results. `make_retriever` builds one from a config.
 import json
 import random
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache, partial
 from pathlib import Path
 
@@ -418,6 +418,70 @@ def dense_stores(config: dict) -> list[str]:
             if part["method"] == "dense"
         }
     )
+
+
+def _runs_a_model(part: dict) -> bool:
+    # A method that is not known here, such as a test's stand-in, loads no model.
+    method = RETRIEVERS.get(part["method"])
+    return method is not None and "device" in method.options
+
+
+def devices(config: dict) -> list[str]:
+    """The devices that a retriever config's models run on; none for keyword methods."""
+    return sorted(
+        {
+            part.get("device", RETRIEVERS[part["method"]].options["device"][0])
+            for part in configs_within(config)
+            if _runs_a_model(part)
+        }
+    )
+
+
+def on_device(config: dict, device: str) -> dict:
+    """A copy of a retriever config whose models run on `device`, and nothing else new.
+
+    The paragraph vectors stay those the config names: the name of an embedding store
+    includes the device its vectors were built on (`stores_on_device`).
+    """
+    allowed = RETRIEVERS["dense"].options["device"]
+    if device not in allowed:
+        raise ValueError(f"device must be one of {list(allowed)}, got {device!r}")
+
+    def moved(part: dict) -> dict:
+        part = dict(part)
+        if _runs_a_model(part):
+            part["device"] = device
+        if "components" in part:
+            part["components"] = [moved(component) for component in part["components"]]
+        if "first_stage" in part:
+            part["first_stage"] = moved(part["first_stage"])
+        return part
+
+    return moved(config)
+
+
+def stores_on_device(config: dict, device: str) -> dict[str, str]:
+    """{the store a dense part would name on `device`: the store it names in config}."""
+    settings = [
+        dense_settings(part)
+        for part in configs_within(config)
+        if part["method"] == "dense"
+    ]
+    return {
+        replace(each, device=device).store_name(): each.store_name()
+        for each in settings
+    }
+
+
+def models(config: dict) -> list[dict]:
+    """The models a retriever config loads: method, model and revision, once each."""
+    found = []
+    for part in configs_within(config):
+        if "model" in part:
+            model = {key: part[key] for key in ("method", "model", "revision")}
+            if model not in found:
+                found.append(model)
+    return found
 
 
 def changed_options(config: dict) -> dict:

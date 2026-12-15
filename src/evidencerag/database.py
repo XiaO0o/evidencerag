@@ -65,6 +65,7 @@ QUERY_COLUMNS = (
     "retrieval_seconds",
     "answer_seconds",
     "seconds",
+    "devices",
     "git_commit",
     "uncommitted_code_changes",
 )
@@ -516,8 +517,8 @@ class Database:
     """A loaded database for the API: a small pool of connections, and what it holds.
 
     Raises InvalidURL if the URL cannot be read, Unavailable if the database cannot be
-    reached, and NotLoaded if it does not hold both train and dev, the queries table,
-    and the titles and questions of the web page. A request then waits at most
+    reached, and NotLoaded if it does not hold both train and dev, the queries table
+    with its devices column, and the titles and questions of the web page. A request then waits at most
     `timeout` seconds for a connection (`connection`). The pool holds up to four: a
     question's reads, its log row, GET /health and the web page's reads.
     """
@@ -532,6 +533,7 @@ class Database:
             self.server = server_info(connection)
             self.loads = read_loads(connection)
             logged = has_table(connection, "queries")
+            devices_logged = logged and has_column(connection, "queries", "devices")
             listed = catalog_ready(connection)
         loaded = [load["split"] for load in self.loads]
         if sorted(loaded) != sorted(SPLITS):
@@ -543,6 +545,12 @@ class Database:
             raise NotLoaded(
                 f"the database at {self.where} has no queries table, where the API logs "
                 "each question; run scripts/load_db.py again to add it"
+            )
+        if not devices_logged:
+            raise NotLoaded(
+                f"the queries table at {self.where} has no devices column, where the "
+                "log says which devices ran the models; run scripts/load_db.py again "
+                "to add it"
             )
         if not listed:
             raise NotLoaded(

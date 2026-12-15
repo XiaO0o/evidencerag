@@ -3,7 +3,8 @@
 `create_app` wraps an ask service (evidencerag.ask), which holds the setting, the
 papers, the stored responses and the budget, and a query log (database.QueryLog),
 which gets a row for every POST /ask, whatever its status. scripts/serve.py builds both
-and serves the app on 127.0.0.1 only, without authentication.
+and serves the app on 127.0.0.1 only, without authentication; in a container, Docker
+publishes it on this computer's 127.0.0.1 only (compose.yaml).
 
 The web page is at /, with its files under /static/ (evidencerag/web/). It reads the
 papers from GET /papers and GET /papers/{paper_id}, which the query log leaves out,
@@ -102,6 +103,9 @@ class Health(BaseModel):
     )
     splits: list[str] = Field(description="The splits loaded, read from it just now")
     papers: int
+    devices: list[str] = Field(
+        description="Where the retriever's models run, such as cpu in a container"
+    )
     offline: bool = Field(description="Whether new requests are never sent")
     budget_usd: float
     spent_usd: float = Field(description="Spent on new requests since the start")
@@ -171,7 +175,10 @@ def create_app(service: ask.AskService, queries: db.QueryLog | None = None) -> F
         if queries is None:
             return
         try:
-            queries.write({"experiment": service.setting.experiment} | row)
+            queries.write(
+                {"experiment": service.setting.experiment, "devices": service.devices}
+                | row
+            )
         except Exception as error:  # noqa: BLE001 - whatever failed, reply all the same
             log.warning(
                 "query not logged (status %s, paper %r): %s",
@@ -257,6 +264,7 @@ def create_app(service: ask.AskService, queries: db.QueryLog | None = None) -> F
             database=database.where if database is not None else None,
             splits=splits,
             papers=len(service.papers),
+            devices=service.devices,
             offline=service.send is None,
             budget_usd=service.budget_usd,
             spent_usd=service.spent_usd,

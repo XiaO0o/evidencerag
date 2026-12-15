@@ -228,6 +228,29 @@ def test_the_api_needs_the_query_log(db, database_url, database_files, fill_cata
     db.Database(database_url).close()
 
 
+def test_the_api_needs_the_devices_column_of_the_log(
+    db, database_url, database_files, fill_catalog
+):
+    with db.connect(database_url) as connection:
+        db.create_schema(connection)
+        for split in db.SPLITS:
+            db.load_split(connection, database_files[split], {})
+        fill_catalog(connection, database_files)
+        # A log made before the column, with a row of its own.
+        connection.execute("ALTER TABLE queries DROP COLUMN devices")
+        connection.execute("INSERT INTO queries (status, experiment) VALUES (200, 'e')")
+        loads = db.read_loads(connection)
+    with pytest.raises(db.NotLoaded, match="no devices column.*load_db.py again"):
+        db.Database(database_url)
+    with db.connect(database_url) as connection:
+        db.create_schema(connection)  # what scripts/load_db.py runs again
+        assert db.has_column(connection, "queries", "devices")
+        assert db.read_loads(connection) == loads
+        (earlier,) = connection.execute("SELECT devices FROM queries").fetchone()
+        assert earlier is None  # the earlier row keeps its place, without devices
+    db.Database(database_url).close()
+
+
 def test_titles_and_questions_are_loaded_once(
     db, database_url, database_files, catalog_paths
 ):
@@ -393,6 +416,7 @@ def test_a_query_row_is_written_and_read_back(db, loaded_database):
         "retrieval_seconds": 1.0,
         "answer_seconds": 0.001,
         "seconds": 1.01,
+        "devices": ["cpu"],
     }
     refused = {
         "status": 422,
@@ -408,6 +432,7 @@ def test_a_query_row_is_written_and_read_back(db, loaded_database):
     assert rows[0]["uncommitted_code_changes"] is False
     assert rows[1]["paper_id"] is None and rows[1]["question"] is None
     assert rows[1]["request_key"] is None and rows[1]["seconds"] is None
+    assert rows[1]["devices"] is None
     assert rows[0]["asked_at"] <= rows[1]["asked_at"]
     with pytest.raises(ValueError, match="not columns of queries: answer"):
         log.write({"status": 200, "experiment": "e", "answer": "fifteen"})

@@ -158,6 +158,7 @@ def client(
         send,
         budget_usd,
         database=database,
+        devices=["cpu"],  # as in a container
     )
     if stored:
         request = claude.build_request(
@@ -286,6 +287,7 @@ def test_an_answer_is_logged_with_what_its_reply_says(tmp_path):
         "retrieval_seconds": reply["retrieval_seconds"],
         "answer_seconds": reply["answer_seconds"],
         "seconds": row["seconds"],
+        "devices": ["cpu"],
     }
     assert row["seconds"] >= reply["retrieval_seconds"] + reply["answer_seconds"]
 
@@ -402,6 +404,7 @@ def test_health_says_what_the_server_holds(tmp_path):
         "database": "localhost:5432/evidencerag_test",
         "splits": ["dev", "train"],
         "papers": 1,
+        "devices": ["cpu"],
         "offline": True,
         "budget_usd": 1.0,
         "spent_usd": 0.0,

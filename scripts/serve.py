@@ -5,12 +5,16 @@ Usage:
     python scripts/serve.py experiments/<id> --budget-usd 0.5
     python scripts/serve.py experiments/<id> --offline
     python scripts/serve.py experiments/<id> --database-url postgresql://localhost:5432/evidencerag
+    python scripts/serve.py experiments/<id> --offline --device cpu
 
 The papers of train and dev and their paragraph vectors are read from PostgreSQL,
 loaded first by scripts/load_db.py. The database comes from --database-url, else
 DATABASE_URL, else the local server (postgresql://localhost:5432/evidencerag). The
-retriever's models are loaded once; then the server listens on http://127.0.0.1:8000,
-reachable from this computer only and without authentication.
+retriever's models are loaded once, on the device the experiment recorded, or on
+--device: the paragraph vectors stay the recorded ones, and only the question is
+encoded, and the reranker run, there. Then the server listens on http://127.0.0.1:8000,
+reachable from this computer only and without authentication. In a container, compose.yaml
+starts it with --host 0.0.0.0 and publishes it on this computer's 127.0.0.1 only.
 The documentation of the API is at http://127.0.0.1:8000/docs. A question:
     curl -s http://127.0.0.1:8000/ask -H 'content-type: application/json' \\
       -d '{"paper_id": "1909.00694", "question": "What is the seed lexicon?"}'
@@ -35,6 +39,7 @@ from pathlib import Path
 
 from evidencerag import ask
 from evidencerag.provenance import git_state
+from evidencerag.retrieval import RETRIEVERS
 
 HOST = "127.0.0.1"
 EXTRAS = 'python -m pip install -e ".[api,db,dense,claude]"'
@@ -51,6 +56,18 @@ def main() -> None:
     )
     parser.add_argument(
         "--offline", action="store_true", help="never call the Claude API"
+    )
+    parser.add_argument(
+        "--device",
+        choices=RETRIEVERS["dense"].options["device"],
+        help="where the retriever's models run (default: as recorded); the paragraph "
+        "vectors stay the recorded ones",
+    )
+    parser.add_argument(
+        "--host",
+        default=HOST,
+        help=f"the address to listen on (default {HOST}, this computer only); "
+        "0.0.0.0 only inside a container, whose port Docker publishes on 127.0.0.1",
     )
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--database-url", help="default: DATABASE_URL, else local")
@@ -69,6 +86,7 @@ def main() -> None:
             database_url=db.database_url(args.database_url),
             budget_usd=args.budget_usd,
             offline=args.offline,
+            device=args.device,
         )
     except ImportError as error:
         sys.exit(f"{error}; install the extras: {EXTRAS}")
@@ -80,10 +98,11 @@ def main() -> None:
     paying = "offline" if args.offline else f"budget ${args.budget_usd:.2f}"
     print(
         f"{service.setting.experiment}: {len(service.papers):,} papers of train and "
-        f"dev from {service.database.where}, which logs each question; {paying}",
+        f"dev from {service.database.where}, which logs each question; {paying}; "
+        f"models on {', '.join(service.devices)}",
         flush=True,
     )
-    uvicorn.run(create_app(service, queries), host=HOST, port=args.port)
+    uvicorn.run(create_app(service, queries), host=args.host, port=args.port)
 
 
 if __name__ == "__main__":
