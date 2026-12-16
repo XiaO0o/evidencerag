@@ -1,0 +1,193 @@
+{
+  "experiment": "2026-12-16_dev-answers-opus-v1-k10",
+  "split": "dev",
+  "questions": {
+    "total": 1005,
+    "answerable": 870,
+    "unanswerable": 60,
+    "disputed": 75
+  },
+  "papers": 281,
+  "metrics": {
+    "answer_f1": {
+      "value": 0.5400735859782035,
+      "ci95": [
+        0.5154192794878545,
+        0.5651780235714526
+      ]
+    },
+    "evidence_f1": {
+      "value": 0.5983709396966641,
+      "ci95": [
+        0.5714628025629085,
+        0.6265942780299456
+      ]
+    }
+  },
+  "answer_f1_by_type": {
+    "extractive": {
+      "questions": 544,
+      "value": 0.5409097511199581
+    },
+    "abstractive": {
+      "questions": 259,
+      "value": 0.3533554026982136
+    },
+    "boolean": {
+      "questions": 118,
+      "value": 0.8305084745762712
+    },
+    "none": {
+      "questions": 84,
+      "value": 0.7023809523809523
+    }
+  },
+  "refusals": {
+    "all_questions": 0.11144278606965174,
+    "unanswerable": {
+      "questions": 60,
+      "refused": {
+        "value": 0.6166666666666667,
+        "ci95": [
+          0.4838709677419355,
+          0.745462249614792
+        ]
+      }
+    },
+    "answerable": {
+      "questions": 870,
+      "refused": {
+        "value": 0.06091954022988506,
+        "ci95": [
+          0.04549955306354624,
+          0.07569024584206702
+        ]
+      },
+      "by_context": {
+        "evidence_in_context": {
+          "questions": 747,
+          "refused": {
+            "value": 0.038821954484605084,
+            "ci95": [
+              0.02649819574505767,
+              0.05284889355516072
+            ]
+          }
+        },
+        "evidence_not_in_context": {
+          "questions": 76,
+          "refused": {
+            "value": 0.15789473684210525,
+            "ci95": [
+              0.08450279993212285,
+              0.2400126582278481
+            ]
+          }
+        },
+        "no_text_evidence": {
+          "questions": 47,
+          "refused": {
+            "value": 0.2553191489361702,
+            "ci95": [
+              0.13636363636363635,
+              0.3673469387755102
+            ]
+          }
+        }
+      }
+    },
+    "disputed": {
+      "questions": 75,
+      "refused": {
+        "value": 0.29333333333333333,
+        "ci95": [
+          0.19230769230769232,
+          0.4025974025974026
+        ]
+      }
+    }
+  },
+  "answered": {
+    "share": 0.8885572139303483,
+    "mean_answer_words": 15.519596864501679,
+    "mean_cited_paragraphs": 1.7547592385218365
+  },
+  "generation": {
+    "responses": 1005,
+    "outcomes": {
+      "answered": 893,
+      "answered_uncited": 0,
+      "declined": 112,
+      "max_tokens": 0,
+      "safety_refusal": 0,
+      "context_window": 0,
+      "other_stop": 0,
+      "invalid_reply": 0,
+      "invalid_label": 0,
+      "empty_answer": 0
+    },
+    "failures": {
+      "count": 0,
+      "share": 0.0
+    },
+    "tokens": {
+      "input_tokens": 3211377,
+      "output_tokens": 119893,
+      "thinking_tokens": 47836,
+      "per_question": {
+        "input_tokens": 3195.4,
+        "output_tokens": 119.29651741293533,
+        "thinking_tokens": 47.59800995024876
+      }
+    },
+    "via": {
+      "batch": 1005,
+      "direct": 0
+    },
+    "cost_usd": 7.621684,
+    "prices": {
+      "checked": "2026-12-06",
+      "per_million_tokens": {
+        "claude-opus-5-5": {
+          "input": 4.0,
+          "output": 20.0
+        }
+      },
+      "batch_discount": 0.5
+    }
+  },
+  "comparison": {
+    "with": "2026-12-16_dev-answers-top-paragraph",
+    "metrics": {
+      "answer_f1": {
+        "difference": 0.43182610415331124,
+        "ci95": [
+          0.40633471454240555,
+          0.4581448675291423
+        ]
+      },
+      "evidence_f1": {
+        "difference": 0.3109667647787421,
+        "ci95": [
+          0.2824627887744133,
+          0.3410230397705072
+        ]
+      }
+    },
+    "answer_f1_changes": {
+      "higher": 822,
+      "lower": 119,
+      "same": 64
+    },
+    "refusal_changes": {
+      "refused_in_both": 0,
+      "refused_only_here": 112,
+      "refused_only_in_baseline": 0,
+      "answered_in_both": 893
+    },
+    "outcome_on_dev": {
+      "answer_f1": "confirmed",
+      "evidence_f1": "confirmed"
+    }
+  }
+}
