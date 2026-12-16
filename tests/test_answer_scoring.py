@@ -327,6 +327,27 @@ def test_compare_refuses_different_questions():
         sc.compare(RECORDS, RECORDS[::-1], samples=10, seed=0)
 
 
+def test_the_recorded_comparison_adds_an_outcome_on_dev_only():
+    shifted = [
+        r
+        | {
+            "scores": {
+                "answer_f1": r["scores"]["answer_f1"] + 0.1,
+                "evidence_f1": r["scores"]["evidence_f1"] - 0.1,
+            }
+        }
+        for r in RECORDS
+    ]
+    on_train = sc.recorded_comparison(shifted, RECORDS, 50, 0, split="train")
+    assert on_train == sc.compare(shifted, RECORDS, samples=50, seed=0)
+    on_dev = sc.recorded_comparison(shifted, RECORDS, 50, 0, split="dev")
+    assert on_dev.pop("outcome_on_dev") == {
+        "answer_f1": "confirmed",
+        "evidence_f1": "reversed",
+    }
+    assert on_dev == on_train
+
+
 def test_question_group_given():
     assert [sc.question_group_given(r) for r in RECORDS] == [
         "unanswerable",

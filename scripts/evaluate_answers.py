@@ -204,7 +204,9 @@ def compare_with_baseline(
     if any(record["question_id"] not in by_question for record in records):
         sys.exit(f"{baseline_id} did not answer every question of this run")
     paired = [by_question[record["question_id"]] for record in records]
-    return {"with": baseline_id} | scoring.compare(records, paired, samples, seed)
+    return {"with": baseline_id} | scoring.recorded_comparison(
+        records, paired, samples, seed, split=config["split"]
+    )
 
 
 def percent(value: float | None) -> str:
@@ -377,15 +379,9 @@ def main() -> None:
     if generated:
         results["generation"] = claude.summarise_generation(generated)
     if "compare_with" in config:
-        comparison = compare_with_baseline(
+        results["comparison"] = compare_with_baseline(
             config, args.experiment.resolve().parent, records, inputs.units, references
         )
-        if split == "dev":
-            comparison["outcome_on_dev"] = {
-                name: ev.interval_outcome(comparison["metrics"][name]["ci95"])
-                for name in scoring.METRICS
-            }
-        results["comparison"] = comparison
 
     print(f"{experiment_id} ({split})")
     print(headline(results))

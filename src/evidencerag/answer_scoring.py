@@ -286,6 +286,26 @@ def compare(records: list[dict], baseline: list[dict], samples: int, seed: int) 
     }
 
 
+def recorded_comparison(
+    records: list[dict], baseline: list[dict], samples: int, seed: int, *, split: str
+) -> dict:
+    """The paired comparison as results.json records it.
+
+    `compare`, and on dev, where a run only confirms a train one, each metric's
+    outcome: confirmed if its paired 95% interval lies above zero, reversed if below,
+    not resolved otherwise (evaluation.interval_outcome, the rule of the retrieval
+    confirmations). The script that records a run and the scripts that check a record
+    against its stored predictions all build the comparison here, so that they agree.
+    """
+    found = compare(records, baseline, samples, seed)
+    if split == "dev":
+        found["outcome_on_dev"] = {
+            name: ev.interval_outcome(found["metrics"][name]["ci95"])
+            for name in METRICS
+        }
+    return found
+
+
 def question_group_given(record: dict) -> str:
     """The group of a scored question in QUESTION_GROUPS: its kind and, if answerable,
     whether annotated evidence was among the paragraphs its answerer was given."""

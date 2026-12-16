@@ -126,6 +126,18 @@ def test_recorded_dev_answer_experiments_repeat_their_train_experiments():
         assert problems == [], experiment_id
 
 
+def test_recorded_dev_answer_comparisons_state_the_outcome_of_their_intervals():
+    for experiment_id in dev_experiments("answerer"):
+        path = EXPERIMENTS / experiment_id / "results.json"
+        if "compare_with" not in recorded(experiment_id) or not path.exists():
+            continue
+        comparison = json.loads(path.read_text(encoding="utf-8"))["comparison"]
+        assert comparison["outcome_on_dev"] == {
+            name: ev.interval_outcome(metric["ci95"])
+            for name, metric in comparison["metrics"].items()
+        }, experiment_id
+
+
 def test_recorded_dev_experiments_repeat_their_train_experiments():
     dev = dev_experiments("retriever")
     assert dev, "the dev confirmation has no experiments"
