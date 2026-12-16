@@ -32,6 +32,11 @@ def test_only_this_computer_reaches_the_api_and_nothing_reaches_the_database():
     assert "ports:" not in ONLINE
 
 
+def test_the_database_health_check_connects_as_a_role_that_exists():
+    # As root, pg_isready's user in the container, every check logs an error.
+    assert "- --username\n        - postgres\n" in service(COMPOSE, "db")
+
+
 def test_the_api_serves_offline_on_the_cpu_by_default():
     api = service(COMPOSE, "api")
     for flag in ("- --offline", "- --device\n      - cpu", "- --host\n      - 0.0.0.0"):

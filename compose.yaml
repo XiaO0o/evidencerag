@@ -25,8 +25,18 @@ services:
     volumes:
       - db:/var/lib/postgresql
     healthcheck:
-      # Over TCP: while the image first sets up the database, it listens on a socket only.
-      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--dbname", "evidencerag"]
+      # Over TCP: while the image first sets up the database, it listens on a socket
+      # only. As postgres: otherwise pg_isready connects as root, a role that does not
+      # exist, and the database logs an error at every check.
+      test:
+        - CMD
+        - pg_isready
+        - --host
+        - 127.0.0.1
+        - --username
+        - postgres
+        - --dbname
+        - evidencerag
       interval: 5s
       timeout: 5s
       retries: 30
