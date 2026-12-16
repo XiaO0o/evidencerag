@@ -39,7 +39,13 @@ from evidencerag import claude_answers as claude
 from evidencerag import dense
 from evidencerag.qasper_process import abstract_id
 from evidencerag.responses import RESPONSES_DIR, ResponseStore, request_key
-from evidencerag.retrieval import dense_stores, make_retriever
+from evidencerag.retrieval import (
+    dense_stores,
+    make_retriever,
+    on_device,
+    stores_on_device,
+)
+from evidencerag.retrieval import devices as devices_of
 
 ASK_RESPONSES_DIR = Path("data/responses-ask")
 MAX_QUESTION_CHARS = 1000
@@ -194,7 +200,8 @@ class AskService:
     `papers` gives a paper's units in corpus order (database.Papers for the API).
     `send` is None when the service is offline. `spent_usd` is what the service has
     spent on new requests since it was built. `database`, when given, is where the
-    papers come from (database.Database).
+    papers come from (database.Database). `devices` are those the retriever's models
+    run on, by default those of the setting.
     """
 
     def __init__(
@@ -208,11 +215,13 @@ class AskService:
         budget_usd: float,
         *,
         database=None,
+        devices: list[str] | None = None,
     ):
         check_budget(budget_usd)
         self.setting = setting
         self.papers = papers
         self.database = database
+        self.devices = devices if devices is not None else devices_of(setting.retriever)
         self.retriever = retriever
         self.evaluation = evaluation
         self.asked = asked
@@ -310,6 +319,7 @@ def load_service(
     database_url: str,
     budget_usd: float,
     offline: bool,
+    device: str | None = None,
     responses: Path = RESPONSES_DIR,
     ask_responses: Path = ASK_RESPONSES_DIR,
 ) -> AskService:
@@ -319,25 +329,38 @@ def load_service(
     by scripts/load_db.py (the db extra). Online, it needs the Anthropic SDK (the
     claude extra); the retriever of the recorded setting needs PyTorch (the dense
     extra). Everything is checked before the models are loaded.
+
+    With `device`, the retriever's models run there instead of on the recorded device,
+    such as on the CPU of a container without the Mac's GPU. The paragraph vectors stay
+    the recorded ones: only the question is encoded, and the reranker run, there.
     """
     from evidencerag import database as db
 
     check_budget(budget_usd)
     setting = load_setting(experiment)
+    retriever = setting.retriever
+    if device is not None:
+        retriever = on_device(setting.retriever, device)
     data = db.Database(database_url)
     papers = db.Papers(data)
     stores = {
         name: db.VectorStore(data, name) for name in dense_stores(setting.retriever)
     }
+    recorded = (
+        {name: name for name in stores}
+        if device is None
+        else stores_on_device(setting.retriever, device)
+    )
     send = None if offline else claude_sender()
-    dense.use_stores(lambda settings: stores[settings.store_name()])
+    dense.use_stores(lambda settings: stores[recorded[settings.store_name()]])
     return AskService(
         setting,
         papers,
-        make_retriever(setting.retriever),
+        make_retriever(retriever),
         ResponseStore(responses),
         ResponseStore(ask_responses),
         send,
         budget_usd,
         database=data,
+        devices=devices_of(retriever),
     )

@@ -19,9 +19,9 @@ and refused if it differs from what is there.
 The database comes from --database-url, else DATABASE_URL, else the local server
 (postgresql://localhost:5432/evidencerag). What the schema has and the database does
 not is created: all of it the first time, and on a database loaded before, what was
-added since, such as the queries table, where the API logs each question, and the
-titles and questions. Loads are left as they are. Needs the db extra. Run from the
-repository root.
+added since, such as the queries table, where the API logs each question, its column
+of the devices that ran the models, and the titles and questions. Loads are left as
+they are. Needs the db extra. Run from the repository root.
 """
 
 import argparse
@@ -73,9 +73,12 @@ def main() -> None:
     try:
         with db.connect(url) as connection:
             logged = db.has_table(connection, "queries")
+            devices_logged = logged and db.has_column(connection, "queries", "devices")
             db.create_schema(connection)
             if not logged:
                 print("queries: created the table where the API logs each question")
+            elif not devices_logged:
+                print("queries: added the column of the devices that ran the models")
             for split in db.SPLITS:
                 files = db.SplitFiles(
                     split, args.processed / f"corpus-{split}.jsonl", store

@@ -4,7 +4,7 @@ Question answering over English scientific papers, with citations that can be ch
 
 **Goal.** A user picks one paper from a fixed corpus and asks a question about it. The system retrieves the relevant paragraphs from that paper, generates an answer grounded in them, cites the paragraphs it used, and says so when the evidence is insufficient. Retrieval and answers are evaluated against the human annotations in [QASPER](https://arxiv.org/abs/2105.03011).
 
-> **Status: work in progress, week 6 of 8.** Only the rows marked *Implemented* below exist in this repository. The results so far are retrieval results on the training and dev splits, and answers on the training split: Claude Opus 5.5 with citations and refusals, and two floors that need no model. A local API, `POST /ask`, answers with the chosen setting, reading the papers and their paragraph vectors from PostgreSQL with pgvector, and logs every question there. A web page on the same server asks it about one paper. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
+> **Status: work in progress, week 6 of 8.** Only the rows marked *Implemented* below exist in this repository. The results so far are retrieval results on the training and dev splits, and answers on the training split: Claude Opus 5.5 with citations and refusals, and two floors that need no model. A local API, `POST /ask`, answers with the chosen setting, reading the papers and their paragraph vectors from PostgreSQL with pgvector, and logs every question there. A web page on the same server asks it about one paper. `docker compose up` starts the database, the API and the page in containers, offline by default. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
 
 ## Status
 
@@ -28,7 +28,7 @@ Question answering over English scientific papers, with citations that can be ch
 | PostgreSQL with pgvector: the papers, paragraphs and vectors of train and dev, which the API reads and pgvector scores; checked against the files and the recorded rankings | Implemented | Week 5 |
 | Query log in PostgreSQL: a row for every question, with its status, outcome, cost and times; errors with a JSON reason, a 503 while the database does not answer, and `GET /health`; checked against the replies and through a database outage | Implemented | Week 5 |
 | Web page: find a paper by title or ID, ask about it or pick one of its QASPER questions, and read the answer with the paragraphs it cites; light or dark, in English or French; walked through in a browser on the real server | Implemented | Week 6 |
-| Docker startup | Planned | Week 6 |
+| Docker: `docker compose up` starts PostgreSQL, loads it and serves the API and the page on this computer, offline by default, with the models on the CPU; checked in a container against the recorded answers and the stored contexts | Implemented | Week 6 |
 | Held-out evaluation, manual citation review, error analysis | Planned | Week 7 |
 
 Not planned for the first version: arbitrary PDF upload, OCR, cross-paper synthesis, multi-agent workflows, model fine-tuning.
@@ -175,7 +175,7 @@ python scripts/load_db.py experiments/2026-12-11_answers-opus-v1-k10
 python scripts/serve.py experiments/2026-12-11_answers-opus-v1-k10
 ```
 
-The server loads both Qwen3 models once, then listens on this computer only, at http://127.0.0.1:8000, without authentication. For each question it reads the paper's paragraphs from PostgreSQL, and pgvector scores their vectors against the question's. The documentation of the API is at http://127.0.0.1:8000/docs. Ask from another terminal:
+The server loads both Qwen3 models once, then listens on this computer only, at http://127.0.0.1:8000, without authentication. The models run where the experiments ran them, on the Mac's GPU (`mps`); `--device cpu` runs them on the CPU instead, against the same recorded paragraph vectors, as in [Docker](#docker). For each question it reads the paper's paragraphs from PostgreSQL, and pgvector scores their vectors against the question's. The documentation of the API is at http://127.0.0.1:8000/docs. Ask from another terminal:
 
 ```bash
 curl -s http://127.0.0.1:8000/ask -H 'content-type: application/json' \
@@ -191,10 +191,10 @@ Every question is logged in the database. The last ten:
 - **The reply** gives the answer (`null` when Claude declines), the `outcome`, the cited paragraphs with their IDs, section names and text, and the IDs of the ten paragraphs given. It also says whether the response was stored, what it cost, and how long retrieval and answering took.
 - **Papers**: the 1,169 of train and dev, from PostgreSQL. The test split is not loaded.
 - **Cost.** A stored response is reused at no cost: the answer experiments' responses are looked up first, then the API's own. A training question asked word for word, like the one above, gets its recorded answer. A new question is sent at standard prices, about $0.015 at the full train run's mean token counts, and its response is stored under `data/responses-ask/` (not committed). The server stops sending once it has spent `--budget-usd`, $1 by default; with `--offline` it never sends.
-- **Errors**, each with a JSON reason, `{"detail": ...}`: 404 for an unknown paper; 422 for an empty question, one over 1,000 characters, or a malformed body; 500 for an unexpected error, whose traceback goes to the server's output; 502 when the Claude API fails or cannot be reached, each attempt waiting at most 60 s; 503 when the response is not stored and the server is offline or has spent its budget, or when the database does not answer within 5 s. Once the database is back, the next question is answered without restarting the server. Online, the server does not start without credentials.
+- **Errors**, each with a JSON reason, `{"detail": ...}`: 404 for an unknown paper; 422 for an empty question, one over 1,000 characters, or a malformed body; 500 for an unexpected error, whose traceback goes to the server's output; 502 when the Claude API fails or cannot be reached, each attempt waiting at most 60 s; 503 when the response is not stored and the server is offline or has spent its budget, or when the database does not answer within 5 s. Once the database is back, questions are answered again without restarting the server, though not always at once: after a question has found the database down, the connection pool tries again after about 1 s, then after twice as long each time, and until its next try questions get the 503. Online, the server does not start without credentials.
 - **Health**: `GET /health` says whether the database answers, which splits it holds and whether the server is offline, with its budget and spending; 503 when the database does not answer.
 - **The query log**: a row in the `queries` table for every `POST /ask`, whatever its status. It holds the paper ID and question as sent, the status, outcome and error, the request key, whether the response was stored, its cost, the paragraphs given and cited, the times, and the server's commit. Not the answer, which can quote the paper; the request key finds it among the stored responses. The questions asked stay in the local database. A row is written after its reply is sent, and one that cannot be written, for instance while the database is down, changes no reply: the server prints a warning instead.
-- **Limits**: one question at a time, with about 1 s of retrieval each, even when the response is stored; no authentication and no streaming.
+- **Limits**: one question at a time, with about 1 s of retrieval each on the Mac's GPU, and 7 s on the CPU ([Docker](#docker)), even when the response is stored; no authentication and no streaming.
 - **Checked against the records.** Asked offline, from the database, 20 training questions got exactly the recorded paragraphs, requests, answers, citations and outcomes, at no cost, and each has exactly one row in the query log that says what its reply said ([`ask_check.json`](experiments/2026-12-11_answers-opus-v1-k10/ask_check.json)). Two new questions, asked before the database, were sent once, for $0.0230 in all: one was answered with a citation and one declined, as expected. Asked again, both came from storage at no cost ([`ask_live_check.json`](experiments/2026-12-11_answers-opus-v1-k10/ask_live_check.json)). Design, checks and limitations: [docs/answer_notes.md](docs/answer_notes.md#serving-answers-post-ask-planned-2026-12-13-before-the-code).
 - **The database against the files** ([`db_check.json`](experiments/2026-12-11_answers-opus-v1-k10/db_check.json)). Every loaded paragraph and vector equals the files. Ranked again from the database, without the reranker, the recorded rankings come back, apart from 4 of the 8,565 that use dense scores:
   - 2 of the 2,098 dense rankings of train;
@@ -202,7 +202,7 @@ Every question is logged in the database. The last ten:
   - the reranker's input for 1 of the 2,593 train questions, where the ten paragraphs given to Claude stay the same.
 
   pgvector adds the 1,024 products of a score in another order than numpy, so scores differ by up to 1.4 × 10⁻⁶ and near-ties can swap. For each of the 4, numpy, given the same question vector, gives the recorded ranking. Details: [docs/answer_notes.md](docs/answer_notes.md#serving-from-postgresql-with-pgvector-planned-2026-12-13-before-the-code).
-- **A database outage**, on a scratch PostgreSQL stopped and started again under a running server: while it was stopped, questions and `GET /health` got 503 after the 5 s wait; once it was started again, questions were answered without restarting the server. Design, checks and limitations of the log and the errors: [docs/answer_notes.md](docs/answer_notes.md#query-log-and-error-handling-planned-2026-12-14-before-the-code).
+- **A database outage**, on a scratch PostgreSQL stopped and started again under a running server: while it was stopped, questions and `GET /health` got 503 after the 5 s wait; once it was started again, questions were answered without restarting the server. Longer outages, [in Docker](#docker), showed that the first answers can come later. Design, checks and limitations of the log and the errors: [docs/answer_notes.md](docs/answer_notes.md#query-log-and-error-handling-planned-2026-12-14-before-the-code).
 
 ## Web page
 
@@ -219,6 +219,50 @@ python scripts/serve.py experiments/2026-12-11_answers-opus-v1-k10 --offline
 - **Nothing from elsewhere.** The page loads no script, style, font or image from another host, and shows paper and answer text as text, never as HTML. It works by keyboard and at a phone's width.
 
 Two endpoints serve the page, and are not logged: `GET /papers` lists each paper's ID, title, split and number of questions, and `GET /papers/{paper_id}` gives a paper's title, split, abstract, paragraphs and questions, or 404 for a paper that is not loaded. Design, checks and limitations: [docs/answer_notes.md](docs/answer_notes.md#web-page-planned-2026-12-14-before-the-code).
+
+## Docker
+
+`docker compose up` starts PostgreSQL with pgvector, loads it, and serves the [API](#api) and the [web page](#web-page) at http://127.0.0.1:8000, offline, on this computer only. It needs [Docker Desktop](https://docs.docker.com/desktop/), and the files of `data/` built as in [Data](#data) and [Evaluation](#evaluation): the processed corpus, the paragraph vectors and the stored contexts, and the stored responses that an offline server answers from. In the repository's folder:
+
+```bash
+docker compose up
+```
+
+The first time, this builds the image: Python, PyTorch for the CPU, the libraries at the versions that built the vectors and contexts ([`docker/constraints.txt`](docker/constraints.txt)), and both models at their recorded revisions, so a started container downloads nothing. After the code or the records change, build it again with `docker compose up --build`. Stop with Ctrl+C, then remove the containers:
+
+```bash
+docker compose down
+```
+
+The database stays in a Docker volume, with the query log, and when started again the load changes nothing. `docker compose down -v` deletes it.
+
+- **Three services.** `db` is PostgreSQL 18 with pgvector 1.0.0, from the image CI uses. Its port is not published, so only the other containers reach it, and no password is set or stored. `load` runs `scripts/load_db.py` once and exits. `api` runs `scripts/serve.py --offline --device cpu` once the load has succeeded, and is published on 127.0.0.1 only.
+- **The data stays out of the image.** `data/` is mounted into the containers, read-only while offline. The image holds the code, the experiments' records and the models, but no data, `.venv` or `.git`, and runs as a user without root rights. It records the commit it was built from, which the query log and the records name.
+- **The models run on the CPU.** A container cannot use the Mac's GPU, on which the experiments ran them, so `--device cpu` runs them on the CPU, against the same recorded paragraph vectors. Retrieval took 7.1 s a question on average in the offline check, against 1.0 s on the GPU. `GET /health`, the query log and the records say where the models ran.
+- **Checked in a container**, at no cost ([`ask_check_cpu.json`](experiments/2026-12-11_answers-opus-v1-k10/ask_check_cpu.json), [`contexts_comparison_cpu.json`](experiments/2026-12-11_answers-opus-v1-k10/contexts_comparison_cpu.json)):
+  - the 20 questions of the offline check got exactly the recorded paragraphs, requests, answers, citations and outcomes, as on the GPU;
+  - of the 291 questions of the fixed sample, 290 got the stored first ten paragraphs, in the same order. The other one gets another paragraph at rank 10, where the reranker scores paragraphs almost equally and the CPU orders them differently. Its request is then not the stored one, so in Docker, offline, it gets a 503.
+
+  The rule, fixed before the checks, was to stop and decide with the author if any of the 20, or more than 1% of the 291, differed.
+- **Online**, new questions are sent to the Claude API within the server's budget, $1 by default, and their responses are stored under `data/responses-ask/`. The key comes only from `ANTHROPIC_API_KEY` in the shell that runs compose, and is never written to a file; the sign-in of `ant auth login` is not available in a container. Without the key, compose does not start:
+
+  ```bash
+  docker compose -f compose.yaml -f compose.online.yaml up
+  ```
+- **Memory.** The API holds both models in memory. Docker Desktop's default memory limit on this computer leaves room for it, but not for a second process with the models beside it, such as the checks below: stop the API first, or raise the limit in Docker Desktop's settings.
+- **The first start.** If the repository is in a folder that macOS protects, such as Desktop, Documents or Downloads, macOS asks whether Docker may access it, and the load waits for the answer.
+- **A database outage.** While the database is down, questions get a 503 after the 5 s wait, and after three failed health checks Docker marks the API unhealthy. Once the database is back, the API answers again without a restart, though not always at once, as described in the [API](#api)'s errors.
+
+Run the checks in a container, with the API stopped and `experiments/` mounted, so that the records are written to this repository:
+
+```bash
+docker compose stop api
+docker compose run --rm --no-deps -v "$PWD/experiments:/app/experiments" api python scripts/check_ask.py experiments/2026-12-11_answers-opus-v1-k10 --device cpu
+docker compose run --rm --no-deps -v "$PWD/experiments:/app/experiments" api python scripts/compare_contexts.py experiments/2026-12-11_answers-opus-v1-k10 --device cpu
+docker compose start api
+```
+
+The image's size, the times to build and start it and the memory used, measured by hand, and the design, checks and limitations: [docs/answer_notes.md](docs/answer_notes.md#docker-planned-2026-12-15-before-the-code).
 
 ## Evaluation
 
@@ -322,6 +366,8 @@ python scripts/fusion_outcomes.py experiments/2026-12-05_rerank-qwen3 experiment
 | `src/evidencerag/web/` | The web page: HTML, CSS and plain JavaScript, served as they are, without a build step |
 | `scripts/` | Command-line entry points that call the library |
 | `tests/` | pytest tests |
+| `Dockerfile`, `compose.yaml`, `compose.online.yaml` | The image and the services that `docker compose up` starts, offline; online with the second compose file |
+| `docker/constraints.txt` | The versions of the libraries the image installs |
 | `docs/data_notes.md` | Where the data comes from, what it looks like, and what the statistics imply |
 | `docs/qasper_stats.md` | Generated statistics tables |
 | `docs/qasper_processing.md` | Generated counts of the processed corpus and annotations |

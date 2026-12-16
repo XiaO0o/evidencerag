@@ -11,6 +11,7 @@ sees the same paragraphs.
 import json
 import time
 from collections.abc import Callable
+from itertools import zip_longest
 from pathlib import Path
 
 from evidencerag.qasper_source import sha256_of
@@ -70,6 +71,17 @@ def differences_from_record(contexts: list[dict], recorded: list[dict]) -> list[
                 f"{question_id}: the first {len(record['retrieved'])} ranks differ"
             )
     return found
+
+
+def first_difference(given: list[str], stored: list[str]) -> int | None:
+    """The first rank, from 1, at which two rankings differ, or None if they are equal.
+
+    A ranking shorter than the other differs at the rank after its last.
+    """
+    for rank, (one, other) in enumerate(zip_longest(given, stored), start=1):
+        if one != other:
+            return rank
+    return None
 
 
 def load(retrieval_experiment: str, split: str) -> tuple[dict[str, list[str]], dict]:

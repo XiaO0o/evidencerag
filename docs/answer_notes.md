@@ -1,6 +1,6 @@
 # Answer notes
 
-Design decisions, checks and results of the answer step: how answers are scored, and what each answerer is given. Then how the answers are served: the API, the database it reads, its query log and errors, and the web page.
+Design decisions, checks and results of the answer step: how answers are scored, and what each answerer is given. Then how the answers are served: the API, the database it reads, its query log and errors, the web page, and Docker.
 
 ## Answer scoring and floors without a model (planned 2026-12-05, before any answer run)
 
@@ -794,7 +794,7 @@ The API answers a question about one paper with the setting kept on train. Plan 
 ### Checks
 
 - **Unit tests.** 38 new tests of the service and the app, without network access, the SDK or PyTorch.
-- **Offline, against the record** (run from commit `2165ee1`, with the papers and vectors read from files, and recorded in `ask_check.json` in commit `7146aae`; the file now holds the same check run later, [on PostgreSQL](#checks-run-2026-12-13-from-commit-56cf868), then [with the query log](#checks-run-2026-12-14), then [with the web page's titles and questions](#checks-run-2026-12-15)). 20 questions of the full train run, drawn with seed 0, were asked word for word through the app, with the Claude API off and a budget of $0:
+- **Offline, against the record** (run from commit `2165ee1`, with the papers and vectors read from files, and recorded in `ask_check.json` in commit `7146aae`; the file now holds the same check run later, [on PostgreSQL](#checks-run-2026-12-13-from-commit-56cf868), then [with the query log](#checks-run-2026-12-14), then [with the web page's titles and questions](#checks-run-2026-12-15), then [before Docker](#checks-in-docker-run-2026-12-15)). 20 questions of the full train run, drawn with seed 0, were asked word for word through the app, with the Claude API off and a budget of $0:
   - all 20 were answered with status 200;
   - for all 20, the ten paragraphs equal the stored contexts, and the request, answer, citations and outcome equal those recorded with the run;
   - all 20 came from stored responses, at no cost; 19 were answered and 1 declined;
@@ -852,7 +852,7 @@ The API reads the papers and their paragraph vectors from PostgreSQL with the pg
 
 ### Checks (run 2026-12-13, from commit `56cf868`)
 
-All are free; the Claude API is not called. Train and dev were loaded from the same commit. Records: [`db_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/db_check.json) and [`ask_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_check.json); the API check was run again from commit `05150cf`, with the query log ([below](#checks-run-2026-12-14)), and from `8ec7210`, with the web page's titles and questions ([further below](#checks-run-2026-12-15)).
+All are free; the Claude API is not called. Train and dev were loaded from the same commit. Records: [`db_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/db_check.json) and [`ask_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_check.json); the API check was run again from commit `05150cf`, with the query log ([below](#checks-run-2026-12-14)), from `8ec7210`, with the web page's titles and questions ([further below](#checks-run-2026-12-15)), and from `eef1610`, before Docker ([further below](#checks-in-docker-run-2026-12-15)).
 
 - **The load.** Train has 888 papers and 47,770 paragraphs, dev 281 and 13,547. Every paragraph's fields, position, abstract mark and text hash, and every vector, equal the files. The loads record the files' checksums.
 - **The rankings, without the reranker.** Every recorded experiment whose retriever is part of the served one ranked its questions again from the database. The first ten of each are compared with the record:
@@ -892,7 +892,7 @@ The four differences:
 ### Limitations
 
 - **Not bit for bit the files.** 4 of the 8,565 compared rankings that use dense scores differ from the record, each by a near-tie. A train question asked word for word may therefore, rarely, get other paragraphs than in the full run, and then make a request that is not stored.
-- **Loaded before serving.** The API stops at startup if the database cannot be reached or does not hold train and dev. If the database goes away while the API runs, a question gets a 500. Error handling is the next task. (Since the query log, a question gets a 503 after a wait of at most 5 s, and once the database is back, the next one is answered without restarting the server: [below](#query-log-and-error-handling-planned-2026-12-14-before-the-code).)
+- **Loaded before serving.** The API stops at startup if the database cannot be reached or does not hold train and dev. If the database goes away while the API runs, a question gets a 500. Error handling is the next task. (Since the query log, a question gets a 503 after a wait of at most 5 s, and once the database is back, questions are answered again without restarting the server, though not always at once: [below](#query-log-and-error-handling-planned-2026-12-14-before-the-code), and [in Docker](#checks-in-docker-run-2026-12-15).)
 - **The database is local.** No password is set; the server trusts connections from this computer.
 
 
@@ -916,7 +916,7 @@ Measured before the code (issue #41): with the database stopped under a running 
 2. **No answer and no paper text in the log.** Answers can quote the paper; the request key finds the stored response. The questions asked are kept as sent, in the local database, which is not committed.
 3. **The log never changes a reply.** A row that cannot be written prints a warning instead.
    - Changed while writing the code: the row is written after the reply is sent. The first outage check showed why: with the database down, a question waited 5 s for its reads, then 5 s more for its own row.
-4. **A request waits at most 5 s for the database**, instead of the pool's default 30 s, then gets a 503 naming it. The pool checks a connection before handing it out and replaces broken ones, so once the database is back, the next question is answered without restarting the server. The pool now holds up to four connections, not two: a question's reads, its row and `GET /health`.
+4. **A request waits at most 5 s for the database**, instead of the pool's default 30 s, then gets a 503 naming it. The pool checks a connection before handing it out and replaces broken ones, so once the database is back, the next question is answered without restarting the server. (Not always the next one, as the checks in Docker showed: once a question has found the database down, the pool tries to reconnect only after growing delays, [below](#checks-in-docker-run-2026-12-15).) The pool now holds up to four connections, not two: a question's reads, its row and `GET /health`.
 5. **Every error has a JSON reason.**
    - Every error of the Anthropic SDK (`AnthropicError`) gives a 502. Each attempt waits at most 60 s, instead of the SDK's 10 minutes, and the SDK still tries twice more. The two live answers had taken 2.0 s and 1.1 s.
    - An unexpected exception gives a 500. Its traceback goes to the server's output, its row has status 500 and the exception's type, and the server keeps serving.
@@ -928,7 +928,7 @@ Measured before the code (issue #41): with the database stopped under a running 
 
 ### Checks (run 2026-12-14)
 
-All are free; the Claude API is not called. Record: [`ask_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_check.json), from commit `05150cf`; the file now holds the same check run again from `8ec7210` ([below](#checks-run-2026-12-15)).
+All are free; the Claude API is not called. Record: [`ask_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_check.json), from commit `05150cf`; the file now holds the same check run again from `8ec7210` ([below](#checks-run-2026-12-15)), then from `eef1610` ([further below](#checks-in-docker-run-2026-12-15)).
 
 - **The offline check, with the log.** The 20 questions were answered exactly as recorded, at no cost, with 1.01 s of retrieval a question. Each has exactly one row in the log, queries 29 to 48, and each row says what its reply said: status, outcome, request key, whether the response was stored, cost, and the paragraphs given and cited.
 - **The table added to the loaded database** (from commit `300f81e`; `05150cf` changed only when a row is written). Without it, `serve.py` stopped with one line: run `scripts/load_db.py` again to add it. Run again, `load_db.py` created the table, and the loads of train and dev stayed as loaded from `56cf868`.
@@ -939,7 +939,7 @@ All are free; the Claude API is not called. Record: [`ask_check.json`](../experi
 
 - **Many questions at once.** Questions are still answered one at a time, and the log was not tried under load.
 - **The paid path.** No new question was sent: the 502, the timeout and the retries were tested with a stand-in SDK only.
-- **Long outages.** The outage lasted seconds. While the database is down, a row waits 5 s and is then lost, with a warning, so the log is not a complete record of an outage.
+- **Long outages.** The outage lasted seconds. While the database is down, a row waits 5 s and is then lost, with a warning, so the log is not a complete record of an outage. (Longer ones, in Docker, showed that the first answers after an outage can wait: [below](#checks-in-docker-run-2026-12-15).)
 
 ### Limitations
 
@@ -947,7 +947,7 @@ All are free; the Claude API is not called. Record: [`ask_check.json`](../experi
 - **Rows can be lost** while the database is down; a warning is printed instead.
 - **The budget still belongs to one server process**, and starts again at $0 when the server restarts. The logged costs would allow keeping it across restarts.
 - **503 has two meanings**: a response that is not stored while the server is offline or out of budget, and a database that does not answer. The detail tells them apart.
-- **`GET /health` can take 5 s** while the database is down, so a health check, such as Docker's in week 6, needs a longer timeout.
+- **`GET /health` can take 5 s** while the database is down, so a health check, such as Docker's in week 6, needs a longer timeout. (Docker's waits up to 15 s: [below](#docker-planned-2026-12-15-before-the-code).)
 
 
 ## Web page (planned 2026-12-14, before the code)
@@ -961,6 +961,7 @@ Counted before the code: train has 888 papers, all with a title, and 2,593 QASPE
 1. **One page, without a build step.** An HTML file, a style sheet and plain JavaScript, in the package, served by the same FastAPI app. The page reads JSON from the API, so there is still one API.
    - Changed after the walkthrough: the page and its files are served with `Cache-Control: no-cache` ([below](#checks-run-2026-12-15)).
 2. **Minimal, after the manner of Apple's website**: the system font, generous white space, light grey surfaces, near-black text, one blue accent, rounded controls. Nothing of Apple's is used: no logo, font file, picture or text.
+   - Changed at the author's request, during the checks of Docker (`80a1b65`): the footer stays at the bottom of the window when the page is shorter than the window.
 3. **Nothing from another host, and text as text.** The page's Content-Security-Policy allows only its own files, and no inline script or style. Paper text, questions and answers are inserted as text, never as HTML, and are marked as English.
 4. **Titles and questions in the database**, loaded by `scripts/load_db.py`:
    - each paper's title, from `papers-<split>.jsonl`, in a new column of `papers`;
@@ -985,7 +986,7 @@ Counted before the code: train has 888 papers, all with a title, and 2,593 QASPE
 
 ### Checks (run 2026-12-15)
 
-All are free; the Claude API is not called. Record: [`ask_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_check.json), from commit `8ec7210`.
+All are free; the Claude API is not called. Record: [`ask_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_check.json), from commit `8ec7210`; the file now holds the same check run again from `eef1610`, before Docker ([below](#checks-in-docker-run-2026-12-15)).
 
 - **The titles and questions added to the loaded database** (from commit `8ec7210`). Without them, `serve.py` stopped with one line, before loading the models: run `scripts/load_db.py` again to add them. Run again, `load_db.py` added the titles of the papers of train and dev and the questions of train, as many as counted before the code, and the loads of train and dev stayed as loaded from `56cf868`. Run once more, it changed nothing.
 - **The offline check.** The 20 questions were answered exactly as recorded, at no cost, with 1.01 s of retrieval a question. Each has exactly one row in the log, queries 57 to 76, and each row says what its reply said.
@@ -1020,3 +1021,82 @@ All are free; the Claude API is not called. Record: [`ask_check.json`](../experi
 - **The server's messages are in English**, on the French page too.
 - **`HEAD` requests to `/` and `/health` get 405**: FastAPI answers only the methods declared, here `GET`, which is what browsers send.
 - **No screenshot in the README**: it would show paper text.
+
+
+## Docker (planned 2026-12-15, before the code)
+
+One command, `docker compose up`, starts PostgreSQL with pgvector, loads it, and serves the API and the web page on this computer, offline by default. The answers must not change. Plan and acceptance criteria: [issue #45](https://github.com/XiaO0o/evidencerag/issues/45). The services are in `compose.yaml`, and `compose.online.yaml` starts the API online; the `Dockerfile` builds the image, with the libraries' versions in `docker/constraints.txt`. `scripts/compare_contexts.py` compares retrieval with the stored contexts. Usage: [README](../README.md#docker).
+
+Found and measured before the code (issue #45):
+- The retrieval experiments ran their models on `mps`, the Mac's GPU, which a container does not have.
+- The name of the store of paragraph vectors includes the device they were built on, so setting the device to `cpu` in the config would look for vectors that do not exist. The question has to be encoded, and the reranker run, on the CPU, against the same paragraph vectors.
+- Measured on this computer's CPU, that way, for 110 randomly drawn train questions: all 110 got exactly the stored first ten paragraphs, in the same order, with a median of 4.2 s of retrieval a question, against 1 s on `mps`. A container's CPU runs other math libraries than macOS, so this had to be checked again there.
+- `data/` holds about 500 MB, and the two models take 2.2 GB at their recorded revisions.
+
+### Decisions
+
+1. **The services, from this computer's data.** `data/` is mounted into the containers, never copied into an image: it holds paper text and stored responses, which are not committed. A fresh clone still builds its data with the scripts of the README; without the stored responses, which came from paid runs, it can only answer online. Offline, the mount is read-only.
+2. **Three services.**
+   - `db`: `pgvector/pgvector:1.0.0-pg18`, the image CI uses, with its data in a named volume. Its port is not published, so only the project's containers reach it, and it trusts them: no password is set or stored.
+   - `load`: runs `scripts/load_db.py` once the database is healthy, and exits. Loading the same files again changes nothing.
+   - `api`: `scripts/serve.py`, offline, started once `load` has succeeded, and published on `127.0.0.1:8000` only, so the page and the API stay on this computer.
+3. **The models' device, apart from the setting.** `serve.py`, `check_ask.py` and `compare_contexts.py` take `--device`: the retriever's models run there, while the setting's paragraph vectors, and so its stores, stay those recorded. By default the recorded device is used, so nothing changes outside Docker. The containers use `cpu`.
+   - `GET /health`, the query log and the records say which devices ran the models. The log has a new column for them, which `load_db.py` adds to a loaded database; without it, the API does not start, and says why.
+   - A record made with `--device` is named for it, such as `ask_check_cpu.json`, beside that of the recorded device.
+4. **The image.** Python 3.14 (slim), PyTorch built for the CPU only, and every library at the version installed on this computer, which built the vectors and contexts (torch 2.15.0, sentence-transformers 6.3.0, transformers 5.23.0), pinned as constraints. It holds the code, the experiments' records and the two models at their recorded revisions, and Hugging Face is set offline, so a started container downloads nothing. No `data/`, no `.venv`, no `.git`, no tests or docs. It runs as a user without root rights.
+   - Changed while writing the code: Python is pinned to 3.14.6, the version on this computer, rather than any 3.14.
+5. **The commit.** The image records the commit it was built from, and whether its code files had uncommitted changes, in `src/evidencerag/build.json`, read from the build context while building; the image holds neither git nor `.git`. Without git, the query log and the records read the commit from that file.
+6. **Offline by default.** Online, with `compose.online.yaml`, the API key comes from the shell's `ANTHROPIC_API_KEY`, never from a file in the repository, and compose does not start without it; the credentials of `ant auth login` are not available inside a container. `data/` is then mounted writable, for the responses of new questions. The budget works as before.
+7. **Health checks.**
+   - The API's: `GET /health` every 30 s, with a timeout of 15 s, above the 5 s it can take while the database is down, after a start period of 120 s for loading the models on the CPU. It sends `GET`, as `HEAD` gets 405.
+   - The database's: `pg_isready`, over TCP, since while the image first sets up the database, it listens on a socket only.
+   - Changed during the checks: `pg_isready` connects as `postgres`. As root, its user in the container and a role that does not exist, the check passed, but the database logged an error at every check, every 5 s.
+8. **Tests, without Docker.** CI does not build the image, which would install PyTorch and download the models. The compose files and the Dockerfile are read as text: only this computer reaches the API, and nothing outside the project reaches the database; offline on the CPU by default; both compose files serve the same experiment; the key only from the shell; no data or secrets in the image, which runs offline and without root rights; the pinned versions. Other tests check that `--device` changes where the models run and not the stores, the commit read without `.git`, and the log's new column. 20 new tests (427 to 447), one of them added with the change of the database's health check.
+
+### Checks in Docker (run 2026-12-15)
+
+All are free; the Claude API is not called. On this computer (Apple silicon), with Docker Desktop 4.103.0, whose virtual machine had 18 CPUs and 7.7 GiB of memory, its defaults here. Records: [`ask_check_cpu.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_check_cpu.json) and [`contexts_comparison_cpu.json`](../experiments/2026-12-11_answers-opus-v1-k10/contexts_comparison_cpu.json), in containers of the image built from commit `7a0be8a`; [`ask_check.json`](../experiments/2026-12-11_answers-opus-v1-k10/ask_check.json) and [`contexts_comparison.json`](../experiments/2026-12-11_answers-opus-v1-k10/contexts_comparison.json), on this computer from commit `eef1610`.
+
+- **Outside Docker, nothing changes** (on this computer, on `mps`, from commit `eef1610`):
+  - the offline check answered its 20 questions exactly as recorded, at no cost, with 1.02 s of retrieval a question, and each has one row in the log, queries 80 to 99, which says what its reply said;
+  - for the 291 train questions of the fixed sample (`experiments/samples/train-100-papers.json`), retrieval from the database gave exactly the stored first ten paragraphs, in the same order, with a median of 0.97 s a question.
+- **From an empty volume**, `docker compose up` loaded train, dev, the titles and the questions from the same files as on this computer (the records name the same checksums), and the API became healthy, offline, with the models on the CPU. The first start waited until macOS let Docker read the repository's folder, which is on the Desktop.
+- **The page**, in a browser at http://127.0.0.1:8000: the status line said offline; a paper was found, and one of its QASPER questions was answered from its stored response, at no cost, with its citation. The screenshot shows paper text, so it was shown to the author only.
+- **The offline check on the CPU**, in a container, with the API stopped: all 20 questions were answered exactly as recorded, with the same paragraphs, request, answer, citations and outcome, from stored responses, at no cost. Each has one row in the log, queries 3 to 22, which says what its reply said. Retrieval took 7.07 s a question on average.
+- **The 291 questions on the CPU**, in a container, with the API stopped:
+  - 290 got the stored first ten paragraphs, in the same order;
+  - none got the same paragraphs in another order;
+  - 1 got other paragraphs, from rank 10 on: question `c1477a6c…` of paper 1910.09399.
+
+  Retrieval took a median of 7.46 s a question. Read by hand, and not recorded: on `mps` the reranker gives the paragraph at rank 10 the same score as the next ones, so they keep the first stage's order, while on the container's CPU their scores are not quite equal, which reorders them; ranks 1 to 9 are the same. The scores are in the pull request. Asked word for word in Docker, this question makes a request that is not stored, so offline it gets a 503.
+- **The rule fixed before the checks**: if any of the 20, or more than 1% of the 291, had differed, the counts would have been reported and what to do decided with the author before merging. 0 of the 20 and 1 of the 291 (0.3%) differed, so the API is served on the CPU, as planned.
+- **Started again**, with `docker compose down`, which keeps the volume, and `docker compose up`: the load changed nothing, the log kept its rows, and a stored question was answered.
+- **A database outage**, the database stopped under the running API, three times. While it was down, questions and `GET /health` got 503 after the 5 s wait, naming the database; in the first outage, Docker marked the API unhealthy after three failed checks. The API was never restarted. Once the database was back:
+  - after the first outage, during which questions had been asked, questions still got the 503 at first, and Docker's health check, which runs every 30 s, found the API healthy again 66 s after the database had started (measured by hand);
+  - after the other two, of 10 s and 90 s, during which nothing was asked, the API answered at once.
+
+  The cause is the connection pool (psycopg_pool 3.3.4). Once a question has found the database down, the pool tries to reconnect after about 1 s, then after twice as long each time, and until a try succeeds, every question gets the 503 after its 5 s wait. The wait between two tries grows to about 2 minutes, and after 5 minutes the pool gives up until the next question. With nothing asked during an outage, no try had failed when the database came back. The notes above said that once the database is back, the next question is answered: that held for the outage of a few seconds checked then, not in general.
+- **The database's health check**, changed to connect as `postgres`: with the database recreated, its log showed no error, and the query log kept its rows.
+- **Rebuilt from commit `80a1b65`**, the last that changes code, after the footer was moved ([above](#web-page-planned-2026-12-14-before-the-code)): the image's `build.json` names that commit, without uncommitted changes, the load changed nothing, and the page showed its footer at the bottom of the window.
+- **Measured by hand, for the README**, and not recorded:
+  - the image takes 6.3 GB on disk, and building it from nothing took 137 s, downloads included;
+  - from an empty volume, the database was ready and loaded 8 s after `docker compose up`, when macOS did not ask, and the API answered `GET /health` about 6 s after it started; started again with the volume kept, the API answered `GET /health` 13 s after `docker compose up`;
+  - the API used 5.2 GiB of memory once started and 5.9 GiB after a question, the database less than 200 MiB. A container running the comparison used between 5.3 and 5.9 GiB, so the API was stopped for the checks: together they would not fit in the 7.7 GiB.
+
+### What the checks do not show
+
+- **Other computers.** The image was built and run on one Mac with Apple silicon, for arm64. On an Intel computer the image would hold other builds of PyTorch and of the math libraries, whose rankings were not compared.
+- **All of train on the CPU.** The 291 questions are a sample of the 2,593: how many others get other paragraphs on the CPU is not known.
+- **Dev on the CPU.** No contexts are stored for dev to compare with.
+- **Online, in Docker.** No question was sent from a container; `compose.online.yaml` was checked by the tests only.
+- **Long outages.** The longest lasted 90 s; the pool giving up after 5 minutes was not seen.
+
+### Limitations
+
+- **Slower on the CPU.** Retrieval takes about 7 s a question in a container, against about 1 s on the Mac's GPU, and questions are still answered one at a time.
+- **Not every question as recorded.** One of the 291, and perhaps others outside the sample, gets other paragraphs on the CPU. Asked word for word in Docker, such a question gets a 503 offline instead of its recorded answer, and online it makes a new, paid request.
+- **Memory.** Docker Desktop's default memory limit here leaves room for one process with the models: the API or a check.
+- **After an outage** during which questions were asked, the first answers can wait for the pool's next try, up to about 2 minutes after the database is back. Docker marks the API unhealthy meanwhile, but nothing restarts it, and nothing needs to.
+- **Built on this computer.** The image is not published; it holds PyTorch and both models, for this computer's architecture.
+- **The first start** waits for macOS's permission when the repository is in a folder that macOS protects.
+- **The data comes from this computer.** A fresh clone has to build `data/` first, and without the stored responses it answers only online.

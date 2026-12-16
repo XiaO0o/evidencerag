@@ -352,6 +352,48 @@ def test_the_service_reads_papers_and_vectors_from_the_database(
         service.database.close()
 
 
+def test_on_another_device_the_service_keeps_the_recorded_vectors(
+    db, loaded_database, served_dense, served_store, monkeypatch
+):
+    """As in a container, without the Mac's GPU: --device cpu."""
+    from evidencerag import dense
+    from evidencerag.retrieval import dense_settings, on_device
+
+    built = []
+    monkeypatch.setattr(ask, "make_retriever", lambda config: built.append(config))
+    monkeypatch.setattr(dense, "_store_for", dense.file_store)
+    monkeypatch.setattr(dense, "_BACKENDS", {})
+    recorded = ask.load_setting(EXPERIMENTS / FULL_RUN).retriever
+    service = ask.load_service(
+        EXPERIMENTS / FULL_RUN,
+        database_url=loaded_database.url,
+        budget_usd=0,
+        offline=True,
+        device="cpu",
+    )
+    try:
+        assert built == [on_device(recorded, "cpu")]
+        assert service.devices == ["cpu"]
+        # The encoder runs on the CPU; the vectors are those recorded, built on mps.
+        on_cpu = dense_settings(on_device(served_dense, "cpu"))
+        assert on_cpu.store_name() != served_store
+        store = dense._store_for(on_cpu)
+        assert isinstance(store, db.VectorStore) and store.store == served_store
+    finally:
+        service.database.close()
+
+
+def test_an_unknown_device_is_refused_before_the_database_is_reached():
+    with pytest.raises(ValueError, match="device must be one of"):
+        ask.load_service(
+            EXPERIMENTS / FULL_RUN,
+            database_url="postgresql://localhost:1/nowhere",
+            budget_usd=0,
+            offline=True,
+            device="tpu",
+        )
+
+
 class FakeAnthropicError(Exception):
     """The base of the SDK's errors."""
 

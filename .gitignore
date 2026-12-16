@@ -33,3 +33,6 @@ __pycache__/
 .DS_Store
 .idea/
 .vscode/
+
+# Written into the Docker image when it is built
+/src/evidencerag/build.json

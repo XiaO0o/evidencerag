@@ -1,0 +1,15 @@
+# Never in the image: the data, which holds paper text and stored responses, secrets,
+# the virtual environment and caches. .git stays in the build context: the Dockerfile
+# reads the commit from it, and does not copy it into the image.
+data/
+.env
+.env.*
+.venv/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+src/evidencerag/build.json
+**/.DS_Store
+# Not needed to run the services.
+docs/
+tests/

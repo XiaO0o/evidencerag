@@ -1,0 +1,66 @@
+{
+  "experiment": "2026-12-11_answers-opus-v1-k10",
+  "checked_at": "2026-12-15T19:39:32+00:00",
+  "git_commit": "eef1610907aba4714b5a4e486dff27f86226d239",
+  "uncommitted_code_changes": false,
+  "database": {
+    "where": "localhost:5432/evidencerag",
+    "postgresql": "18.7 (Homebrew)",
+    "pgvector": "1.0.0",
+    "loads": [
+      {
+        "split": "dev",
+        "corpus_file": "corpus-dev.jsonl",
+        "corpus_sha256": "f310fc6d61f35850b2abc6fb5259839e5ccdb825282deda89a62212387aac98d",
+        "store": "Qwen--Qwen3-Embedding-0.6B-2028ba7e9bb3",
+        "vectors_sha256": "2216250340518f5e025b53ed1b7c0742aa053925b57f476b10b61008a6d0b5b5",
+        "ids_sha256": "c9615bd2f9f8dab98299b43b991fd6c9906c498d02195bd16df59e937b29fdc0",
+        "papers": 281,
+        "paragraphs": 13547,
+        "loaded_at": "2026-12-13T22:01:29+00:00",
+        "git_commit": "56cf86859555e0eff752442bd63ea0e793858740",
+        "uncommitted_code_changes": false
+      },
+      {
+        "split": "train",
+        "corpus_file": "corpus-train.jsonl",
+        "corpus_sha256": "175c58da9766a38021a5e5fdd22fbf8a7847c17c61ba765dd658b947bf05b186",
+        "store": "Qwen--Qwen3-Embedding-0.6B-2028ba7e9bb3",
+        "vectors_sha256": "ba6be61a82b45acb8e9a32622000a827de20252cc962edb53d904593138ca0f2",
+        "ids_sha256": "3ee8cc83b33b474559ab103d9cd930568d7968602098e094aa8d0d2f6d7a65d1",
+        "papers": 888,
+        "paragraphs": 47770,
+        "loaded_at": "2026-12-13T22:01:27+00:00",
+        "git_commit": "56cf86859555e0eff752442bd63ea0e793858740",
+        "uncommitted_code_changes": false
+      }
+    ]
+  },
+  "devices": [
+    "mps"
+  ],
+  "platform": {
+    "system": "Darwin",
+    "machine": "arm64",
+    "python": "3.14.6",
+    "packages": {
+      "torch": "2.15.0",
+      "sentence-transformers": "6.3.0",
+      "transformers": "5.23.0",
+      "numpy": "2.5.5"
+    }
+  },
+  "sample": "train-100-papers.json",
+  "papers": 100,
+  "questions": 291,
+  "k": 10,
+  "equal": 291,
+  "other_order": 0,
+  "other_paragraphs": 0,
+  "retrieval_seconds": {
+    "median": 0.9681671250145882,
+    "mean": 0.9944471397490763,
+    "max": 1.529909582925029
+  },
+  "differing": []
+}

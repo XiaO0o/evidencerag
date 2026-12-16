@@ -4,12 +4,16 @@ Usage:
     python scripts/check_ask.py experiments/<id>                # 20 train questions, offline
     python scripts/check_ask.py experiments/<id> --live         # what the live check sends
     python scripts/check_ask.py experiments/<id> --live --yes   # send it
+    python scripts/check_ask.py experiments/<id> --device cpu   # the models on the CPU
 
 Both checks ask through the app (evidencerag.api), in this process, with the
 experiment's own retriever, over the papers and vectors in PostgreSQL (loaded by
 scripts/load_db.py; --database-url, else DATABASE_URL, else the local server). Each
-writes a record to the experiment folder with IDs, outcomes, costs and times, and what
-the database holds. The records hold no paper text and no answers, which can quote it.
+writes a record to the experiment folder with IDs, outcomes, costs and times, what
+the database holds, and where the models ran. The records hold no paper text and no
+answers, which can quote it. With --device, the retriever's models run there instead
+of on the recorded device, as in a container, and the records are named for it, such
+as ask_check_cpu.json, beside those of the recorded device.
 
 Offline (ask_check.json): 20 questions of the experiment, drawn with a fixed seed, are
 asked word for word about their papers, and the Claude API is never called. For each,
@@ -43,8 +47,9 @@ from evidencerag import ask
 from evidencerag import claude_answers as claude
 from evidencerag import contexts as ctx
 from evidencerag import evaluation as ev
-from evidencerag.provenance import git_state
+from evidencerag.provenance import git_state, platform_state
 from evidencerag.qasper_source import VERSION
+from evidencerag.retrieval import RETRIEVERS
 
 QUESTIONS = 20
 SEED = 0
@@ -62,7 +67,13 @@ def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-def build(experiment: Path, database_url: str | None, budget_usd: float, offline: bool):
+def build(
+    experiment: Path,
+    database_url: str | None,
+    budget_usd: float,
+    offline: bool,
+    device: str | None,
+):
     """The service, its query log, and a client of the app around them, in this process."""
     try:
         from fastapi.testclient import TestClient
@@ -75,6 +86,7 @@ def build(experiment: Path, database_url: str | None, budget_usd: float, offline
             database_url=db.database_url(database_url),
             budget_usd=budget_usd,
             offline=offline,
+            device=device,
         )
     except ImportError as error:
         sys.exit(f"{error}; install the extras: {EXTRAS}")
@@ -111,7 +123,14 @@ def logged_as_replied(logged: dict, sent: dict, status: int, body: dict) -> bool
     return all(logged[name] == value for name, value in expected.items())
 
 
-def check_offline(experiment: Path, processed: Path, database_url: str | None) -> bool:
+def record_path(experiment: Path, name: str, device: str | None) -> Path:
+    """Where a check writes its record: named for the device when one is given."""
+    return experiment / (f"{name}.json" if device is None else f"{name}_{device}.json")
+
+
+def check_offline(
+    experiment: Path, processed: Path, database_url: str | None, device: str | None
+) -> bool:
     experiment_id = experiment.resolve().name
     predictions = Path("data/experiments") / experiment_id / "predictions.jsonl"
     if not predictions.exists():
@@ -119,7 +138,7 @@ def check_offline(experiment: Path, processed: Path, database_url: str | None) -
     with predictions.open(encoding="utf-8") as f:
         chosen = random.Random(SEED).sample([json.loads(line) for line in f], QUESTIONS)
     service, queries, client = build(
-        experiment, database_url, budget_usd=0, offline=True
+        experiment, database_url, budget_usd=0, offline=True, device=device
     )
     setting = service.setting
     contexts, _ = ctx.load(setting.retrieval, "train")
@@ -191,6 +210,8 @@ def check_offline(experiment: Path, processed: Path, database_url: str | None) -
         "checked_at": now(),
         **git_state(),
         "database": service.database.describe(),
+        "devices": service.devices,
+        "platform": platform_state(),
         "offline": True,
         "questions": len(rows),
         "seed": SEED,
@@ -218,7 +239,7 @@ def check_offline(experiment: Path, processed: Path, database_url: str | None) -
         "per_question": rows,
         "passed": passed,
     }
-    path = experiment / "ask_check.json"
+    path = record_path(experiment, "ask_check", device)
     path.write_text(json.dumps(check, indent=2) + "\n", encoding="utf-8")
     print(
         f"{experiment_id}: {check['answered_200']} of {len(rows)} train questions "
@@ -247,7 +268,11 @@ def check_offline(experiment: Path, processed: Path, database_url: str | None) -
 
 
 def check_live(
-    experiment: Path, processed: Path, database_url: str | None, send: bool
+    experiment: Path,
+    processed: Path,
+    database_url: str | None,
+    send: bool,
+    device: str | None,
 ) -> bool:
     experiment_id = experiment.resolve().name
     annotations = ev.load_annotations(processed / "annotations-train.jsonl")
@@ -271,7 +296,11 @@ def check_live(
         return True
 
     service, _, client = build(
-        experiment, database_url, budget_usd=LIVE_BUDGET_USD, offline=False
+        experiment,
+        database_url,
+        budget_usd=LIVE_BUDGET_USD,
+        offline=False,
+        device=device,
     )
     rows = []
     for paper_id, question in LIVE_QUESTIONS:
@@ -343,6 +372,8 @@ def check_live(
         "checked_at": now(),
         **git_state(),
         "database": service.database.describe(),
+        "devices": service.devices,
+        "platform": platform_state(),
         "budget_usd": LIVE_BUDGET_USD,
         "prices_checked": claude.PRICES_CHECKED,
         "sent": sum(not row["first"]["stored"] for row in rows if "first" in row),
@@ -351,7 +382,7 @@ def check_live(
         "questions": rows,
         "passed": passed,
     }
-    path = experiment / "ask_live_check.json"
+    path = record_path(experiment, "ask_live_check", device)
     path.write_text(json.dumps(check, indent=2) + "\n", encoding="utf-8")
     print(
         f"sent {check['sent']} for ${check['cost_usd']:.4f}; "
@@ -371,15 +402,22 @@ def main() -> None:
         "--processed", type=Path, default=Path("data/processed") / f"qasper-v{VERSION}"
     )
     parser.add_argument("--database-url", help="default: DATABASE_URL, else local")
+    parser.add_argument(
+        "--device",
+        choices=RETRIEVERS["dense"].options["device"],
+        help="where the retriever's models run (default: as recorded)",
+    )
     args = parser.parse_args()
     if args.yes and not args.live:
         sys.exit("--yes sends the live questions; add --live")
     if args.live:
         passed = check_live(
-            args.experiment, args.processed, args.database_url, args.yes
+            args.experiment, args.processed, args.database_url, args.yes, args.device
         )
     else:
-        passed = check_offline(args.experiment, args.processed, args.database_url)
+        passed = check_offline(
+            args.experiment, args.processed, args.database_url, args.device
+        )
     if not passed:
         sys.exit(1)
 

@@ -1,0 +1,85 @@
+# docker compose up: PostgreSQL with pgvector, loaded from this computer's data/, then
+# the API and the web page at http://127.0.0.1:8000, offline, with the retriever's
+# models on the CPU. Online: docker compose -f compose.yaml -f compose.online.yaml up.
+# See the README's Docker section.
+
+x-experiment: &experiment experiments/2026-12-11_answers-opus-v1-k10
+
+x-app: &app
+  build:
+    context: .
+    args:
+      EXPERIMENT: *experiment
+  image: evidencerag:local
+  environment:
+    DATABASE_URL: postgresql://postgres@db:5432/evidencerag
+
+services:
+  db:
+    image: pgvector/pgvector:1.0.0-pg18
+    environment:
+      POSTGRES_DB: evidencerag
+      # No password is set or stored: the port is not published, so only the
+      # containers of this project reach the database.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: while the image first sets up the database, it listens on a socket
+      # only. As postgres: otherwise pg_isready connects as root, a role that does not
+      # exist, and the database logs an error at every check.
+      test:
+        - CMD
+        - pg_isready
+        - --host
+        - 127.0.0.1
+        - --username
+        - postgres
+        - --dbname
+        - evidencerag
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Loads train and dev, the titles and the questions once; again, it changes nothing.
+  load:
+    <<: *app
+    command: ["python", "scripts/load_db.py", *experiment]
+    volumes:
+      - ./data:/app/data:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    command:
+      - python
+      - scripts/serve.py
+      - *experiment
+      - --offline
+      - --device
+      - cpu
+      - --host
+      - 0.0.0.0
+    volumes:
+      - ./data:/app/data:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      load:
+        condition: service_completed_successfully
+    healthcheck:
+      # GET /health waits up to 5 s for the database; HEAD gets 405.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=10)"
+      interval: 30s
+      timeout: 15s
+      start_period: 120s
+      retries: 3
+
+volumes:
+  db:

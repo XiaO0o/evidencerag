@@ -1,0 +1,20 @@
+# Online: docker compose -f compose.yaml -f compose.online.yaml up
+# New questions are sent to the Claude API at standard prices, within the server's
+# budget ($1 by default), and their responses stored under data/responses-ask/. The key
+# comes from ANTHROPIC_API_KEY in the shell that runs compose, and is never written to a
+# file: the sign-in of `ant auth login` is not available inside a container.
+
+services:
+  api:
+    command:
+      - python
+      - scripts/serve.py
+      - experiments/2026-12-11_answers-opus-v1-k10
+      - --device
+      - cpu
+      - --host
+      - 0.0.0.0
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?set ANTHROPIC_API_KEY in this shell to answer new questions online}
+    volumes:
+      - ./data:/app/data

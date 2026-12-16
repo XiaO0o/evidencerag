@@ -91,6 +91,11 @@ CREATE TABLE IF NOT EXISTS queries (
     retrieval_seconds double precision,
     answer_seconds double precision,
     seconds double precision,
+    devices text[],
     git_commit text,
     uncommitted_code_changes boolean
 );
+
+-- The devices that ran the retriever's models came with Docker, whose containers run
+-- them on the CPU; a log made before gets the column here, NULL in its earlier rows.
+ALTER TABLE queries ADD COLUMN IF NOT EXISTS devices text[];

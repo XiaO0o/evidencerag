@@ -8,13 +8,18 @@ from evidencerag.retrieval import (
     NotACorpusFile,
     analyse,
     changed_options,
+    configs_within,
     dense_settings,
     dense_stores,
+    devices,
     indexed_text,
     load_corpus,
     make_retriever,
+    models,
+    on_device,
     search_bm25,
     search_random,
+    stores_on_device,
 )
 
 
@@ -324,3 +329,72 @@ def test_dense_stores_are_those_of_every_dense_part():
     assert dense_stores(bm25) == []
     other = fusion | {"components": [DENSE, DENSE | {"device": "mps"}]}
     assert len(dense_stores(other)) == 2  # another device can give other vectors
+
+
+def served_like() -> dict:
+    """A config shaped as the served one: a reranker over fused BM25 and dense, on mps."""
+    bm25 = {"method": "bm25", "k1": 1.5, "b": 0.75}
+    dense = DENSE | {"device": "mps"}
+    fusion = {"method": "fusion", "components": [bm25, dense], "k": 60}
+    return {
+        "method": "rerank",
+        "first_stage": fusion,
+        "depth": 20,
+        "model": "fake/reranker",
+        "revision": "def456",
+        "instruction": "Judge",
+        "max_length": 8,
+        "device": "mps",
+    }
+
+
+def without_devices(config: dict) -> list[dict]:
+    return [
+        {
+            name: value
+            for name, value in part.items()
+            if name not in ("device", "components", "first_stage")
+        }
+        for part in configs_within(config)
+    ]
+
+
+def test_devices_are_those_the_models_run_on():
+    config = served_like()
+    assert devices(config) == ["mps"]
+    assert devices(config["first_stage"]["components"][0]) == []  # BM25 has no model
+    assert devices(DENSE) == ["cpu"]  # the default
+
+
+def test_on_device_moves_the_models_and_changes_nothing_else():
+    config = served_like()
+    moved = on_device(config, "cpu")
+    assert devices(moved) == ["cpu"]
+    assert without_devices(moved) == without_devices(config)
+    assert devices(config) == ["mps"]  # the recorded config is left as it was
+    with pytest.raises(ValueError, match="device must be one of"):
+        on_device(config, "tpu")
+
+
+def test_on_device_keeps_the_recorded_paragraph_vectors():
+    config = served_like()
+    recorded = dense_stores(config)
+    # On the CPU, the dense part would name a store of CPU vectors, which do not exist;
+    # stores_on_device leads it back to the recorded store.
+    on_cpu = dense_stores(on_device(config, "cpu"))
+    assert on_cpu != recorded
+    assert stores_on_device(config, "cpu") == {on_cpu[0]: recorded[0]}
+    assert stores_on_device(config, "mps") == {recorded[0]: recorded[0]}
+
+
+def test_models_lists_each_model_once_with_its_revision():
+    config = served_like()
+    assert models(config) == [
+        {"method": "rerank", "model": "fake/reranker", "revision": "def456"},
+        {"method": "dense", "model": "fake/model", "revision": "abc123"},
+    ]
+    twice = config | {
+        "first_stage": config["first_stage"] | {"components": [DENSE, DENSE]}
+    }
+    assert len(models(twice)) == 2
+    assert models({"method": "bm25", "k1": 1.5, "b": 0.75}) == []
