@@ -1,0 +1,115 @@
+{
+  "experiment": "2026-12-16_dev-answers-refuse",
+  "split": "dev",
+  "questions": {
+    "total": 1005,
+    "answerable": 870,
+    "unanswerable": 60,
+    "disputed": 75
+  },
+  "papers": 281,
+  "metrics": {
+    "answer_f1": {
+      "value": 0.13499170812603647,
+      "ci95": [
+        0.11434768595162402,
+        0.15748929728901148
+      ]
+    },
+    "evidence_f1": {
+      "value": 0.23980099502487562,
+      "ci95": [
+        0.20946037648152455,
+        0.27109705617094093
+      ]
+    }
+  },
+  "answer_f1_by_type": {
+    "extractive": {
+      "questions": 517,
+      "value": 0.0012894906511927789
+    },
+    "abstractive": {
+      "questions": 252,
+      "value": 0.0
+    },
+    "boolean": {
+      "questions": 101,
+      "value": 0.0
+    },
+    "none": {
+      "questions": 135,
+      "value": 1.0
+    }
+  },
+  "refusals": {
+    "all_questions": 1.0,
+    "unanswerable": {
+      "questions": 60,
+      "refused": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ]
+      }
+    },
+    "answerable": {
+      "questions": 870,
+      "refused": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ]
+      },
+      "by_context": {
+        "evidence_in_context": {
+          "questions": 649,
+          "refused": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ]
+          }
+        },
+        "evidence_not_in_context": {
+          "questions": 174,
+          "refused": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ]
+          }
+        },
+        "no_text_evidence": {
+          "questions": 47,
+          "refused": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ]
+          }
+        }
+      }
+    },
+    "disputed": {
+      "questions": 75,
+      "refused": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ]
+      }
+    }
+  },
+  "answered": {
+    "share": 0.0,
+    "mean_answer_words": null,
+    "mean_cited_paragraphs": null
+  }
+}
