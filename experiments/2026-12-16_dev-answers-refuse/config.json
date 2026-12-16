@@ -1,0 +1,17 @@
+{
+  "description": "Declines every question: the answer \"Unanswerable\" with no evidence. 2026-12-05_answers-refuse run once on dev, unchanged: a floor for answering on dev, and a check of the scorer where most questions have two annotators and each question is scored with its best one.",
+  "prediction": "Counted before the run from the dev annotations, as on train: Answer-F1 135 / 1,005 = 13.4%, the questions with an annotator who said unanswerable (the 60 unanswerable and the 75 disputed), plus at most a trace from the 1 written answer that contains the word. Evidence-F1 exactly 241 / 1,005 = 24.0%, the questions with an annotator who gave no text evidence. Both above train (10.7% and 19.5%), because a question scores 1 when any of its annotators said unanswerable or gave no text evidence, and 744 dev questions have two or more annotators against 82 on train. Refuses all 60 unanswerable, all 870 answerable and all 75 disputed questions: 100% with the interval [100, 100] in every group. The official evaluator gives the same Answer-F1 and Evidence-F1.",
+  "split": "dev",
+  "contexts": {
+    "retrieval": "2026-12-05_dev-rerank-qwen3",
+    "k": 5
+  },
+  "answerer": {
+    "method": "refuse"
+  },
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  },
+  "confirms": "2026-12-05_answers-refuse"
+}

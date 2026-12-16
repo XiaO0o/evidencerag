@@ -1,0 +1,17 @@
+{
+  "description": "Answers every question with the full text of the first paragraph of its context and cites that paragraph. 2026-12-05_answers-top-paragraph run once on dev, unchanged, on the contexts of the reranked fusion's dev run (2026-12-05_dev-rerank-qwen3): the floor that the dev run of the answer setting is compared with.",
+  "prediction": "Answer-F1 between 8% and 14%, about 11%, above the 8.9% of train: fewer dev questions are unanswerable, where a paragraph scores nothing (6.0% against 10.5%), and each question is scored with its best annotator; on the 82 train questions with two annotators, the best one gives this floor 11.6% against 9.4% for the first alone (counted before the run). Evidence-F1 between 25% and 32%: the first paragraph is annotated evidence for 344 of the 1,005 questions (Hit@1 38.7% of the 888 scored in 2026-12-05_dev-rerank-qwen3), so at most 34.2%, and on train this floor reached 83% of the same bound (23.3% of 27.9%), which would give 28.6% here, a few points above the 24.0% of citing nothing. Refuses nothing: every dev paper has paragraphs besides the abstract (on train, 3 questions were refused because their paper had none), so 0% with the interval [0, 0] in every group. The official evaluator gives the same Answer-F1 and Evidence-F1.",
+  "split": "dev",
+  "contexts": {
+    "retrieval": "2026-12-05_dev-rerank-qwen3",
+    "k": 5
+  },
+  "answerer": {
+    "method": "top_paragraph"
+  },
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  },
+  "confirms": "2026-12-05_answers-top-paragraph"
+}
