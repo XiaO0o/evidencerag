@@ -1,0 +1,23 @@
+{
+  "description": "Claude Opus 5.5 answers every dev question with the setting chosen on train: 2026-12-11_answers-opus-v1-k10 run once on dev, unchanged (the first ten paragraphs of the reranker's ranking, prompt v1, effort medium), to check that its lead over the first-paragraph floor carries over. Compared with that floor's dev run on the same questions (compare_with); on dev, each metric's paired 95% interval decides whether the lead is confirmed (above zero), reversed (below zero) or not resolved.",
+  "prediction": "Counted before the run from the dev annotations, the dev contexts and the two dev floors; no answer of Claude to a dev question exists yet. Dev is easier than train for this setting: the annotated evidence is the first of the ten paragraphs for 32.6% of dev questions against 27.9% of train's and is missing from them for 7.6% against 10.6%, and 6.0% are unanswerable against 10.5%; 75 are disputed (7 on train), where declining scores 1 on both metrics. Weighting the train run's scores in each of those groups by the dev shares, with 10% to 40% of the disputed questions declined, gives 52.7% to 53.7% Answer-F1 and 56.6% to 57.6% Evidence-F1. Scoring each question with its best annotator adds a little: the dev floor scored 9.8% more Answer-F1 and 1.8% more Evidence-F1 than its train groups weighted the same way (10.8% against 9.9%, 28.7% against 28.2%); scaled by how much the best of two annotators lifts this run against the floor on the 82 train questions that have two (12.2% against 24.3% for Answer-F1, 12.8% against 9.1% for Evidence-F1), that adds 2.2 and 1.2 points. So about 55.4% Answer-F1 and 58.3% Evidence-F1: Answer-F1 between 51% and 60%, and Evidence-F1 between 54% and 63%, each with a 95% interval 4 to 7 points wide. They are not comparable with train's 50.7% and 52.5%, because most dev questions have two annotators. Against the first-paragraph floor on the same questions (compare_with), Answer-F1 higher by 40 to 49 points and Evidence-F1 by 25 to 34, with paired intervals above zero: confirmed on both metrics (on train +41.8 and +29.2). Claude declines between 75 and 140 of the 1,005 questions (87 to 110 by the groups): between 40% and 75% of the 60 unanswerable (52.8% on train), between 4% and 8% of the 870 answerable (5.5% by the groups: 2.8% of the 747 given their evidence, 16.7% of the 76 not given it, 29.6% of the 47 without text evidence; 7.1% on train), and between 10% and 40% of the 75 disputed. Unusable replies below 1%. About 3,237,000 input tokens by the API's free token counting (on 20 of the requests, scaled by length), 3,221 a question, and 110 to 140 output tokens a question with thinking (117 on average in the 3,345 stored responses of this model and prompt): $7.40 to $8.10 at batch prices, $7.65 estimated, within the budget of $12. The official evaluator gives the same Answer-F1 and Evidence-F1.",
+  "split": "dev",
+  "contexts": {
+    "retrieval": "2026-12-05_dev-rerank-qwen3",
+    "k": 10
+  },
+  "answerer": {
+    "method": "claude",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "prompt": "v1",
+    "max_tokens": 16000
+  },
+  "compare_with": "2026-12-16_dev-answers-top-paragraph",
+  "budget_usd": 12,
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  },
+  "confirms": "2026-12-11_answers-opus-v1-k10"
+}
