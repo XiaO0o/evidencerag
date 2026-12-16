@@ -11,8 +11,13 @@ ranking a perfect ranker would give. Only which paragraphs are among the k, and 
 the evidence stands, then differ from the retrieval experiment's own ranking.
 
 An experiment may be limited to the papers of a committed sample (evidencerag.samples).
+
+Settings are chosen on train. On dev, an answer experiment only confirms a recorded train
+experiment, unchanged, named in `confirms` (`confirmation_problems`); the test split is
+reserved for the final evaluation (docs/data_notes.md).
 """
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,8 +28,14 @@ from evidencerag.qasper_process import abstract_id
 from evidencerag.retrieval import load_corpus
 
 CONFIG_KEYS = {"description", "split", "contexts", "answerer", "bootstrap"}
-OPTIONAL_CONFIG_KEYS = {"prediction", "compare_with", "sample", "budget_usd"}
-ALLOWED_SPLITS = ("train",)
+OPTIONAL_CONFIG_KEYS = {
+    "prediction",
+    "compare_with",
+    "sample",
+    "budget_usd",
+    "confirms",
+}
+ALLOWED_SPLITS = ("train", "dev")
 CONTEXT_KEYS = {"retrieval", "k"}
 OPTIONAL_CONTEXT_KEYS = {"annotated_first"}
 
@@ -38,12 +49,22 @@ def config_problems(config: dict) -> list[str]:
         )
         return [keys]
     problems = []
-    if config["split"] not in ALLOWED_SPLITS:
+    split = config["split"]
+    if split not in ALLOWED_SPLITS:
         problems.append(
-            "answer experiments run on train only for now. Dev confirms a fixed "
-            "configuration later, once; the test split is reserved for the final "
-            "evaluation (docs/data_notes.md)."
+            "answer experiments run on train, and on dev only to confirm a train one; "
+            "the test split is reserved for the final evaluation (docs/data_notes.md)."
         )
+    elif split == "dev":
+        if not isinstance(config.get("confirms"), str):
+            problems.append(
+                "on dev, an answer experiment only confirms a recorded train answer "
+                "experiment, unchanged (docs/data_notes.md): name it in confirms"
+            )
+        if "sample" in config:
+            problems.append("a confirmation on dev answers every dev question")
+    elif "confirms" in config:
+        problems.append("confirms names the train experiment that a dev run repeats")
     contexts = config["contexts"]
     if (
         isinstance(contexts, dict)
@@ -78,6 +99,68 @@ def config_problems(config: dict) -> list[str]:
             )
     if "sample" in config and not isinstance(config["sample"], str):
         problems.append("sample must be the name of a file in experiments/samples/")
+    return problems
+
+
+def _recorded_config(experiments_dir: Path, experiment_id: str) -> dict | None:
+    path = experiments_dir / experiment_id / "config.json"
+    if not path.exists():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def confirmation_problems(config: dict, experiments_dir: Path) -> list[str]:
+    """Why a dev answer config does not repeat, unchanged, the train one it confirms.
+
+    `config` names in `confirms` a recorded answer experiment run on all of train, read
+    with the other experiments it names from `experiments_dir`. The answerer, the
+    contexts' k and `annotated_first`, and the bootstrap must be the same. The contexts
+    must come from the dev retrieval experiment that confirms the train experiment's, and
+    the paired comparison must mirror the train one: `compare_with` names the dev
+    experiment that confirms the train baseline, or nothing if there was none. An empty
+    list means nothing differs.
+    """
+    name = config["confirms"]
+    confirmed = _recorded_config(experiments_dir, name)
+    if confirmed is None or not (experiments_dir / name / "results.json").exists():
+        return [f"{name} is not a recorded experiment; confirm only a recorded run"]
+    if "answerer" not in confirmed:
+        return [f"{name} is not an answer experiment"]
+    problems = []
+    if config["split"] != "dev":
+        problems.append(f"split is {config['split']}; a confirmation runs on dev")
+    if confirmed["split"] != "train":
+        problems.append(
+            f"{name} is on {confirmed['split']}; confirm a train experiment"
+        )
+    if "sample" in confirmed:
+        problems.append(f"{name} ran on a sample of train; confirm a run on all of it")
+    for key in ("answerer", "bootstrap"):
+        if config[key] != confirmed[key]:
+            problems.append(f"{key} differs from {name}")
+    for key in ("k", "annotated_first"):
+        if config["contexts"].get(key) != confirmed["contexts"].get(key):
+            problems.append(f"contexts {key} differs from {name}")
+    retrieval = config["contexts"]["retrieval"]
+    expected = confirmed["contexts"]["retrieval"]
+    on_dev = _recorded_config(experiments_dir, retrieval) or {}
+    if on_dev.get("split") != "dev" or on_dev.get("confirms") != expected:
+        problems.append(
+            f"the contexts must come from the dev experiment that confirms {expected}, "
+            f"and {retrieval} does not"
+        )
+    baseline = confirmed.get("compare_with")
+    found = None
+    if "compare_with" in config:
+        named = _recorded_config(experiments_dir, config["compare_with"]) or {}
+        found = named.get("confirms")
+    if baseline is None and "compare_with" in config:
+        problems.append(f"{name} is compared with nothing, so this run must not be")
+    elif baseline is not None and found != baseline:
+        problems.append(
+            f"{name} is compared with {baseline}, so this run must be compared with "
+            f"the dev experiment that confirms {baseline}"
+        )
     return problems
 
 

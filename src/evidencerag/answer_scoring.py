@@ -157,33 +157,48 @@ def _share(records: list[dict], samples: int, seed: int) -> dict:
     }
 
 
-def refusals(records: list[dict], samples: int, seed: int) -> dict:
-    """Refused shares by group; disputed questions are only counted."""
+def refusals(records: list[dict], samples: int, seed: int, by_group: bool) -> dict:
+    """Refused shares by group.
+
+    With `by_group`, every group has its share with an interval: the answerable
+    questions by whether their evidence was given, and the disputed ones. Without it,
+    the shape train was recorded with: shares without intervals by context, and the
+    disputed questions only counted.
+    """
     in_group = {g: [r for r in records if r["group"] == g] for g in GROUPS}
     by_context = {}
     for name, flag in CONTEXT_GROUPS.items():
         members = [
             r for r in in_group["answerable"] if r["evidence_in_context"] is flag
         ]
+        if by_group:
+            by_context[name] = _share(members, samples, seed)
+            continue
         by_context[name] = {
             "questions": len(members),
             "refused": ev.mean([float(r["refused"]) for r in members])
             if members
             else None,
         }
+    disputed = in_group["disputed"]
     return {
         "all_questions": ev.mean([float(r["refused"]) for r in records]),
         "unanswerable": _share(in_group["unanswerable"], samples, seed),
         "answerable": _share(in_group["answerable"], samples, seed)
         | {"by_context": by_context},
-        "disputed": {"questions": len(in_group["disputed"])},
+        "disputed": _share(disputed, samples, seed)
+        if by_group
+        else {"questions": len(disputed)},
     }
 
 
-def summarise(records: list[dict], samples: int, seed: int) -> dict:
+def summarise(records: list[dict], samples: int, seed: int, *, split: str) -> dict:
     """Aggregate per-question records into the content of results.json.
 
-    Everything here is a deterministic function of the records and the seed.
+    Everything here is a deterministic function of the records, the seed and the split.
+    Train keeps the shape of the refusals it was recorded with since week 4; on dev,
+    where refusals are analysed (docs/data_notes.md), and on test, every group's
+    refused share has an interval (`refusals`).
     """
     counts, sums = ev.paper_totals(records, list(METRICS))
     resampled = ev.bootstrap_means(counts, sums, samples, seed)
@@ -210,7 +225,7 @@ def summarise(records: list[dict], samples: int, seed: int) -> dict:
             }
             for kind, values in by_type.items()
         },
-        "refusals": refusals(records, samples, seed),
+        "refusals": refusals(records, samples, seed, by_group=split != "train"),
         "answered": {
             "share": len(answered) / len(records),
             "mean_answer_words": ev.mean(

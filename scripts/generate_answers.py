@@ -32,6 +32,10 @@ If the script is stopped while it waits for a batch, the next run collects that 
 instead of sending the requests again. Requests that fail are not stored, so running
 the script again sends them again.
 
+A dev experiment, which only confirms a recorded train experiment, is refused before
+any estimate unless it repeats that experiment unchanged
+(evidencerag.answer_runs.confirmation_problems).
+
 --pilot N limits the run to N questions drawn with a fixed seed. It is used to check the
 format and measure tokens before a full run. Credentials come from `ant auth login`
 (or ANTHROPIC_API_KEY). Run from the repository root.
@@ -291,6 +295,12 @@ def main() -> None:
         sys.exit(f"{config_path} not found")
     config = json.loads(config_path.read_text(encoding="utf-8"))
     problems = runs.config_problems(config)
+    if not problems and config["split"] == "dev":
+        # Nothing is estimated or sent for a dev run that does not repeat its train
+        # experiment unchanged.
+        problems = runs.confirmation_problems(
+            config, config_path.resolve().parent.parent
+        )
     if problems:
         sys.exit(f"{config_path}: " + "\n  ".join(problems))
     parameters = dict(config["answerer"])

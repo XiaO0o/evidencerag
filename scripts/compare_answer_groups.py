@@ -53,7 +53,7 @@ def stored_run(folder: Path) -> tuple[dict, list[dict], dict | None]:
         records = [json.loads(line) for line in f]
     samples, seed = config["bootstrap"]["samples"], config["bootstrap"]["seed"]
     recomputed = {"experiment": experiment_id, "split": config["split"]}
-    recomputed |= scoring.summarise(records, samples, seed)
+    recomputed |= scoring.summarise(records, samples, seed, split=config["split"])
     generated = [r["generation"] for r in records if "generation" in r]
     if generated:
         recomputed["generation"] = claude.summarise_generation(generated)
