@@ -40,7 +40,13 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
+/* A column at least as tall as the window, where main takes the room left, so that
+   the footer stays at the window's bottom when the page is shorter. */
 body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   background: var(--page);
   color: var(--text);
@@ -203,6 +209,10 @@ body {
 /* The headline */
 
 main {
+  flex: 1 0 auto;
+  /* As wide as before: with auto margins, a flex item is otherwise as narrow as
+     its content. */
+  width: 100%;
   max-width: 980px;
   margin: 0 auto;
   padding: 0 22px 80px;
@@ -517,6 +527,7 @@ main {
 }
 
 .footer {
+  width: 100%;
   max-width: 980px;
   margin: 0 auto;
   padding: 24px 22px 40px;
