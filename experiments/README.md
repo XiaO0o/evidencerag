@@ -9,7 +9,8 @@ One folder per experiment, named `<date it was set up>_<short name>`.
 | `run.json` | `scripts/evaluate_retrieval.py`, `scripts/evaluate_answers.py` | Git commit, data checksums, start time, speed; for generated answers, the batches the responses came from |
 | `official_check.json` | `scripts/check_official_scores.py` | Optional, in an answer experiment. The official QASPER evaluator's numbers for the same predictions, next to ours, and whether they agree |
 | `comparison_by_group.json` | `scripts/compare_answer_groups.py` | Optional, in an answer experiment with `compare_with`. The paired comparison within the groups of the compared run's questions, and what each group adds to the difference |
-| `ask_check.json` | `scripts/check_ask.py` | Optional, in an answer experiment whose answerer is Claude. 20 of its questions asked through `POST /ask` with the Claude API off: whether each reply gives the recorded paragraphs, request, answer, citations and outcome, at no cost, and whether its row in the query log says what the reply said. IDs, outcomes and times only, the IDs of the log rows, and the database the papers came from |
+| `ask_check.json` | `scripts/check_ask.py` | Optional, in an answer experiment whose answerer is Claude. 20 of its questions asked through `POST /ask` with the Claude API off: whether each reply gives the recorded paragraphs, request, answer, citations and outcome, at no cost, and whether its row in the query log says what the reply said. IDs, outcomes and times only, the IDs of the log rows, the database the papers came from, and the devices and platform that ran the retriever's models. With `--device`, such as the CPU of a container, it is named for the device: `ask_check_cpu.json` |
+| `contexts_comparison.json` | `scripts/compare_contexts.py` | Optional, in the answer experiment the API serves. Retrieval from the database for the train questions of a fixed sample, by default the 291 of `samples/train-100-papers.json`, against the stored contexts: how many get the first k paragraphs in the same order, the same paragraphs in another order, or other paragraphs, each question that differs with the first rank that differs, and the retrieval times. IDs and counts only, and the devices and platform that ran the models. With `--device`, it is named for the device: `contexts_comparison_cpu.json` |
 | `db_check.json` | `scripts/check_db.py` | Optional, in the answer experiment the API serves. The database against the files it was loaded from (every paragraph and vector), and the recorded rankings of the retrieval experiments within the setting ranked again from the database. Each difference is listed with its explanation. IDs, scores and counts only |
 | `ask_live_check.json` | `scripts/check_ask.py --live --yes` | Optional and paid, in an answer experiment whose answerer is Claude. Two new questions asked twice through `POST /ask`: the first time sent to the Claude API (outcome, cited and given paragraph IDs, tokens, cost), the second answered from storage at no cost. No answers |
 | `error_analysis.json`, `error_analysis.md` | `scripts/analyse_errors.py` | Optional. Where the misses are ranked, how they differ from hits, which misses were sampled for reading |
@@ -27,11 +28,11 @@ All experiments are summarised in [docs/results.md](../docs/results.md).
 
 The responses of the Claude API are stored with their requests under `data/responses/`, and the batches sent under `data/batches/`. Both quote paper text and are not committed. Scoring reads only the stored responses, so it is free and gives the same answers every time. The API's responses to new questions are stored apart, under `data/responses-ask/`, and are not committed either.
 
-The API reads the papers and paragraph vectors of train and dev from PostgreSQL, loaded from the processed corpus and `data/embeddings/` by `scripts/load_db.py`. The experiments still read the files, and the database is checked against them (`db_check.json`). The API also logs every question it is asked in the same database, in the `queries` table, which is not committed either; the checks of the API write rows there too, and `ask_check.json` gives the IDs of its own. For the web page, the database also holds the papers' titles and the QASPER questions of train, without their answers or evidence; the annotations stay in the files.
+The API reads the papers and paragraph vectors of train and dev from PostgreSQL, loaded from the processed corpus and `data/embeddings/` by `scripts/load_db.py`. The experiments still read the files, and the database is checked against them (`db_check.json`). The API also logs every question it is asked in the same database, in the `queries` table, which is not committed either; the checks of the API write rows there too, and `ask_check.json` gives the IDs of its own. For the web page, the database also holds the papers' titles and the QASPER questions of train, without their answers or evidence; the annotations stay in the files. In Docker, the same database runs in a container, loaded from this computer's `data/` by the `load` service ([README](../README.md#docker)).
 
 ## Rules
 
-1. **Commit the code before running.** `run.json` stores the git commit; with uncommitted code changes the record points at code that is not what ran, and is marked as such. The checks and the database loads store it too.
+1. **Commit the code before running.** `run.json` stores the git commit; with uncommitted code changes the record points at code that is not what ran, and is marked as such. The checks and the database loads store it too. In a Docker image, which holds no `.git`, they store the commit the image was built from.
 2. **A recorded experiment is never overwritten.** To try something else, make a new folder with a new `config.json`.
 3. **Every number shown elsewhere comes from here.** README and notes quote `results.json`; nothing is typed in from a terminal.
 4. **Only train and dev.** The test split is used once, at the end.
@@ -114,6 +115,13 @@ Check `POST /ask` against a recorded answer experiment whose answerer is Claude,
 python scripts/check_ask.py experiments/2026-12-11_answers-opus-v1-k10
 python scripts/check_ask.py experiments/2026-12-11_answers-opus-v1-k10 --live
 python scripts/check_ask.py experiments/2026-12-11_answers-opus-v1-k10 --live --yes
+```
+
+Compare retrieval from the database with the stored contexts, for the train questions of the fixed sample (no Claude API, no query log). `--device cpu` runs the retriever's models on the CPU, against the same recorded paragraph vectors, and names the record for it; `check_ask.py` takes `--device` too. In Docker, both run in a container of the image, with the API stopped ([README](../README.md#docker)):
+
+```bash
+python scripts/compare_contexts.py experiments/2026-12-11_answers-opus-v1-k10
+python scripts/compare_contexts.py experiments/2026-12-11_answers-opus-v1-k10 --device cpu
 ```
 
 Draw misses of a recorded answer experiment for reading, and count their labels once `answer_error_labels.json` exists (stops if the stored predictions do not give the recorded results; the sample with paper text goes to `data/experiments/<id>/`, not committed):
