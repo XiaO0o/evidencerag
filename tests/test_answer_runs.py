@@ -29,13 +29,19 @@ def test_a_complete_config_has_no_problems():
     assert runs.config_problems(CONFIG | optional) == []
     first = {"retrieval": "retrieval-run", "k": 2, "annotated_first": True}
     assert runs.config_problems(CONFIG | {"contexts": first, "budget_usd": 2.5}) == []
+    on_dev = {"split": "dev", "confirms": "train-run"}
+    assert runs.config_problems(CONFIG | on_dev | {"compare_with": "dev-floor"}) == []
 
 
 @pytest.mark.parametrize(
     "changes",
     [
-        {"split": "dev"},
+        {"split": "dev"},  # without confirms
+        {"split": "dev", "confirms": 3},
+        {"split": "dev", "confirms": "train-run", "sample": "train-100-papers"},
         {"split": "test"},
+        {"split": "test", "confirms": "train-run"},
+        {"confirms": "train-run"},  # on train
         {"contexts": {"retrieval": "retrieval-run"}},
         {"contexts": {"retrieval": "retrieval-run", "k": 0}},
         {"contexts": {"retrieval": "retrieval-run", "k": True}},
@@ -260,3 +266,146 @@ def test_load_inputs_refuses_a_sample_of_another_split(tmp_path, monkeypatch):
 def test_load_inputs_needs_the_processed_split(tmp_path):
     with pytest.raises(FileNotFoundError):
         runs.load_inputs(CONFIG, tmp_path)
+
+
+# A dev answer experiment only confirms a train one: the folders of the experiments it
+# names, as read by confirmation_problems.
+SETTING = {
+    "description": "The setting chosen on train.",
+    "split": "train",
+    "contexts": {"retrieval": "rerank-train", "k": 10},
+    "answerer": {"method": "claude", "model": "m", "effort": "medium", "prompt": "v1"},
+    "bootstrap": {"samples": 1000, "seed": 0},
+    "compare_with": "floor-train",
+}
+FLOOR = SETTING | {
+    "description": "The first paragraph, on train.",
+    "contexts": {"retrieval": "rerank-train", "k": 5},
+    "answerer": {"method": "top_paragraph"},
+}
+FLOOR.pop("compare_with")
+
+
+def write_experiment(folder, experiment_id, config, recorded=True):
+    path = folder / experiment_id
+    path.mkdir()
+    (path / "config.json").write_text(json.dumps(config), encoding="utf-8")
+    if recorded:
+        (path / "results.json").write_text("{}", encoding="utf-8")
+
+
+@pytest.fixture
+def experiments(tmp_path):
+    write_experiment(tmp_path, "setting-train", SETTING)
+    write_experiment(tmp_path, "floor-train", FLOOR)
+    retrieval = {"retriever": {"method": "bm25"}, "ks": [5]}
+    write_experiment(tmp_path, "rerank-train", {"split": "train"} | retrieval)
+    on_dev = {"split": "dev", "confirms": "rerank-train"}
+    write_experiment(tmp_path, "rerank-dev", on_dev | retrieval)
+    floor_on_dev = FLOOR | {"split": "dev", "confirms": "floor-train"}
+    floor_on_dev["contexts"] = {"retrieval": "rerank-dev", "k": 5}
+    write_experiment(tmp_path, "floor-dev", floor_on_dev)
+    return tmp_path
+
+
+def confirmation(**changes):
+    """The dev config that confirms setting-train, with `changes` applied."""
+    return (
+        SETTING
+        | {
+            "split": "dev",
+            "confirms": "setting-train",
+            "contexts": {"retrieval": "rerank-dev", "k": 10},
+            "compare_with": "floor-dev",
+            "budget_usd": 12,
+        }
+        | changes
+    )
+
+
+def test_an_unchanged_confirmation_has_no_problems(experiments):
+    assert runs.config_problems(confirmation()) == []
+    assert runs.confirmation_problems(confirmation(), experiments) == []
+    floor = json.loads((experiments / "floor-dev" / "config.json").read_text())
+    assert runs.confirmation_problems(floor, experiments) == []
+
+
+@pytest.mark.parametrize(
+    ("changes", "problem"),
+    [
+        (
+            {"answerer": SETTING["answerer"] | {"effort": "high"}},
+            "answerer differs from setting-train",
+        ),
+        (
+            {"bootstrap": {"samples": 1000, "seed": 1}},
+            "bootstrap differs from setting-train",
+        ),
+        (
+            {"contexts": {"retrieval": "rerank-dev", "k": 5}},
+            "contexts k differs from setting-train",
+        ),
+        (
+            {"contexts": {"retrieval": "rerank-dev", "k": 10, "annotated_first": True}},
+            "contexts annotated_first differs from setting-train",
+        ),
+        (
+            {"contexts": {"retrieval": "rerank-train", "k": 10}},
+            (
+                "the contexts must come from the dev experiment that confirms "
+                "rerank-train, and rerank-train does not"
+            ),
+        ),
+        (
+            {"compare_with": "floor-train"},
+            (
+                "setting-train is compared with floor-train, so this run must be "
+                "compared with the dev experiment that confirms floor-train"
+            ),
+        ),
+        (
+            {"split": "train"},
+            "split is train; a confirmation runs on dev",
+        ),
+    ],
+)
+def test_a_confirmation_that_differs_is_refused(experiments, changes, problem):
+    assert runs.confirmation_problems(confirmation(**changes), experiments) == [problem]
+
+
+def test_the_comparison_mirrors_the_train_one(experiments):
+    config = confirmation()
+    del config["compare_with"]
+    mirror = (
+        "setting-train is compared with floor-train, so this run must be compared "
+        "with the dev experiment that confirms floor-train"
+    )
+    assert runs.confirmation_problems(config, experiments) == [mirror]
+    floor = FLOOR | {"split": "dev", "confirms": "floor-train"}
+    floor["contexts"] = {"retrieval": "rerank-dev", "k": 5}
+    assert runs.confirmation_problems(
+        floor | {"compare_with": "floor-dev"}, experiments
+    ) == ["floor-train is compared with nothing, so this run must not be"]
+
+
+def test_only_a_recorded_answer_run_on_all_of_train_is_confirmed(experiments):
+    write_experiment(experiments, "not-recorded", SETTING, recorded=False)
+    write_experiment(experiments, "on-dev", SETTING | {"split": "dev"})
+    write_experiment(experiments, "on-a-sample", SETTING | {"sample": "s"})
+    found = {
+        name: runs.confirmation_problems(confirmation(confirms=name), experiments)
+        for name in ("not-recorded", "missing", "rerank-train", "on-dev", "on-a-sample")
+    }
+    assert found == {
+        "not-recorded": [
+            "not-recorded is not a recorded experiment; confirm only a recorded run"
+        ],
+        "missing": [
+            "missing is not a recorded experiment; confirm only a recorded run"
+        ],
+        "rerank-train": ["rerank-train is not an answer experiment"],
+        "on-dev": ["on-dev is on dev; confirm a train experiment"],
+        "on-a-sample": [
+            "on-a-sample ran on a sample of train; confirm a run on all of it"
+        ],
+    }

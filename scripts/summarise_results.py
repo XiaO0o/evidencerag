@@ -387,6 +387,21 @@ def refused_share(group: dict) -> str:
     return f"{with_interval(group['refused'])} ({group['questions']:,})"
 
 
+def refused_cell(group: dict) -> str:
+    """A group's refused share, with its interval where it was recorded with one."""
+    if isinstance(group["refused"], float):
+        return f"{pct(group['refused'])} ({group['questions']:,})"
+    return refused_share(group)
+
+
+def outcome_cell(comparison: dict) -> str:
+    """The outcome of a paired comparison on dev, Answer-F1 / Evidence-F1."""
+    outcome = comparison.get("outcome_on_dev")
+    if outcome is None:
+        return ""
+    return f"{outcome['answer_f1']} / {outcome['evidence_f1']}"
+
+
 def render_answers(experiments: list[dict], link_prefix: str) -> list[str]:
     out = [
         "## Answers",
@@ -434,7 +449,7 @@ def render_answers(experiments: list[dict], link_prefix: str) -> list[str]:
         out += [
             "### Paired comparisons of answers",
             "",
-            "Differences in percentage points on the same questions, with 95% intervals from resampling the same papers for both runs. Higher and lower count the questions whose Answer-F1 changed.",
+            "Differences in percentage points on the same questions, with 95% intervals from resampling the same papers for both runs. Higher and lower count the questions whose Answer-F1 changed. A dev experiment repeats a train experiment unchanged (`confirms` in its config), and is compared with the dev experiment that repeats the train one's baseline. Its outcome on dev follows the rule of the retrieval runs, for each metric: confirmed when the interval lies above zero, reversed when it lies below, not resolved when it includes zero. Most dev questions have two or three annotators and the best one counts, so compare runs within a split, not the splits with each other.",
             "",
         ]
         rows = []
@@ -448,6 +463,7 @@ def render_answers(experiments: list[dict], link_prefix: str) -> list[str]:
                     difference(c["metrics"]["evidence_f1"]),
                     f"{c['answer_f1_changes']['higher']:,}",
                     f"{c['answer_f1_changes']['lower']:,}",
+                    outcome_cell(c),
                 ]
             )
         out += table(
@@ -458,6 +474,7 @@ def render_answers(experiments: list[dict], link_prefix: str) -> list[str]:
                 "Evidence-F1 difference",
                 "Higher",
                 "Lower",
+                "Outcome on dev (Answer-F1 / Evidence-F1)",
             ],
             rows,
         )
@@ -508,27 +525,30 @@ def render_answers(experiments: list[dict], link_prefix: str) -> list[str]:
     out += [
         "### Refusals",
         "",
-        "Shares refused in the groups fixed in [data_notes.md](data_notes.md): unanswerable if every annotator said so, answerable if none did. Disputed questions are counted and left out. Answerable questions are also split by whether an annotated evidence paragraph was among those given to the answerer. Question counts in parentheses.",
+        "Shares refused in the groups fixed in [data_notes.md](data_notes.md): unanswerable if every annotator said so, answerable if none did, disputed otherwise. Answerable questions are also split by whether an annotated evidence paragraph was among those given to the answerer. Train experiments count the disputed questions and leave them out, and give the shares by context without intervals; dev experiments, where refusals are analysed, give every group's share with its 95% interval. Question counts in parentheses.",
         "",
     ]
     rows = []
     for e in experiments:
         refusals = e["results"]["refusals"]
         by_context = refusals["answerable"]["by_context"]
+        disputed = refusals["disputed"]
         rows.append(
             [
                 e["id"],
                 refused_share(refusals["unanswerable"]),
                 refused_share(refusals["answerable"]),
                 *[
-                    f"{pct(by_context[name]['refused'])} ({by_context[name]['questions']:,})"
+                    refused_cell(by_context[name])
                     for name in (
                         "evidence_in_context",
                         "evidence_not_in_context",
                         "no_text_evidence",
                     )
                 ],
-                f"{refusals['disputed']['questions']:,}",
+                refused_share(disputed)
+                if "refused" in disputed
+                else f"left out ({disputed['questions']:,})",
             ]
         )
     out += table(
@@ -539,7 +559,7 @@ def render_answers(experiments: list[dict], link_prefix: str) -> list[str]:
             "Answerable, evidence given",
             "Answerable, evidence not given",
             "Answerable, no text evidence",
-            "Disputed (left out)",
+            "Disputed",
         ],
         rows,
     )

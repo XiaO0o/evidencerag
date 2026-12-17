@@ -273,19 +273,27 @@ def meets_keep_rule(metrics: dict) -> bool:
     return hit_low > 0 and recall_high >= 0
 
 
-def step_outcome(metrics: dict) -> str:
-    """How one step of the train ranking reads on dev, by the rule fixed before the runs.
+def interval_outcome(ci95: list[float]) -> str:
+    """How a paired difference found on train reads on dev, from its 95% interval.
 
-    Decided 2026-12-05 (docs/retrieval_notes.md): confirmed when the 95% interval of the
-    Hit@5 difference lies above zero, reversed when it lies below zero, and not
-    resolved when it includes zero.
+    Confirmed when the interval lies above zero, reversed when it lies below zero, and
+    not resolved when it includes zero.
     """
-    low, high = metrics[f"hit@{PRIMARY_K}"]["ci95"]
+    low, high = ci95
     if low > 0:
         return "confirmed"
     if high < 0:
         return "reversed"
     return "not resolved"
+
+
+def step_outcome(metrics: dict) -> str:
+    """How one step of the train ranking reads on dev, by the rule fixed before the runs.
+
+    Decided 2026-12-05 (docs/retrieval_notes.md): the outcome of the Hit@5 difference
+    (`interval_outcome`).
+    """
+    return interval_outcome(metrics[f"hit@{PRIMARY_K}"]["ci95"])
 
 
 def confirmation_problems(

@@ -53,7 +53,7 @@ def stored_run(folder: Path) -> tuple[dict, list[dict], dict | None]:
         records = [json.loads(line) for line in f]
     samples, seed = config["bootstrap"]["samples"], config["bootstrap"]["seed"]
     recomputed = {"experiment": experiment_id, "split": config["split"]}
-    recomputed |= scoring.summarise(records, samples, seed)
+    recomputed |= scoring.summarise(records, samples, seed, split=config["split"])
     generated = [r["generation"] for r in records if "generation" in r]
     if generated:
         recomputed["generation"] = claude.summarise_generation(generated)
@@ -85,7 +85,9 @@ def main() -> None:
         sys.exit(f"{baseline_id} did not answer every question of this run")
     paired = [by_question[r["question_id"]] for r in records]
     samples, seed = config["bootstrap"]["samples"], config["bootstrap"]["seed"]
-    overall = {"with": baseline_id} | scoring.compare(records, paired, samples, seed)
+    overall = {"with": baseline_id} | scoring.recorded_comparison(
+        records, paired, samples, seed, split=config["split"]
+    )
     found = ev.differences(comparison, overall)
     if found:
         sys.exit(

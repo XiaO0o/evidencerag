@@ -232,7 +232,7 @@ RECORDS = [
 
 
 def test_summarise():
-    result = sc.summarise(RECORDS, samples=50, seed=0)
+    result = sc.summarise(RECORDS, samples=50, seed=0, split="train")
     assert result["questions"] == {
         "total": 4,
         "answerable": 2,
@@ -259,7 +259,7 @@ def test_summarise():
 
 
 def test_refusals_by_group():
-    refusals = sc.summarise(RECORDS, samples=50, seed=0)["refusals"]
+    refusals = sc.summarise(RECORDS, samples=50, seed=0, split="train")["refusals"]
     assert refusals["all_questions"] == 0.5
     assert refusals["unanswerable"]["questions"] == 1
     assert refusals["unanswerable"]["refused"]["value"] == 1.0
@@ -273,14 +273,34 @@ def test_refusals_by_group():
     assert refusals["disputed"] == {"questions": 1}
 
 
+def test_on_dev_every_refusal_group_has_a_share_with_an_interval():
+    on_train = sc.summarise(RECORDS, samples=50, seed=0, split="train")["refusals"]
+    on_dev = sc.summarise(RECORDS, samples=50, seed=0, split="dev")["refusals"]
+    for group in ("all_questions", "unanswerable"):
+        assert on_dev[group] == on_train[group]
+    by_context = on_dev["answerable"]["by_context"]
+    assert by_context["evidence_in_context"]["refused"]["value"] == 0.0
+    assert by_context["evidence_not_in_context"]["refused"]["value"] == 1.0
+    assert by_context["no_text_evidence"] == {"questions": 0, "refused": None}
+    assert on_dev["disputed"]["questions"] == 1
+    assert on_dev["disputed"]["refused"]["value"] == 0.0
+    for group in (by_context["evidence_in_context"], on_dev["disputed"]):
+        low, high = group["refused"]["ci95"]
+        assert low <= group["refused"]["value"] <= high
+    test = sc.summarise(RECORDS, samples=50, seed=0, split="test")["refusals"]
+    assert test == on_dev
+
+
 def test_an_empty_group_has_no_share():
     answered = [r for r in RECORDS if r["group"] != "unanswerable"]
-    refusals = sc.summarise(answered, samples=20, seed=0)["refusals"]
+    refusals = sc.summarise(answered, samples=20, seed=0, split="train")["refusals"]
     assert refusals["unanswerable"] == {"questions": 0, "refused": None}
 
 
 def test_summarise_is_repeatable():
-    assert sc.summarise(RECORDS, 50, 0) == sc.summarise(RECORDS, 50, 0)
+    for split in ("train", "dev"):
+        first = sc.summarise(RECORDS, 50, 0, split=split)
+        assert first == sc.summarise(RECORDS, 50, 0, split=split)
 
 
 def test_compare_pairs_the_same_questions():
@@ -305,6 +325,27 @@ def test_compare_pairs_the_same_questions():
 def test_compare_refuses_different_questions():
     with pytest.raises(ValueError):
         sc.compare(RECORDS, RECORDS[::-1], samples=10, seed=0)
+
+
+def test_the_recorded_comparison_adds_an_outcome_on_dev_only():
+    shifted = [
+        r
+        | {
+            "scores": {
+                "answer_f1": r["scores"]["answer_f1"] + 0.1,
+                "evidence_f1": r["scores"]["evidence_f1"] - 0.1,
+            }
+        }
+        for r in RECORDS
+    ]
+    on_train = sc.recorded_comparison(shifted, RECORDS, 50, 0, split="train")
+    assert on_train == sc.compare(shifted, RECORDS, samples=50, seed=0)
+    on_dev = sc.recorded_comparison(shifted, RECORDS, 50, 0, split="dev")
+    assert on_dev.pop("outcome_on_dev") == {
+        "answer_f1": "confirmed",
+        "evidence_f1": "reversed",
+    }
+    assert on_dev == on_train
 
 
 def test_question_group_given():

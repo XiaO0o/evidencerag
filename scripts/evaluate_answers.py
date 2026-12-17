@@ -27,9 +27,12 @@ stored predictions are scored again and must reproduce its record. The two are t
 paired on this experiment's questions, and results.json also holds the paired
 difference. A config may also hold a `prediction`, written before the run.
 
-Only train for now. Dev will confirm a fixed configuration once, and the test split is
-reserved for the final evaluation (docs/data_notes.md). A recorded experiment is not
-overwritten. Run from the repository root.
+Settings are chosen on train. On dev, an experiment only confirms a recorded train
+experiment, named in `confirms`, and is refused unless it repeats it unchanged
+(evidencerag.answer_runs.confirmation_problems). Its results then also hold the outcome
+of the paired comparison on dev, and every group's refused share with an interval. The
+test split is reserved for the final evaluation (docs/data_notes.md). A recorded
+experiment is not overwritten. Run from the repository root.
 """
 
 import argparse
@@ -61,6 +64,8 @@ TYPE_NAMES = {
 def read_config(path: Path) -> dict:
     config = json.loads(path.read_text(encoding="utf-8"))
     problems = runs.config_problems(config)
+    if not problems and config["split"] == "dev":
+        problems = runs.confirmation_problems(config, path.resolve().parent.parent)
     if problems:
         sys.exit(f"{path}: " + "\n  ".join(problems))
     return config
@@ -183,7 +188,7 @@ def compare_with_baseline(
         baseline = rescore([json.loads(line) for line in f], units, references)
     samples, seed = config["bootstrap"]["samples"], config["bootstrap"]["seed"]
     recomputed = {"experiment": baseline_id, "split": config["split"]}
-    recomputed |= scoring.summarise(baseline, samples, seed)
+    recomputed |= scoring.summarise(baseline, samples, seed, split=config["split"])
     generated = [r["generation"] for r in baseline if "generation" in r]
     if generated:
         recomputed["generation"] = claude.summarise_generation(generated)
@@ -199,7 +204,9 @@ def compare_with_baseline(
     if any(record["question_id"] not in by_question for record in records):
         sys.exit(f"{baseline_id} did not answer every question of this run")
     paired = [by_question[record["question_id"]] for record in records]
-    return {"with": baseline_id} | scoring.compare(records, paired, samples, seed)
+    return {"with": baseline_id} | scoring.recorded_comparison(
+        records, paired, samples, seed, split=config["split"]
+    )
 
 
 def percent(value: float | None) -> str:
@@ -230,11 +237,17 @@ def headline(results: dict) -> str:
         share = group["refused"]
         return percent(None if share is None else share["value"])
 
+    disputed = refusals["disputed"]
     lines.append(
         f"  refused {refused(refusals['unanswerable'])} of "
         f"{refusals['unanswerable']['questions']:,} unanswerable and "
         f"{refused(refusals['answerable'])} of {refusals['answerable']['questions']:,} "
-        f"answerable questions; {refusals['disputed']['questions']:,} disputed left out"
+        "answerable questions; "
+        + (
+            f"{refused(disputed)} of {disputed['questions']:,} disputed"
+            if "refused" in disputed
+            else f"{disputed['questions']:,} disputed left out"
+        )
     )
     lines.append(
         f"  scored {results['questions']['total']:,} questions "
@@ -272,6 +285,12 @@ def headline(results: dict) -> str:
             f"    Answer-F1 higher on {changes['higher']:,} questions, "
             f"lower on {changes['lower']:,}"
         )
+        outcome = comparison.get("outcome_on_dev")
+        if outcome:
+            lines.append(
+                f"    outcome on dev: Answer-F1 {outcome['answer_f1']}, "
+                f"Evidence-F1 {outcome['evidence_f1']}"
+            )
     return "\n".join(lines)
 
 
@@ -309,6 +328,11 @@ def main() -> None:
     if not config_path.exists():
         sys.exit(f"{config_path} not found")
     config = read_config(config_path)
+    if "confirms" in config:
+        print(
+            f"Confirms {config['confirms']}: same answerer, contexts and bootstrap "
+            "settings, and the same paired comparison."
+        )
     if args.verify and not results_path.exists():
         sys.exit(f"{results_path} not found: nothing to verify against")
     if not args.verify and results_path.exists():
@@ -350,7 +374,7 @@ def main() -> None:
     records = answer_all(inputs, answerer, references)
     samples, seed = config["bootstrap"]["samples"], config["bootstrap"]["seed"]
     results = {"experiment": experiment_id, "split": split}
-    results |= scoring.summarise(records, samples, seed)
+    results |= scoring.summarise(records, samples, seed, split=split)
     generated = [r["generation"] for r in records if "generation" in r]
     if generated:
         results["generation"] = claude.summarise_generation(generated)

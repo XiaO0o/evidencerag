@@ -4,7 +4,7 @@ Question answering over English scientific papers, with citations that can be ch
 
 **Goal.** A user picks one paper from a fixed corpus and asks a question about it. The system retrieves the relevant paragraphs from that paper, generates an answer grounded in them, cites the paragraphs it used, and says so when the evidence is insufficient. Retrieval and answers are evaluated against the human annotations in [QASPER](https://arxiv.org/abs/2105.03011).
 
-> **Status: work in progress, week 6 of 8.** Only the rows marked *Implemented* below exist in this repository. The results so far are retrieval results on the training and dev splits, and answers on the training split: Claude Opus 5.5 with citations and refusals, and two floors that need no model. A local API, `POST /ask`, answers with the chosen setting, reading the papers and their paragraph vectors from PostgreSQL with pgvector, and logs every question there. A web page on the same server asks it about one paper. `docker compose up` starts the database, the API and the page in containers, offline by default. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
+> **Status: work in progress, week 7 of 8.** Only the rows marked *Implemented* below exist in this repository. The results so far are retrieval and answer results on the training and dev splits. Answers come from Claude Opus 5.5 with citations and refusals, compared with two floors that need no model; the setting chosen on train was confirmed once on dev. A local API, `POST /ask`, answers with the chosen setting, reading the papers and their paragraph vectors from PostgreSQL with pgvector, and logs every question there. A web page on the same server asks it about one paper. `docker compose up` starts the database, the API and the page in containers, offline by default. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
 
 ## Status
 
@@ -29,6 +29,7 @@ Question answering over English scientific papers, with citations that can be ch
 | Query log in PostgreSQL: a row for every question, with its status, outcome, cost and times; errors with a JSON reason, a 503 while the database does not answer, and `GET /health`; checked against the replies and through a database outage | Implemented | Week 5 |
 | Web page: find a paper by title or ID, ask about it or pick one of its QASPER questions, and read the answer with the paragraphs it cites; light or dark, in English or French; walked through in a browser on the real server | Implemented | Week 6 |
 | Docker: `docker compose up` starts PostgreSQL, loads it and serves the API and the page on this computer, offline by default, with the models on the CPU; checked in a container against the recorded answers and the stored contexts | Implemented | Week 6 |
+| Answer setting confirmed once on dev, unchanged, with both floors; each dev run checked to repeat its train configuration | Implemented | Week 7 |
 | Held-out evaluation, manual citation review, error analysis | Planned | Week 7 |
 
 Not planned for the first version: arbitrary PDF upload, OCR, cross-paper synthesis, multi-agent workflows, model fine-tuning.
@@ -61,31 +62,32 @@ Methods were compared and chosen on the training split, then run once on dev, un
 
 ### Answers
 
-Claude Opus 5.5 answers from the first ten paragraphs of the reranked retrieval, with the paper's abstract as background. It cites the paragraphs its answer rests on, or declines when none of them states what is needed. Two answerers that need no model show what the metrics give for nothing. All three were run on all 2,593 training questions, unanswerable ones included:
+Claude Opus 5.5 answers from the first ten paragraphs of the reranked retrieval, with the paper's abstract as background. It cites the paragraphs its answer rests on, or declines when none of them states what is needed. Two answerers that need no model show what the metrics give for nothing. All three were run on all 2,593 training questions, unanswerable ones included, where the setting was chosen; then once on the 1,005 dev questions, unchanged:
 
-| Answerer | Answer-F1 | Evidence-F1 | Declined |
-| --- | --- | --- | --- |
-| Claude Opus 5.5: answers from ten paragraphs and cites them, or declines | 50.7% [49.2, 52.2] | 52.5% [50.9, 54.2] | 11.9% |
-| Declines every question | 10.7% [9.5, 12.1] | 19.5% [17.7, 21.2] | 100% |
-| Answers with the first paragraph of the reranked retrieval, and cites it | 8.9% [8.4, 9.5] | 23.3% [21.8, 25.0] | 0.1% |
+| Answerer | Answer-F1, train | Answer-F1, dev | Evidence-F1, train | Evidence-F1, dev | Declined, train | Declined, dev |
+| --- | --- | --- | --- | --- | --- | --- |
+| Claude Opus 5.5: answers from ten paragraphs and cites them, or declines | 50.7% [49.2, 52.2] | 54.0% [51.5, 56.5] | 52.5% [50.9, 54.2] | 59.8% [57.1, 62.7] | 11.9% | 11.1% |
+| Declines every question | 10.7% [9.5, 12.1] | 13.5% [11.4, 15.7] | 19.5% [17.7, 21.2] | 24.0% [20.9, 27.1] | 100% | 100% |
+| Answers with the first paragraph of the reranked retrieval, and cites it | 8.9% [8.4, 9.5] | 10.8% [10.0, 11.7] | 23.3% [21.8, 25.0] | 28.7% [25.8, 31.9] | 0.1% | 0% |
 
 - **Answer-F1** is the official QASPER token F1 between answer and reference after normalisation. **Evidence-F1** is the F1 between the cited and the annotated evidence paragraphs. Both take the best annotator. On every run, our scoring gives the same numbers as the official evaluator, by answer type too.
 - **Neither metric starts at zero.** Declining scores Answer-F1 where an annotator said unanswerable, and citing nothing scores Evidence-F1 where an annotator gave no text evidence. A whole paragraph is a poor answer even when it holds the answer: at 82.7 words on average, it scores less Answer-F1 than declining.
-- **Claude against the first paragraph**, on the same questions: 41.8 points more Answer-F1 [+40.2, +43.5] and 29.2 points more Evidence-F1 [+27.3, +31.0].
-- **Refusals follow the evidence.** Claude declines:
-  - 2.9% of the answerable questions whose evidence it was given;
-  - 16.7% of those whose evidence was not among the ten paragraphs;
-  - 52.8% [46.9, 59.0] of the 271 unanswerable ones.
+- **Do not compare the train and dev columns with each other.** Most dev questions have two or more annotators, most train questions one, and the best annotator counts, so every answerer scores higher on dev, the floors included. Compare the rows within a column.
+- **Claude against the first paragraph**, on the same questions: 41.8 points more Answer-F1 [+40.2, +43.5] and 29.2 points more Evidence-F1 [+27.3, +31.0] on train. On dev, 43.2 [+40.6, +45.8] and 31.1 [+28.2, +34.1]: both confirmed by the rule of the retrieval runs, since both intervals lie above zero. Every prediction written before the dev runs held.
+- **Refusals follow the evidence**, on both splits. Claude declines:
+  - 2.9% of the answerable questions whose evidence it was given (dev: 3.9% [2.6, 5.3]);
+  - 16.7% of those whose evidence was not among the ten paragraphs (dev: 15.8% [8.5, 24.0]);
+  - 52.8% [46.9, 59.0] of the 271 unanswerable ones (dev: 61.7% [48.4, 74.5] of 60).
 
-  So it still answers almost half of the unanswerable questions, each of which was judged by one annotator.
-- **By answer type**, Answer-F1 is 81.7% on yes/no questions, 50.9% on extractive ones and 29.1% on abstractive ones. Answer-F1 counts shared words, so a right answer in other words scores low. In a reading of 30 misses of the first Claude run, that was the largest category; those labels were made by an AI assistant and are not yet reviewed by the author.
+  So it still answers almost half of the unanswerable training questions, each of which was judged by one annotator.
+- **By answer type**, Answer-F1 is 81.7% on yes/no questions, 50.9% on extractive ones and 29.1% on abstractive ones (dev: 83.1%, 54.1% and 35.3%). Answer-F1 counts shared words, so a right answer in other words scores low. In a reading of 30 misses of the first Claude run, that was the largest category; those labels were made by an AI assistant and are not yet reviewed by the author.
 - **How the setting was chosen.** Settings were compared on a fixed sample of 100 training papers (291 questions), each run with its prediction committed before it:
   - Ten paragraphs instead of five add 4.8 points of Answer-F1 [+2.1, +7.6], mostly through fewer refusals. The same requests sent twice scored within 0.2 points of each other.
   - Sonnet 5.5 and Haiku 5.5 score 7.6 [−10.4, −5.0] and 9.4 [−12.8, −6.1] points less Answer-F1 than Opus 5.5, mostly on yes/no questions. Opus was kept by a rule fixed before those runs.
   - A perfect ranking of the ten paragraphs, with every annotated evidence paragraph first, would add 3.3 points of Answer-F1 [+1.5, +5.2] and 6.9 of Evidence-F1 [+4.2, +10.0]. Most of the missing points therefore lie beyond retrieval.
-- **Cost.** The run on all of train cost $19.64 at batch prices, about $0.0076 a question. Responses are stored, so scoring, re-checking and the official evaluator cost nothing.
-- These are training-split numbers, the split where every setting was chosen. Dev confirms the setting once, and the held-out test split gives the final figures.
-- Records: [`experiments/2026-12-11_answers-opus-v1-k10`](experiments/2026-12-11_answers-opus-v1-k10/), [`experiments/2026-12-05_answers-refuse`](experiments/2026-12-05_answers-refuse/), [`experiments/2026-12-05_answers-top-paragraph`](experiments/2026-12-05_answers-top-paragraph/), and one `experiments/2026-12-*_answers-*-sample` folder for each run on the sample. All tables: [docs/results.md](docs/results.md). Discussion: [docs/answer_notes.md](docs/answer_notes.md).
+- **Cost.** The run on all of train cost $19.64 at batch prices, about $0.0076 a question, and the dev run $7.62, at the same rate. Responses are stored, so scoring, re-checking and the official evaluator cost nothing.
+- Every setting was chosen on train. Dev influenced no choice and confirmed the setting once; the held-out test split gives the final figures.
+- Records: [`experiments/2026-12-11_answers-opus-v1-k10`](experiments/2026-12-11_answers-opus-v1-k10/), [`experiments/2026-12-05_answers-refuse`](experiments/2026-12-05_answers-refuse/), [`experiments/2026-12-05_answers-top-paragraph`](experiments/2026-12-05_answers-top-paragraph/), one `experiments/2026-12-*_answers-*-sample` folder for each run on the sample, and one `experiments/2026-12-16_dev-answers-*` folder for each dev run. All tables: [docs/results.md](docs/results.md). Discussion: [docs/answer_notes.md](docs/answer_notes.md), with the dev runs in [their own section](docs/answer_notes.md#confirmation-on-dev-planned-2026-12-16-before-the-runs).
 
 ## Development setup
 

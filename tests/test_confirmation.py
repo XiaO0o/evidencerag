@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from evidencerag import answer_runs as runs
 from evidencerag import evaluation as ev
 
 EXPERIMENTS = Path(__file__).resolve().parents[1] / "experiments"
@@ -27,6 +28,7 @@ def difference(low, high):
 )
 def test_step_outcome(low, high, outcome):
     assert ev.step_outcome(difference(low, high)) == outcome
+    assert ev.interval_outcome([low, high]) == outcome
 
 
 def train_config(compare_with=None):
@@ -108,12 +110,36 @@ def recorded(experiment_id):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def test_recorded_dev_experiments_repeat_their_train_experiments():
-    dev = [
+def dev_experiments(kind: str) -> list[str]:
+    """The committed dev experiments whose config has `kind`: retriever or answerer."""
+    return [
         path.parent.name
         for path in sorted(EXPERIMENTS.glob("*/config.json"))
         if recorded(path.parent.name)["split"] == "dev"
+        and kind in recorded(path.parent.name)
     ]
+
+
+def test_recorded_dev_answer_experiments_repeat_their_train_experiments():
+    for experiment_id in dev_experiments("answerer"):
+        problems = runs.confirmation_problems(recorded(experiment_id), EXPERIMENTS)
+        assert problems == [], experiment_id
+
+
+def test_recorded_dev_answer_comparisons_state_the_outcome_of_their_intervals():
+    for experiment_id in dev_experiments("answerer"):
+        path = EXPERIMENTS / experiment_id / "results.json"
+        if "compare_with" not in recorded(experiment_id) or not path.exists():
+            continue
+        comparison = json.loads(path.read_text(encoding="utf-8"))["comparison"]
+        assert comparison["outcome_on_dev"] == {
+            name: ev.interval_outcome(metric["ci95"])
+            for name, metric in comparison["metrics"].items()
+        }, experiment_id
+
+
+def test_recorded_dev_experiments_repeat_their_train_experiments():
+    dev = dev_experiments("retriever")
     assert dev, "the dev confirmation has no experiments"
     for experiment_id in dev:
         config = recorded(experiment_id)
