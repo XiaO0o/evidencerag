@@ -4,7 +4,7 @@ Question answering over English scientific papers, with citations that can be ch
 
 **Goal.** A user picks one paper from a fixed corpus and asks a question about it. The system retrieves the relevant paragraphs from that paper, generates an answer grounded in them, cites the paragraphs it used, and says so when the evidence is insufficient. Retrieval and answers are evaluated against the human annotations in [QASPER](https://arxiv.org/abs/2105.03011).
 
-> **Status: work in progress, week 7 of 8.** Only the rows marked *Implemented* below exist in this repository. The results so far are retrieval and answer results on the training and dev splits. Answers come from Claude Opus 5.5 with citations and refusals, compared with two floors that need no model; the setting chosen on train was confirmed once on dev. A local API, `POST /ask`, answers with the chosen setting, reading the papers and their paragraph vectors from PostgreSQL with pgvector, and logs every question there. A web page on the same server asks it about one paper. `docker compose up` starts the database, the API and the page in containers, offline by default. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
+> **Status: work in progress, week 7 of 8.** Only the rows marked *Implemented* below exist in this repository. The results so far are retrieval and answer results on the training and dev splits. Answers come from Claude Opus 5.5 with citations and refusals, compared with two floors that need no model; the setting chosen on train was confirmed once on dev, and a second prompt was tried and not adopted. A local API, `POST /ask`, answers with the chosen setting, reading the papers and their paragraph vectors from PostgreSQL with pgvector, and logs every question there. A web page on the same server asks it about one paper. `docker compose up` starts the database, the API and the page in containers, offline by default. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
 
 ## Status
 
@@ -30,6 +30,7 @@ Question answering over English scientific papers, with citations that can be ch
 | Web page: find a paper by title or ID, ask about it or pick one of its QASPER questions, and read the answer with the paragraphs it cites; light or dark, in English or French; walked through in a browser on the real server | Implemented | Week 6 |
 | Docker: `docker compose up` starts PostgreSQL, loads it and serves the API and the page on this computer, offline by default, with the models on the CPU; checked in a container against the recorded answers and the stored contexts | Implemented | Week 6 |
 | Answer setting confirmed once on dev, unchanged, with both floors; each dev run checked to repeat its train configuration | Implemented | Week 7 |
+| A second prompt, written from a reading of 30 train misses, run on all of train and once on dev, and judged by rules fixed before the runs: not adopted, as its Evidence-F1 fell on dev | Implemented | Week 7 |
 | Held-out evaluation, manual citation review, error analysis | Planned | Week 7 |
 
 Not planned for the first version: arbitrary PDF upload, OCR, cross-paper synthesis, multi-agent workflows, model fine-tuning.
@@ -62,11 +63,12 @@ Methods were compared and chosen on the training split, then run once on dev, un
 
 ### Answers
 
-Claude Opus 5.5 answers from the first ten paragraphs of the reranked retrieval, with the paper's abstract as background. It cites the paragraphs its answer rests on, or declines when none of them states what is needed. Two answerers that need no model show what the metrics give for nothing. All three were run on all 2,593 training questions, unanswerable ones included, where the setting was chosen; then once on the 1,005 dev questions, unchanged:
+Claude Opus 5.5 answers from the first ten paragraphs of the reranked retrieval, with the paper's abstract as background. It cites the paragraphs its answer rests on, or declines when none of them states what is needed. Two answerers that need no model show what the metrics give for nothing. Each was run on all 2,593 training questions, unanswerable ones included, where the settings were chosen; then once on the 1,005 dev questions, unchanged:
 
 | Answerer | Answer-F1, train | Answer-F1, dev | Evidence-F1, train | Evidence-F1, dev | Declined, train | Declined, dev |
 | --- | --- | --- | --- | --- | --- | --- |
 | Claude Opus 5.5: answers from ten paragraphs and cites them, or declines | 50.7% [49.2, 52.2] | 54.0% [51.5, 56.5] | 52.5% [50.9, 54.2] | 59.8% [57.1, 62.7] | 11.9% | 11.1% |
+| The same with prompt v2: tried, not adopted | 53.6% [52.0, 55.2] | 59.6% [57.1, 62.1] | 52.5% [50.9, 54.3] | 58.7% [56.0, 61.4] | 12.4% | 11.8% |
 | Declines every question | 10.7% [9.5, 12.1] | 13.5% [11.4, 15.7] | 19.5% [17.7, 21.2] | 24.0% [20.9, 27.1] | 100% | 100% |
 | Answers with the first paragraph of the reranked retrieval, and cites it | 8.9% [8.4, 9.5] | 10.8% [10.0, 11.7] | 23.3% [21.8, 25.0] | 28.7% [25.8, 31.9] | 0.1% | 0% |
 
@@ -85,9 +87,13 @@ Claude Opus 5.5 answers from the first ten paragraphs of the reranked retrieval,
   - Ten paragraphs instead of five add 4.8 points of Answer-F1 [+2.1, +7.6], mostly through fewer refusals. The same requests sent twice scored within 0.2 points of each other.
   - Sonnet 5.5 and Haiku 5.5 score 7.6 [−10.4, −5.0] and 9.4 [−12.8, −6.1] points less Answer-F1 than Opus 5.5, mostly on yes/no questions. Opus was kept by a rule fixed before those runs.
   - A perfect ranking of the ten paragraphs, with every annotated evidence paragraph first, would add 3.3 points of Answer-F1 [+1.5, +5.2] and 6.9 of Evidence-F1 [+4.2, +10.0]. Most of the missing points therefore lie beyond retrieval.
+- **A second prompt, tried and not adopted.** Prompt v2 was written from a reading of 30 misses of the train run. It asks for only the words that answer, with no remarks on what the paragraphs do not give, and, outside yes/no questions, for a refusal when no paragraph states the answer.
+  - On train, against prompt v1 on the same questions, it added 2.8 points of Answer-F1 [+2.0, +3.7], and Evidence-F1 did not change (+0.0 [−0.7, +0.7]). The rule fixed before the run therefore chose it.
+  - On dev, it added 5.6 points of Answer-F1 [+4.2, +7.0], but lost 1.2 of Evidence-F1 [−2.3, −0.0], a reversal by the rule of the dev runs. By the rule fixed before the train run, the run on test therefore uses prompt v1.
+  - Its answers are shorter, 10.2 words on average on train against 15.0, which is where the gain came from. The stricter rule for refusing changed little: 322 refusals on train against 308.
 - **Cost.** The run on all of train cost $19.64 at batch prices, about $0.0076 a question, and the dev run $7.62, at the same rate. Responses are stored, so scoring, re-checking and the official evaluator cost nothing.
 - Every setting was chosen on train. Dev influenced no choice and confirmed the setting once; the held-out test split gives the final figures.
-- Records: [`experiments/2026-12-11_answers-opus-v1-k10`](experiments/2026-12-11_answers-opus-v1-k10/), [`experiments/2026-12-05_answers-refuse`](experiments/2026-12-05_answers-refuse/), [`experiments/2026-12-05_answers-top-paragraph`](experiments/2026-12-05_answers-top-paragraph/), one `experiments/2026-12-*_answers-*-sample` folder for each run on the sample, and one `experiments/2026-12-16_dev-answers-*` folder for each dev run. All tables: [docs/results.md](docs/results.md). Discussion: [docs/answer_notes.md](docs/answer_notes.md), with the dev runs in [their own section](docs/answer_notes.md#confirmation-on-dev-planned-2026-12-16-before-the-runs).
+- Records: [`experiments/2026-12-11_answers-opus-v1-k10`](experiments/2026-12-11_answers-opus-v1-k10/), [`experiments/2026-12-05_answers-refuse`](experiments/2026-12-05_answers-refuse/), [`experiments/2026-12-05_answers-top-paragraph`](experiments/2026-12-05_answers-top-paragraph/), one `experiments/2026-12-*_answers-*-sample` folder for each run on the sample, one `experiments/2026-12-16_dev-answers-*` folder for each dev run, and [`experiments/2026-12-16_answers-opus-v2-k10`](experiments/2026-12-16_answers-opus-v2-k10/) for prompt v2 on train. All tables: [docs/results.md](docs/results.md). Discussion: [docs/answer_notes.md](docs/answer_notes.md), with the dev runs and prompt v2 in their own sections, [confirmation on dev](docs/answer_notes.md#confirmation-on-dev-planned-2026-12-16-before-the-runs) and [prompt v2](docs/answer_notes.md#prompt-v2-planned-2026-12-16-before-the-runs).
 
 ## Development setup
 

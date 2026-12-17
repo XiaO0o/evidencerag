@@ -1,6 +1,6 @@
 # Answer notes
 
-Design decisions, checks and results of the answer step: how answers are scored, what each answerer is given, and the confirmation of the chosen setting on dev. Then how the answers are served: the API, the database it reads, its query log and errors, the web page, and Docker.
+Design decisions, checks and results of the answer step: how answers are scored, what each answerer is given, the confirmation of the chosen setting on dev, and a second prompt that was tried and not adopted. Then how the answers are served: the API, the database it reads, its query log and errors, the web page, and Docker.
 
 ## Answer scoring and floors without a model (planned 2026-12-05, before any answer run)
 
@@ -935,6 +935,240 @@ All twenty right.
 - **How much the answers vary.** Each question was answered once.
 
 **Consequence.** The setting stays as chosen, and the API keeps answering with it. Dev has now been used once for answers: a dev run of another answer setting would no longer be a fresh look, and its record would have to say so.
+
+## Prompt v2 (planned 2026-12-16, before the runs)
+
+The setting confirmed on dev misses about half of each metric. One new prompt, v2, was tried against v1 with everything else unchanged. It was chosen or not on train, by a rule fixed before the run, and confirmed once on dev only if chosen, by a second rule that also decides which prompt the run on test uses. Plan and acceptance criteria: [issue #49](https://github.com/XiaO0o/evidencerag/issues/49).
+
+| Experiment | Split | Compared with |
+| --- | --- | --- |
+| [`2026-12-16_answers-opus-v2-k10`](../experiments/2026-12-16_answers-opus-v2-k10/) | train | `2026-12-11_answers-opus-v1-k10` |
+| [`2026-12-16_dev-answers-opus-v2-k10`](../experiments/2026-12-16_dev-answers-opus-v2-k10/) | dev, confirming the train run | `2026-12-16_dev-answers-opus-v1-k10` |
+
+### Where v1 loses its points
+
+Measured by hand on the stored predictions of the full train run, not recorded. Points of the overall score, the mean over all 2,593 questions:
+
+| Where | Questions | Answer-F1 missed | Evidence-F1 missed |
+| --- | --- | --- | --- |
+| Evidence among the ten, answered | 1,764 | 29.7 | 23.7 |
+| Evidence not among the ten | 275 | 7.4 | 10.6 |
+| Evidence only in figures or tables | 223 | 5.1 | 6.1 |
+| Unanswerable, answered | 128 | 4.9 | 4.9 |
+| Evidence among the ten, declined | 53 | 2.0 | 2.0 |
+| The rest: 143 unanswerable declined, 7 disputed | 150 | 0.2 | 0.1 |
+| All | 2,593 | 49.3 | 47.5 |
+
+Also measured by hand:
+- **Extractive answers** (1,281 answered) are about as long as their references, 16.7 words against 14.9, but only 53.9% of their words are in the reference, and 62.5% of the reference's words are in them. **Abstractive answers** (506) are longer than theirs: 20.1 words against 14.6. Trimming every answer to its best part, which needs the reference, would add at most 9.5 points of Answer-F1.
+- **Citations are balanced**: 1.75 paragraphs an answer against the annotators' 1.77, with precision 57.1% and recall 64.2%.
+- **Changing the stored answers without a model does not help.** Cutting yes/no answers to their first word loses 0.13 points of Answer-F1, and keeping only one or two citations loses 0.6 to 2.8 of Evidence-F1.
+- **Yes/no questions.** 175 answerable ones have the reference "No", and 78 of these have no text evidence: the annotators answered no because the paper does not mention the thing asked about. v1 scores 83.4% Answer-F1 on the 175.
+
+### Reading 30 misses (labelled 2026-12-16)
+
+Before v2 was written, 30 misses of the full train run were drawn with seed 0 and read with `scripts/sample_answer_errors.py`. The records are in the v1 run's folder: [`answer_errors.md`](../experiments/2026-12-11_answers-opus-v1-k10/answer_errors.md) and `answer_error_labels.json`. A miss is a question with Answer-F1 below 0.5, disputed ones left out: 1,365 of the 2,593. Each got the one category nearest its cause, from the categories of the first reading. The labels were made by Claude and are not yet reviewed by the author.
+
+| Category | Misses | Share of the 1,365 [95% interval] |
+| --- | --- | --- |
+| right but too long | 10 | 33% [17, 50] |
+| evidence not given | 9 | 30% [17, 47] |
+| reference questionable | 5 | 17% [3, 33] |
+| right in other words | 4 | 13% [3, 27] |
+| answered the unanswerable | 2 | 7% [0, 17] |
+| declined with evidence given; wrong yes/no; wrong with evidence given | 0 each | 0% [0, 10] |
+
+- **Too long** is the largest category: answers that hold the reference but add a description, sizes in parentheses, or a further item.
+- **Remarks on the paragraphs.** Six answers, under three categories, say what the paragraphs do not name or give. Two of them list the names the paragraphs give and add such a remark. With the names alone they would have scored 0.75 and 0.8, instead of 0.30 and 0.19 (questions 17 and 21).
+- **Unanswerable questions.** Six of the misses are questions every annotator called unanswerable, all answered by Claude. In four, a paragraph given states the answer, so the reference is questionable. In the other two, Claude inferred a "No" that no paragraph states, or answered around a figure the paper does not give.
+- **Scoring.** In one miss, Claude cited an annotated paragraph and scored no Evidence-F1 for it, because the annotator's evidence text differs from the paragraph by whitespace (question 3).
+
+### Decisions
+
+1. **v2 is v1 with three changes, each aimed at what the reading found.** Every other line of v1, the yes/no rule and the rules for citations included, is kept, in v1's order.
+   - **Length and wording.** Only the words that answer, in the words of the paragraph that states them, usually a few words. No restated question, and no explanation, example or detail the question does not ask for. A question that asks for several things gets a list of those the paragraphs state.
+   - **No remarks** on what the paragraphs do not name or give.
+   - **Declining, outside yes/no questions.** A paragraph that only suggests an answer, or from which one would have to be inferred, does not state it. Yes/no questions keep v1's rules, because so many of their "No" references rest on what the paper does not mention.
+2. **v1 is never changed.** A test fixes its text by its digest, and the records made with it reproduce unchanged; another fixes v2's. A third checks that v2 differs from v1 in exactly these rules.
+3. **A pilot of 20 questions first**, sent one at a time at standard prices, to check the format of the replies. The full run reuses its responses, so those questions are not sent twice. Then the other 2,572 requests go as one batch.
+4. **The rule for choosing, fixed before the train run.** v2 is chosen if the paired 95% interval of at least one metric lies above zero and neither lies below zero. Otherwise v1 stays.
+5. **If v2 is chosen, one dev run**, the confirmation of the v2 train run, compared with the v1 dev run.
+   - **The rule for the run on test, fixed before the train run.** Test uses v2 only if each metric whose interval lay above zero on train is confirmed on dev, and neither metric is reversed. Otherwise test uses v1.
+   - Dev is no longer a fresh look for answers: the v1 dev results were known when v2 was designed, though no dev answer was read.
+6. **Money.** The API credit was $41.33 on 2026-12-16. Every paid run is estimated, and confirmed by the author, before anything is sent. The round stops if a run would leave less than $12 for the run on test. For the same reason, v2 was not first run on the sample of 291 questions.
+
+**Changed from the issue's plan.** The issue listed the three changes as the wording of extractive answers, short other answers, and declining. The reading made length and wording one change, added the rule against remarks, and kept yes/no questions out of the rule for declining.
+
+### Prediction for the train run, written before the run
+
+Also stored in its `config.json`.
+
+- Against v1 on the same 2,593 questions: Answer-F1 higher by 0.5 to 5 points, about 2.5, with a paired interval above zero. Evidence-F1 between 1 point lower and 2 points higher, about 0.5, with an interval not below zero. Each interval 1.5 to 3.5 points wide. v2 is then chosen.
+- Answer-F1 rises most on extractive questions, and yes/no questions stay within 2 points of 81.7%.
+- Answered replies have 6 to 11 words on average, and cite 1.5 to 1.8 paragraphs.
+- Claude declines 330 to 450 questions: 55% to 70% of the 271 unanswerable, and 7.5% to 12% of the 2,315 answerable.
+- Unusable replies below 1%, and none among the 20 of the pilot.
+- About 8,526,000 input tokens, and 95 to 125 output tokens a question. The batch costs $19.30 to $20.20 and the pilot about $0.30: $19.60 to $20.50 in all, within the budget of $22.
+- The official evaluator gives the same Answer-F1 and Evidence-F1.
+
+### Results on train (run 2026-12-16)
+
+Run from commit `5cdfca1`, after prompt v2 (`6e36d3e`), and then its config and prediction (`5cdfca1`), were committed. The 20 replies of the pilot were all usable, for $0.31. The other 2,572 requests went out as one batch, which finished in about 5 minutes (measured by hand, not recorded), and all succeeded. The run was reproduced with `--verify`, and the official evaluator gave the same numbers, by type too. No reply was unusable; 2 answers cite no paragraph, against none with v1.
+
+| Prompt | Answer-F1 | Evidence-F1 | Declined | Words an answer | Paragraphs cited | Output tokens a question (thinking) | Cost |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| v2 | 53.6% [52.0, 55.2] | 52.5% [50.9, 54.3] | 322 | 10.2 | 1.62 | 117 (59) | $20.50 |
+| v1 | 50.7% [49.2, 52.2] | 52.5% [50.9, 54.2] | 308 | 15.0 | 1.75 | 116 (47) | $19.64 |
+
+Against v1 on the same questions:
+- Answer-F1 is higher by 2.8 points [+2.0, +3.7], and Evidence-F1 by 0.0 [−0.7, +0.7]. **By the rule, v2 is chosen.**
+- Answer-F1 is higher on 756 questions, lower on 543 and the same on 1,294.
+- 49 questions are declined by v2 only, and 35 by v1 only.
+
+Within the groups of the v1 run, defined by its ten paragraphs:
+
+| Questions | Count | Answer-F1 | Evidence-F1 | Adds to the difference (Answer / Evidence) |
+| --- | --- | --- | --- | --- |
+| Evidence among the ten | 1,817 | 54.7 → 58.2, +3.5 [+2.5, +4.5] | 63.2 → 63.3, +0.1 [−0.6, +0.8] | +2.5 / +0.1 |
+| Evidence not among the ten | 275 | 30.3 → 31.4, +1.2 [−0.8, +3.5] | 0.0 → 0.0, +0.0 [+0.0, +0.0] | +0.1 / +0.0 |
+| No text evidence | 223 | 41.1 → 43.7, +2.6 [−0.6, +6.2] | 29.6 → 28.7, −0.9 [−4.7, +2.3] | +0.2 / −0.1 |
+| Unanswerable | 271 | 52.8 → 53.1, +0.4 [−3.3, +3.7] | 52.8 → 53.1, +0.4 [−3.3, +3.7] | +0.0 / +0.0 |
+| Disputed | 7 | 43.2 → 43.6, +0.4 [−7.2, +8.5] | 59.8 → 59.8, +0.0 [+0.0, +0.0] | +0.0 / +0.0 |
+
+Declines and Answer-F1 by type, with question counts in parentheses:
+
+| | v2 | v1 |
+| --- | --- | --- |
+| Declined, unanswerable | 53.1% [47.6, 59.5] (271) | 52.8% [46.9, 59.0] (271) |
+| Declined, answerable | 7.7% [6.6, 8.9] (2,315) | 7.1% [6.1, 8.3] (2,315) |
+| of which the evidence was among the ten | 3.5% (1,817) | 2.9% (1,817) |
+| of which it was not | 18.5% (275) | 16.7% (275) |
+| of which there is no text evidence | 28.3% (223) | 29.6% (223) |
+| Answer-F1, extractive | 56.1% (1,317) | 50.9% (1,316) |
+| Answer-F1, abstractive | 28.5% (607) | 29.1% (608) |
+| Answer-F1, yes/no | 84.0% (398) | 81.7% (398) |
+| Answer-F1, unanswerable | 53.1% (271) | 52.8% (271) |
+
+#### Predictions against results
+
+Eleven of sixteen right.
+
+| Prediction | Result | |
+| --- | --- | --- |
+| Answer-F1 higher by 0.5 to 5 points, about 2.5, interval above zero | +2.8 [+2.0, +3.7] | right |
+| Evidence-F1 between −1 and +2 points, about 0.5, interval not below zero | +0.0 [−0.7, +0.7] | right |
+| Each interval 1.5 to 3.5 points wide | 1.75 and 1.41 | wrong |
+| v2 is chosen by the rule | chosen | right |
+| Answer-F1 rises most on extractive questions | +5.2, the most of any type | right |
+| Yes/no questions within 2 points of 81.7% | 84.0% | wrong |
+| Answered replies have 6 to 11 words on average | 10.2 | right |
+| They cite 1.5 to 1.8 paragraphs | 1.62 | right |
+| Claude declines 330 to 450 questions | 322 | wrong |
+| 55% to 70% of the 271 unanswerable | 53.1% | wrong |
+| 7.5% to 12% of the 2,315 answerable | 7.7% | right |
+| Unusable replies below 1%, none in the pilot | none | right |
+| About 8,526,000 input tokens | 8,660,418, 1.6% more | wrong |
+| 95 to 125 output tokens a question | 117, 59 of them thinking | right |
+| The batch $19.30 to $20.20, the pilot about $0.30, $19.60 to $20.50 in all | $20.19, $0.31, $20.50 | right |
+| The official evaluator gives the same numbers | the same, by type too | right |
+
+- **The cost.** The responses cost $20.4967. The record's $20.5028 counts twice the one response that two questions share, as in the v1 run.
+- **The input tokens.** As for the v1 run, "about" read as within 1% makes this wrong: counting 20 requests put the input at 3,289 tokens a request, and the run used 3,340.
+- **The declines.** The stricter rule for declining changed little: 14 more declines in all, and 0.3 points more of the unanswerable questions, where the predictions expected far more.
+
+### Prediction for dev, written before the run
+
+Also stored in its `config.json`, committed in `50a5f13`, after the train results.
+
+- Weighting v2's train differences in each group by the dev groups gives Answer-F1 +2.9 and Evidence-F1 +0.1.
+- So, against the v1 dev run: Answer-F1 higher by 1.5 to 4.5 points, about 2.9, with an interval 2 to 4 points wide above zero, so confirmed. Evidence-F1 between 1.5 points lower and 1.5 points higher, about 0, with an interval that includes zero, so not resolved, and not reversed. Test then uses v2.
+- Answer-F1 55.5% to 58.5%, and Evidence-F1 58.3% to 61.3%. Answer-F1 rises most on extractive questions. Answered replies have 9 to 12 words on average, and cite 1.5 to 1.75 paragraphs.
+- Claude declines 100 to 135 of the 1,005 questions: 50% to 75% of the 60 unanswerable, 5% to 8% of the 870 answerable, and 20% to 40% of the 75 disputed.
+- Unusable replies below 1%. About 3,371,000 input tokens, and 105 to 130 output tokens a question: $7.60 to $8.20, $7.92 estimated, within the budget of $9. The official evaluator gives the same Answer-F1 and Evidence-F1.
+
+### Results on dev (run 2026-12-16)
+
+Run from commit `50a5f13`. The 1,005 requests went out as one batch, which finished in about 7 minutes (measured by hand, not recorded), and all succeeded. The run was reproduced with `--verify`, and the official evaluator gave the same numbers, by type too. No reply was unusable.
+
+| Prompt | Answer-F1 | Evidence-F1 | Declined | Words an answer | Paragraphs cited | Output tokens a question (thinking) | Cost |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| v2 | 59.6% [57.1, 62.1] | 58.7% [56.0, 61.4] | 119 | 10.0 | 1.60 | 119 (61) | $7.89 |
+| v1 | 54.0% [51.5, 56.5] | 59.8% [57.1, 62.7] | 112 | 15.5 | 1.75 | 119 (48) | $7.62 |
+
+Against v1 on the same questions:
+- Answer-F1 is higher by 5.6 points [+4.2, +7.0]: **confirmed**.
+- Evidence-F1 is lower by 1.2 points [−2.3, −0.0]: **reversed**. The upper end of its interval is −0.03 points.
+- Answer-F1 is higher on 367 questions, lower on 197 and the same on 441. 22 questions are declined by v2 only, and 15 by v1 only.
+
+**By the rule fixed before the train run, test uses v1**: Answer-F1 is confirmed, but Evidence-F1 is reversed.
+
+Within the groups of the v1 dev run:
+
+| Questions | Count | Answer-F1 | Evidence-F1 | Adds to the difference (Answer / Evidence) |
+| --- | --- | --- | --- | --- |
+| Evidence among the ten | 747 | 54.2 → 61.0, +6.8 [+5.2, +8.4] | 67.6 → 67.3, −0.4 [−1.7, +1.0] | +5.0 / −0.3 |
+| Evidence not among the ten | 76 | 35.1 → 36.7, +1.5 [−3.4, +7.0] | 2.6 → 1.3, −1.3 [−4.2, +0.0] | +0.1 / −0.1 |
+| No text evidence | 47 | 44.0 → 51.0, +7.0 [−2.0, +16.6] | 23.4 → 17.0, −6.4 [−17.0, +4.4] | +0.3 / −0.3 |
+| Unanswerable | 60 | 61.7 → 56.7, −5.0 [−11.1, +0.0] | 61.7 → 56.7, −5.0 [−11.1, +0.0] | −0.3 / −0.3 |
+| Disputed | 75 | 71.5 → 76.7, +5.2 [+0.0, +9.9] | 61.6 → 58.6, −3.0 [−8.7, +2.2] | +0.4 / −0.2 |
+
+Declines and Answer-F1 by type, with question counts in parentheses:
+
+| | v2 | v1 |
+| --- | --- | --- |
+| Declined, unanswerable | 56.7% [43.3, 69.6] (60) | 61.7% [48.4, 74.5] (60) |
+| Declined, answerable | 7.5% [5.8, 9.2] (870) | 6.1% [4.5, 7.6] (870) |
+| of which the evidence was among the ten | 5.1% [3.5, 6.7] (747) | 3.9% [2.6, 5.3] (747) |
+| of which it was not | 22.4% [13.1, 31.6] (76) | 15.8% [8.5, 24.0] (76) |
+| of which there is no text evidence | 21.3% [9.5, 32.7] (47) | 25.5% [13.6, 36.7] (47) |
+| Declined, disputed | 26.7% [16.9, 37.0] (75) | 29.3% [19.2, 40.3] (75) |
+| Answer-F1, extractive | 62.7% (567) | 54.1% (544) |
+| Answer-F1, abstractive | 35.9% (235) | 35.3% (259) |
+| Answer-F1, yes/no | 87.5% (120) | 83.1% (118) |
+| Answer-F1, unanswerable | 65.1% (83) | 70.2% (84) |
+
+#### Predictions against results
+
+Fifteen of nineteen right.
+
+| Prediction | Result | |
+| --- | --- | --- |
+| Answer-F1 higher by 1.5 to 4.5 points, about 2.9 | +5.6 | wrong |
+| Its interval 2 to 4 points wide, above zero: confirmed | 2.8 points wide, [+4.2, +7.0]: confirmed | right |
+| Evidence-F1 between −1.5 and +1.5 points, about 0 | −1.2 | right |
+| Its interval includes zero: not resolved, not reversed | [−2.3, −0.0]: reversed | wrong |
+| Test then uses v2 | test uses v1 | wrong |
+| Answer-F1 55.5% to 58.5% | 59.6% | wrong |
+| Evidence-F1 58.3% to 61.3% | 58.7% | right |
+| Answer-F1 rises most on extractive questions | +8.6, the most of any type | right |
+| Answered replies have 9 to 12 words on average | 10.0 | right |
+| They cite 1.5 to 1.75 paragraphs | 1.60 | right |
+| Claude declines 100 to 135 questions | 119 | right |
+| 50% to 75% of the 60 unanswerable | 56.7% | right |
+| 5% to 8% of the 870 answerable | 7.5% | right |
+| 20% to 40% of the 75 disputed | 26.7% | right |
+| Unusable replies below 1% | none | right |
+| About 3,371,000 input tokens | 3,345,042, 0.8% fewer | right |
+| 105 to 130 output tokens a question | 119, 61 of them thinking | right |
+| $7.60 to $8.20, $7.92 estimated | $7.89 | right |
+| The official evaluator gives the same numbers | the same, by type too | right |
+
+#### What the numbers show
+
+1. **Shorter answers raise Answer-F1, on both splits.** Answers fell from 15.0 to 10.2 words on train, and from 15.5 to 10.0 on dev. Answer-F1 rose by 2.8 points on train and 5.6 on dev. Most of the gain is on the questions whose evidence was among the ten paragraphs (+3.5 and +6.8 there), and on extractive questions (+5.2 and +8.6).
+2. **The stricter declining did little.** Declines rose from 308 to 322 on train and from 112 to 119 on dev. On dev, v2 declined fewer of the 60 unanswerable questions than v1 did (34 against 37). Most unanswerable misses in the reading were questionable references, which a rule for declining should not change.
+3. **Evidence-F1 fell on dev by little, but in every group.** The −1.2 points come from small losses in all five groups, −0.1 to −0.3 points each, none resolved on its own. v2 cites fewer paragraphs, 1.60 against 1.75 on dev and 1.62 against 1.75 on train. On train the same change left Evidence-F1 unchanged; dev, where most questions have two annotators, may reward a second citation more. That is a guess: no dev answer was read.
+4. **The rules did their job.** The rule fixed before the train run chose v2, and the second rule keeps v1 for test, although v2's gain in Answer-F1 was larger on dev than on train. Moving to v2 now would be a choice made on dev.
+5. **The cost.** $20.50 on train and $7.89 on dev, $0.0079 and $0.0078 a question, against $0.0076 with v1: v2's longer prompt adds 133 input tokens a question on train.
+
+#### What the numbers do not show
+
+- **Whether v2's shorter answers are better answers.** Answer-F1 rewards the reference's words. A shorter reply matches more of them, but the reading found references that are themselves questionable.
+- **Why Evidence-F1 fell on dev.** No dev answer was read; fewer citations are one possible reason.
+- **Whether a prompt with v2's answers and v1's citations would keep both.** It would need another run on train and on dev, and dev would be even less of a fresh look. The API credit left does not cover it before the run on test.
+- **How much the comparison varies between runs.** Each prompt answered each question once.
+
+**Consequence.** Prompt v1 stays the setting of the answer step: the run on test uses it, and so does the API. Dev has now been used twice for answers. v2's records stay, and the README reports it as tried and not adopted.
 
 ## Serving answers: `POST /ask` (planned 2026-12-13, before the code)
 

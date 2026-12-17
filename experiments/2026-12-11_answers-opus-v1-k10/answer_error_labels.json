@@ -1,0 +1,217 @@
+{
+  "labelled_by": "Claude (AI assistant), 2026-12-16",
+  "reviewed_by_author": false,
+  "how": "Read before writing prompt v2 (issue #49), on train only. Each of the 30 sampled misses was read in the reading file the sampling script writes (the question, every reference with its evidence, Claude's reply and citations, the paragraphs given and the annotated evidence not given) and given the one category nearest the cause, in the order of docs/answer_notes.md. borderline marks a label where another category nearly fits; its note names that category. Notes describe the paper's content without quoting it.",
+  "labels": [
+    {
+      "number": 1,
+      "question_id": "92412a449c28b9121a4a4f4acca996563f107131",
+      "category": "right in other words",
+      "borderline": true,
+      "note": "The annotated paragraph listing the components tested was not given. Claude summarised the experiments as tests of each component (visual and textual representations, fusion, attention), which the paragraphs given state; the reference lists the components themselves. Could be evidence not given."
+    },
+    {
+      "number": 2,
+      "question_id": "9fe4a2a5b9e5cf29310ab428922cc8e7b2fc1d11",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "No text evidence: the reference names three systems compared in a table. Claude named the fine-tuned baselines the paragraphs mention, two of which overlap the reference, and added that the leaderboard systems are not named in the paragraphs. Could be right but too long."
+    },
+    {
+      "number": 3,
+      "question_id": "0e9c08b635c1ebfd36472550d619095541bb5af1",
+      "category": "right but too long",
+      "borderline": true,
+      "note": "Both annotated paragraphs were given. Claude's answer holds the reference's point, that a high gate favours the word level and otherwise the character level, and adds how the gates are built. Its citation of an annotated paragraph scored nothing, because the annotator's evidence text differs from the paragraph by whitespace. Could be right in other words."
+    },
+    {
+      "number": 4,
+      "question_id": "5e9732ff8595b31f81740082333b241d0a5f7c9a",
+      "category": "evidence not given",
+      "borderline": false,
+      "note": "No text evidence: the reference gives two differences in points, which are only in tables. Claude answered that the models are better by a large margin and said the paragraphs give no exact figures, instead of declining."
+    },
+    {
+      "number": 5,
+      "question_id": "be9cadaebfa0ff1a3c5a5ed56ff3aae76cf5e0a4",
+      "category": "right in other words",
+      "borderline": true,
+      "note": "The annotated paragraph was given and cited. The reference names the two ways accuracy is reported; Claude answered accuracy, the metric itself, and added the agreement measure of the human evaluation. Could be wrong with evidence given, as it leaves out the two setups."
+    },
+    {
+      "number": 6,
+      "question_id": "b69ffec1c607bfe5aa4d39254e0770a3433a191b",
+      "category": "right but too long",
+      "borderline": false,
+      "note": "The reference is a short description of the dataset. Claude's answer holds it and adds the dataset's scale and source."
+    },
+    {
+      "number": 7,
+      "question_id": "999b20dc14cb3d389d9e3ba5466bc3869d2d6190",
+      "category": "evidence not given",
+      "borderline": false,
+      "note": "No text evidence: the reference names the most recent work surveyed, which no paragraph given states. Claude declined, the honest reply."
+    },
+    {
+      "number": 8,
+      "question_id": "72122e0bc5da1d07c0dadb3401aab2acd748424d",
+      "category": "right but too long",
+      "borderline": false,
+      "note": "The reference is the dataset's size alone. Claude's answer holds it and adds the number of pairs left after preprocessing."
+    },
+    {
+      "number": 9,
+      "question_id": "b3a09d2e3156c51bd5fdc110a2a00a67bb8c0e42",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "Half of the annotated paragraphs, which name several of the systems, were not given, and the paper's text in the dataset has lost some names. Claude listed the systems named in the paragraphs given, several of them in the reference. Could be reference questionable: the reference itself says names are missing."
+    },
+    {
+      "number": 10,
+      "question_id": "879bec20c0fdfda952444018e9435f91e34d8788",
+      "category": "answered the unanswerable",
+      "borderline": false,
+      "note": "The annotator said unanswerable. Claude answered no, inferred from a paragraph describing annotation by trained annotators, which does not say whether a crowdsourcing platform was used."
+    },
+    {
+      "number": 11,
+      "question_id": "dee7383a92c78ea49859a2d5ff2a9d0a794c1f0f",
+      "category": "right but too long",
+      "borderline": false,
+      "note": "The reference is the name of the dropout technique. Claude's answer holds it and adds a description of how the technique works."
+    },
+    {
+      "number": 12,
+      "question_id": "51de39c8bad62d3cbfbec1deb74bd8a3ac5e69a8",
+      "category": "right but too long",
+      "borderline": true,
+      "note": "Some annotated paragraphs were not given. Claude's answer holds both changes of the reference, query-key attention and a guided attention mask, in other words, and adds a third change from the conclusion. Could be right in other words."
+    },
+    {
+      "number": 13,
+      "question_id": "bbeb74731b9ac7f61e2d74a7d9ea74caa85e62ef",
+      "category": "answered the unanswerable",
+      "borderline": false,
+      "note": "The annotator said unanswerable. Claude said the paper gives no maximum and then reported a throughput figure, instead of declining."
+    },
+    {
+      "number": 14,
+      "question_id": "3752bbc5367973ab5b839ded08c57f51336b5c3d",
+      "category": "right but too long",
+      "borderline": false,
+      "note": "The reference names the two training sets. Claude's answer holds both and adds their sizes in parentheses."
+    },
+    {
+      "number": 15,
+      "question_id": "67ee7a53aa57ce0d0bc1a20d41b64cb20303f4b7",
+      "category": "right in other words",
+      "borderline": true,
+      "note": "The reference is a total number of utterances, the sum of the sources, which the paper never states. Claude listed each source with its size, as the annotated paragraphs give them. Could be reference questionable."
+    },
+    {
+      "number": 16,
+      "question_id": "3758669426e8fb55a4102564cf05f2864275041b",
+      "category": "right but too long",
+      "borderline": false,
+      "note": "Both annotated paragraphs were given and cited. Claude's answer holds the reference's three points and adds every detail of the annotation scheme and the error types."
+    },
+    {
+      "number": 17,
+      "question_id": "25fd61bb20f71051fe2bd866d221f87367e81027",
+      "category": "right but too long",
+      "borderline": true,
+      "note": "The paragraph naming one of the four baselines was not given. Claude named the other three, but wrapped them in remarks that one baseline is not named here; the three names alone would have scored 0.75. Could be evidence not given."
+    },
+    {
+      "number": 18,
+      "question_id": "ec91b87c3f45df050e4e16018d2bf5b62e4ca298",
+      "category": "reference questionable",
+      "borderline": true,
+      "note": "The annotator said unanswerable, but the paragraphs given state the baseline, and Claude named it from them. Could be answered the unanswerable."
+    },
+    {
+      "number": 19,
+      "question_id": "5bb96b255dab3e47a8a68b1ffd7142d0e21ebe2a",
+      "category": "reference questionable",
+      "borderline": true,
+      "note": "The annotator said unanswerable, but two paragraphs given describe the subjectivity score used, and Claude answered from them. Could be answered the unanswerable."
+    },
+    {
+      "number": 20,
+      "question_id": "c97a4a1c0e3d00137a9ae8d6fbb809ba6492991d",
+      "category": "reference questionable",
+      "borderline": true,
+      "note": "The annotator said unanswerable, but the paper describes the manual annotation of chain members for correctness, and Claude answered so. Could be answered the unanswerable."
+    },
+    {
+      "number": 21,
+      "question_id": "e6469135e0273481cf11a6c737923630bc7ccfca",
+      "category": "right but too long",
+      "borderline": true,
+      "note": "The paragraphs naming two of the three datasets were not given, though one of those names appears in a paragraph given. Claude named two datasets and described the third without its name, adding that it is not named; the two names alone would have scored 0.8. Could be evidence not given."
+    },
+    {
+      "number": 22,
+      "question_id": "39a450ac15688199575798e72a2cc016ef4316b5",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "The annotated paragraphs were not given. Claude computed the exact-match gains from the scores in a paragraph given; the reference also gives the F1 gain and the ranking against published results, from paragraphs and tables not given. Could be right in other words."
+    },
+    {
+      "number": 23,
+      "question_id": "73cd785d474bae7af974802715ef7ba5468d9139",
+      "category": "right in other words",
+      "borderline": true,
+      "note": "The annotated paragraph was not given, but a paragraph given says the evaluation was manual and automatic, and Claude answered so; the reference's two words share none with the answer. Could be evidence not given."
+    },
+    {
+      "number": 24,
+      "question_id": "2869d19e54fb554fcf1d6888e526135803bb7d75",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "The reference gives an F1 score that is only in a table; the annotated paragraph given points to the table. Claude gave the improvement in points over the best earlier system, stated in another paragraph. Could be right in other words."
+    },
+    {
+      "number": 25,
+      "question_id": "1ccfd288f746c35006f5847297ab52020729f523",
+      "category": "evidence not given",
+      "borderline": false,
+      "note": "The paragraph naming the five categories was not given. Claude answered that there are five categories and that their names are not in the paragraphs, instead of declining."
+    },
+    {
+      "number": 26,
+      "question_id": "7b44bee49b7cb39cb7d5eec79af5773178c27d4d",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "None of the annotated paragraphs, which list the annotation tools, was given. Claude named the entity recognisers the paragraphs given mention, two of which are in the reference. Could be reference questionable: the question does not say which labelling is meant."
+    },
+    {
+      "number": 27,
+      "question_id": "b1f2db88a6f89d0f048803e38a0a568f5ba38fc5",
+      "category": "evidence not given",
+      "borderline": false,
+      "note": "The annotated paragraph was not given, and no paragraph given states the answer. Claude declined, the honest reply."
+    },
+    {
+      "number": 28,
+      "question_id": "d664054c8d1f8e84169d4ab790f2754274353685",
+      "category": "reference questionable",
+      "borderline": true,
+      "note": "The annotated paragraph says the images annotated before come from one database, while the reference names another, which the paragraphs describe as new; Claude named both. Could be right but too long."
+    },
+    {
+      "number": 29,
+      "question_id": "28e7711f94e093137eb8828f0b1eff1b05e4fa38",
+      "category": "reference questionable",
+      "borderline": true,
+      "note": "The annotator said unanswerable, but a paragraph given states how consecutive turns of a speaker were merged into one utterance, and Claude answered from it. Could be answered the unanswerable."
+    },
+    {
+      "number": 30,
+      "question_id": "85e45b37408bb353c6068ba62c18e516d4f67fe9",
+      "category": "right but too long",
+      "borderline": false,
+      "note": "The reference describes the baseline in general terms. Claude's answer holds it and adds what is shared between tasks."
+    }
+  ]
+}

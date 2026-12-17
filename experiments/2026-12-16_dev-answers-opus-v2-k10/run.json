@@ -1,0 +1,38 @@
+{
+  "experiment": "2026-12-16_dev-answers-opus-v2-k10",
+  "started_at": "2026-12-17T01:19:24+00:00",
+  "git_commit": "50a5f134320f6cb7dd8448f3c1bb26eec5a90741",
+  "uncommitted_code_changes": false,
+  "python": "3.14.6",
+  "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+  "data": {
+    "qasper_version": "0.3",
+    "released_file": "qasper-dev-v0.3.json",
+    "released_sha256": "2ae7ee62a65b1c4225791c70de80c2aad4e8998cf1fd4f09a53103db4f21af93",
+    "corpus_file": "corpus-dev.jsonl",
+    "corpus_sha256": "f310fc6d61f35850b2abc6fb5259839e5ccdb825282deda89a62212387aac98d",
+    "annotations_file": "annotations-dev.jsonl",
+    "annotations_sha256": "87a8856d7f5c8c2db830b2b367de09a1bd67d0f5a8df6b4ddaf1bd36fa83c17e"
+  },
+  "contexts": {
+    "file": "data/contexts/2026-12-05_dev-rerank-qwen3/dev.jsonl",
+    "sha256": "17e6a6adf39c221b40084baf2b194a1d73435f40b900f4f6deb656bf19ca127d",
+    "built_at": "2026-12-16T19:33:01+00:00",
+    "git_commit": "a9a9fb9f656f3da5253b6027e146e8131f8a5331",
+    "uncommitted_code_changes": false
+  },
+  "answer_seconds_total": 0.07768959226086736,
+  "answer_ms_per_question": {
+    "mean": 0.07730307687648494,
+    "p50": 0.07591606117784977,
+    "p95": 0.09891674853861332
+  },
+  "predictions": "data/experiments/2026-12-16_dev-answers-opus-v2-k10/predictions.jsonl",
+  "official_predictions": "data/experiments/2026-12-16_dev-answers-opus-v2-k10/official_predictions.jsonl",
+  "responses": {
+    "directory": "data/responses",
+    "batch_ids": [
+      "msgbatch_01LeuTbXsyzRKxsQZiqAcXWn"
+    ]
+  }
+}
