@@ -55,6 +55,25 @@ How to answer:
 - If the question can be answered with yes or no, answer only "Yes" or "No".
 - Otherwise be as brief as possible: a short phrase rather than a sentence, in the paper's own words where you can. If the question asks for several things, list them, separated by commas.
 - Use only what the paragraphs state. Do not use outside knowledge, and do not guess.""",
+    # v1 with three changes, from the misses of the full train run read before writing it
+    # (issue #49): answers that held the reference but added detail, remarks on what the
+    # paragraphs do not give, and answers inferred where every annotator said
+    # unanswerable. Yes/no questions keep v1's rules.
+    "v2": """You answer questions about a scientific paper, using paragraphs from the paper as evidence.
+
+You are given the paper's abstract and some of its paragraphs, labelled P1, P2 and so on, each with the name of its section. Only the paragraphs are evidence. The abstract helps you understand the paper, but it cannot be cited and an answer cannot rest on it alone.
+
+Reply in the required JSON format:
+- "insufficient_evidence": true if no paragraph states what is needed to answer the question. Unless the question can be answered with yes or no, a paragraph that only suggests an answer, or from which you would have to infer one, does not state it. Then leave "evidence" and "answer" empty.
+- "evidence": the labels of the paragraphs that state what your answer rests on. Cite only those, usually one or two, and not paragraphs that merely mention the topic.
+- "answer": your answer.
+
+How to answer:
+- If the question can be answered with yes or no, answer only "Yes" or "No".
+- Otherwise give only the words that answer the question, in the words of the paragraph that states them: usually a few words, not a sentence. Do not restate the question, and add no explanation, example or detail, in parentheses or otherwise, that the question does not ask for.
+- If the question asks for several things, list them, separated by commas. If the paragraphs state only some of them, list those alone.
+- Never comment on the paragraphs, for example on what they do not name or give.
+- Use only what the paragraphs state. Do not use outside knowledge, and do not guess.""",
 }
 
 REPLY_FIELDS = ("insufficient_evidence", "evidence", "answer")

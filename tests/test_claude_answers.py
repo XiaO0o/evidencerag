@@ -62,6 +62,41 @@ def test_prompt_v1_is_never_changed():
     assert digest == "a799e345a2fcfd56c7cb7e7d4113864f6e5cdacd46a9d7cfbb37fbc7960206ec"
 
 
+def test_prompt_v2_is_never_changed():
+    digest = hashlib.sha256(ca.PROMPTS["v2"].encode("utf-8")).hexdigest()
+    assert digest == "3db019f8a18d9ca5e018072582385937f30897ad6e6e0793d848082baf4502d5"
+
+
+def test_prompt_v2_changes_three_rules_of_v1_and_keeps_the_others():
+    # Issue #49: declining, the length and wording of answers, and remarks on the
+    # paragraphs. Every other line of v1, the yes/no rule included, is kept in order.
+    v1 = ca.PROMPTS["v1"].splitlines()
+    v2 = ca.PROMPTS["v2"].splitlines()
+    kept = [line for line in v1 if line in v2]
+    assert kept == [line for line in v2 if line in v1]
+    assert (
+        '- If the question can be answered with yes or no, answer only "Yes" or "No".'
+        in kept
+    )
+    dropped = [line for line in v1 if line not in v2]
+    added = [line for line in v2 if line not in v1]
+    assert [line.split(":")[0] for line in dropped] == [
+        '- "insufficient_evidence"',
+        "- Otherwise be as brief as possible",
+    ]
+    declining = (
+        " Unless the question can be answered with yes or no, a paragraph that only"
+        " suggests an answer, or from which you would have to infer one, does not"
+        " state it."
+    )
+    assert added[0] == dropped[0].replace(" Then leave", declining + " Then leave")
+    assert [line.split(",")[0].split(":")[0] for line in added[1:]] == [
+        "- Otherwise give only the words that answer the question",
+        "- If the question asks for several things",
+        "- Never comment on the paragraphs",
+    ]
+
+
 def test_the_schema_allows_only_the_labels_of_the_run():
     assert ca.labels(3) == ["P1", "P2", "P3"]
     schema = ca.output_schema(3)
@@ -138,6 +173,9 @@ def test_settings_from_config():
         "claude-haiku-5-5", "low", "v1", 4_000, repeat=1
     )
     assert ca.Settings.from_config(CONFIG | {"repeat": 2}).repeat == 2
+    v2 = ca.Settings.from_config(CONFIG | {"prompt": "v2"})
+    request = ca.build_request(v2, QUESTION, ABSTRACT, CONTEXT, max_paragraphs=5)
+    assert request["system"] == ca.PROMPTS["v2"]
 
 
 @pytest.mark.parametrize(
