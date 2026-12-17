@@ -3,7 +3,9 @@
 Usage:
     python scripts/build_embeddings.py experiments/<id> [--force] [--batch-size 16]
 
-Reads the model settings and the split from the experiment's config.json and writes
+Reads the model settings and the split from the experiment's config.json, whose
+retriever is dense or holds one dense component (in a fusion, or as the first stage of
+a reranker), and writes
     data/embeddings/<model>-<settings hash>/<split>.npy            one vector per unit
     data/embeddings/<model>-<settings hash>/<split>.ids.json       paragraph ID and text hash per row
     data/embeddings/<model>-<settings hash>/<split>.manifest.json  settings, data, versions, time
@@ -23,7 +25,7 @@ from pathlib import Path
 from evidencerag import dense
 from evidencerag.provenance import git_state
 from evidencerag.qasper_source import VERSION, sha256_of
-from evidencerag.retrieval import load_corpus
+from evidencerag.retrieval import configs_within, load_corpus
 
 
 def main() -> None:
@@ -39,9 +41,11 @@ def main() -> None:
     args = parser.parse_args()
 
     config = json.loads((args.experiment / "config.json").read_text(encoding="utf-8"))
-    retriever = dict(config["retriever"])
-    if retriever.pop("method") != "dense":
-        sys.exit(f"{args.experiment} does not use dense retrieval")
+    parts = [c for c in configs_within(config["retriever"]) if c["method"] == "dense"]
+    if len(parts) != 1:
+        sys.exit(f"{args.experiment} has {len(parts)} dense retrievers; one is needed")
+    retriever = dict(parts[0])
+    retriever.pop("method")
     retriever.pop("rank_abstract", None)
     settings = dense.Settings(**retriever)
     split = config["split"]

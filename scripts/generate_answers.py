@@ -34,7 +34,9 @@ the script again sends them again.
 
 A dev experiment, which only confirms a recorded train experiment, is refused before
 any estimate unless it repeats that experiment unchanged
-(evidencerag.answer_runs.confirmation_problems).
+(evidencerag.answer_runs.confirmation_problems). So is a test experiment unless it is
+the one final run of a dev confirmation, unchanged
+(evidencerag.answer_runs.final_run_problems).
 
 --pilot N limits the run to N questions drawn with a fixed seed. It is used to check the
 format and measure tokens before a full run. Credentials come from `ant auth login`
@@ -300,6 +302,13 @@ def main() -> None:
         # experiment unchanged.
         problems = runs.confirmation_problems(
             config, config_path.resolve().parent.parent
+        )
+    elif not problems and config["split"] == "test":
+        # Nor for a test run that is not the one final run of a dev confirmation.
+        problems = runs.final_run_problems(
+            config,
+            config_path.resolve().parent.parent,
+            config_path.resolve().parent.name,
         )
     if problems:
         sys.exit(f"{config_path}: " + "\n  ".join(problems))

@@ -19,6 +19,11 @@ the recorded train experiment it repeats in `confirms`, and is refused unless it
 retriever, cut-offs and bootstrap settings are identical to that experiment's and its
 `compare_with` mirrors the train one.
 
+Test is used once, for the final run of the configuration confirmed on dev. A test
+config names in `confirms` the recorded dev experiment it repeats, unchanged, and is
+compared with nothing or with the test run of that experiment's baseline. A second
+test run of the same dev experiment is refused (evaluation.final_run_problems).
+
 A recorded experiment is not overwritten. Run from the repository root.
 """
 
@@ -37,7 +42,7 @@ from evidencerag.retrieval import configs_within, load_corpus, make_retriever
 
 CONFIG_KEYS = {"description", "split", "retriever", "ks", "bootstrap"}
 OPTIONAL_CONFIG_KEYS = {"prediction", "compare_with", "confirms"}
-ALLOWED_SPLITS = ("train", "dev")
+ALLOWED_SPLITS = ("train", "dev", "test")
 
 
 def read_config(path: Path) -> dict:
@@ -48,10 +53,7 @@ def read_config(path: Path) -> dict:
             f"{sorted(OPTIONAL_CONFIG_KEYS)}; got {sorted(config)}"
         )
     if config["split"] not in ALLOWED_SPLITS:
-        sys.exit(
-            f"{path}: split must be one of {ALLOWED_SPLITS}. "
-            "The test split is reserved for the final evaluation (docs/data_notes.md)."
-        )
+        sys.exit(f"{path}: split must be one of {ALLOWED_SPLITS}")
     if ev.PRIMARY_K not in config["ks"]:
         sys.exit(f"{path}: ks must include {ev.PRIMARY_K}")
     if set(config["bootstrap"]) != {"samples", "seed"}:
@@ -189,6 +191,28 @@ def check_confirmation(config: dict, experiments_dir: Path) -> None:
     )
 
 
+def check_final_run(config: dict, experiments_dir: Path, experiment_id: str) -> None:
+    """Stop unless a test config is the one final run of a dev confirmation, unchanged."""
+    name = config.get("confirms")
+    repeated = None
+    if name is not None and (experiments_dir / name / "results.json").exists():
+        repeated = read_config(experiments_dir / name / "config.json")
+    baseline = None
+    if "compare_with" in config:
+        baseline = read_config(experiments_dir / config["compare_with"] / "config.json")
+    others = ev.other_final_runs(experiments_dir, name, experiment_id) if name else []
+    problems = ev.final_run_problems(config, repeated, baseline, others)
+    if problems:
+        sys.exit(
+            "Test is used once, for the configuration confirmed on dev "
+            "(docs/data_notes.md):\n  " + "\n  ".join(problems)
+        )
+    print(
+        f"Repeats {name} on test: same retriever, cut-offs and bootstrap settings; "
+        "the only run on test of that experiment."
+    )
+
+
 def compare_with_baseline(
     config: dict, experiments_dir: Path, annotations: list[dict], corpus: dict, records
 ) -> dict:
@@ -259,7 +283,9 @@ def main() -> None:
         )
 
     split = config["split"]
-    if split == "dev" or "confirms" in config:
+    if split == "test":
+        check_final_run(config, args.experiment.resolve().parent, experiment_id)
+    elif split == "dev" or "confirms" in config:
         check_confirmation(config, args.experiment.resolve().parent)
     corpus_path = args.processed / f"corpus-{split}.jsonl"
     annotations_path = args.processed / f"annotations-{split}.jsonl"

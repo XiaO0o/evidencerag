@@ -5,7 +5,8 @@ Usage:
 
 Reads config.json, results.json and run.json of each experiment folder, and
 official_check.json and comparison_by_group.json where there are. Folders that have no results.json yet are
-skipped. Retrieval experiments come first, train before dev, then answer experiments.
+skipped. Retrieval experiments come first, train before dev and test, then answer
+experiments.
 """
 
 import argparse
@@ -16,7 +17,7 @@ from evidencerag.evaluation import step_outcome
 from evidencerag.retrieval import changed_options
 
 GROUPS = ("1", "2", "3-5", "6+")
-SPLITS = ("train", "dev")
+SPLITS = ("train", "dev", "test")
 ANSWER_TYPES = {
     "extractive": "Extractive",
     "abstractive": "Abstractive",
