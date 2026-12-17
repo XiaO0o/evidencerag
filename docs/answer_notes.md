@@ -1,6 +1,6 @@
 # Answer notes
 
-Design decisions, checks and results of the answer step: how answers are scored, and what each answerer is given. Then how the answers are served: the API, the database it reads, its query log and errors, the web page, and Docker.
+Design decisions, checks and results of the answer step: how answers are scored, what each answerer is given, and the confirmation of the chosen setting on dev. Then how the answers are served: the API, the database it reads, its query log and errors, the web page, and Docker.
 
 ## Answer scoring and floors without a model (planned 2026-12-05, before any answer run)
 
@@ -767,6 +767,174 @@ Twelve of thirteen right, and the check holds.
 - **How much the answers vary.** Each question was answered once. The repeat run on the sample measured the variation there.
 
 **Consequence.** The setting of the answer step stays as chosen: Opus 5.5 on the reranker's first ten paragraphs, prompt v1, effort medium. The API will answer with it.
+
+## Confirmation on dev (planned 2026-12-16, before the runs)
+
+Every answer setting was chosen on train, and choosing among runs makes train numbers optimistic. Dev influenced no decision, and Claude had answered no dev question. The chosen setting runs once on all 1,005 dev questions, unchanged, after both floors. The runs check whether what train showed carries over: Claude's lead over the first paragraph, and refusals that follow the evidence. Plan and acceptance criteria: [issue #47](https://github.com/XiaO0o/evidencerag/issues/47).
+
+| Dev experiment | Repeats | Compared with |
+| --- | --- | --- |
+| [`2026-12-16_dev-answers-refuse`](../experiments/2026-12-16_dev-answers-refuse/) | `2026-12-05_answers-refuse` | |
+| [`2026-12-16_dev-answers-top-paragraph`](../experiments/2026-12-16_dev-answers-top-paragraph/) | `2026-12-05_answers-top-paragraph` | |
+| [`2026-12-16_dev-answers-opus-v1-k10`](../experiments/2026-12-16_dev-answers-opus-v1-k10/) | `2026-12-11_answers-opus-v1-k10` | `2026-12-16_dev-answers-top-paragraph` |
+
+### Decisions
+
+1. **A dev answer experiment only repeats a train one.** It names in `confirms` the recorded train answer experiment it repeats, which must have run on all of train, not on a sample. `evaluate_answers.py` refuses it, and `generate_answers.py` refuses it before any estimate, if:
+   - its answerer, bootstrap, `k` or `annotated_first` differ;
+   - its contexts do not come from the dev retrieval run that confirms the train run's;
+   - its `compare_with` does not name the dev run that repeats the train run's baseline.
+
+   Train experiments run as before, and test stays refused.
+2. **Contexts for dev are built and checked as those of train.** `build_contexts.py` runs the reranked fusion of [`2026-12-05_dev-rerank-qwen3`](../experiments/2026-12-05_dev-rerank-qwen3/) on every dev question and stores its first 20 paragraphs, after comparing them with that run's recorded per-question output. Any difference stops it.
+3. **Both floors first, then one paid run, with a budget of $12.** The floors are free, and their dev scores show how much more the annotators of dev give. Claude's prediction was written after them and committed before anything was sent. The cost was estimated at the prices in the code, which were checked again on 2026-12-16 and had not changed, and nothing was sent until the author confirmed the estimate.
+4. **The outcome of each metric, fixed before the runs**, follows the rule of the [retrieval confirmation](retrieval_notes.md#confirmation-on-dev-planned-2026-12-05-before-the-runs). Claude's score minus the first paragraph's, paired on the same questions, is confirmed when its 95% interval lies above zero, reversed when it lies below zero, and not resolved when it includes zero. `results.json` records it as `outcome_on_dev`.
+5. **Refusals are reported with their intervals, and without a pass mark**, in every group: the 60 unanswerable questions, the 870 answerable ones by whether their evidence was given, and the 75 disputed ones, which train left out because it had only 7.
+6. **Nothing is changed because of dev.** The setting stays whatever dev shows; a reversal would have been reported and its cause looked for on train. Dev scores are compared within dev only.
+7. **Scores, refusals and the paired comparison by group only.** No dev answer is read. Reading the misses of dev goes with the error analysis, after the test run.
+
+### Counted before the runs
+
+From the dev annotations and contexts, with no API calls:
+- 1,005 questions of 281 papers: 870 answerable, 60 that every annotator calls unanswerable, and 75 disputed.
+- Annotators per question: one for 261, two for 729, three or more for 15. So 744 have two or more, against 82 of the 2,593 train questions. Each question is scored with its best annotator, so dev scores are not comparable with train scores.
+- An annotator said unanswerable for 135 questions, and gave no text evidence for 241. One written answer contains the word "unanswerable". Every dev paper has paragraphs besides the abstract. The same counts on train give 278, 505, 3 written answers and 3 questions without paragraphs, as the train floors recorded.
+- Where the evidence lies among the ten paragraphs Claude is given:
+
+| Questions | Dev | Train |
+| --- | --- | --- |
+| Evidence ranked first | 328 (32.6%) | 723 (27.9%) |
+| First evidence at ranks 2 to 10 | 419 (41.7%) | 1,094 (42.2%) |
+| Evidence not among the ten | 76 (7.6%) | 275 (10.6%) |
+| No text evidence | 47 (4.7%) | 223 (8.6%) |
+| Unanswerable | 60 (6.0%) | 271 (10.5%) |
+| Disputed | 75 (7.5%) | 7 (0.3%) |
+
+Dev is easier for this setting. Its evidence is ranked first more often and missing from the ten less often, and fewer of its questions are unanswerable. It also has 75 disputed questions, where declining scores 1 on both metrics.
+
+### Predictions, written before the runs
+
+Also stored in each experiment's `config.json`. The floors' predictions were committed in `456de51`, Claude's in `5893c9b`, after the floors' results.
+
+- **Declining**: Answer-F1 135 / 1,005 = 13.4%, plus at most a trace from the one written answer that contains the word. Evidence-F1 exactly 241 / 1,005 = 24.0%. Both are above train, because a question scores 1 when any of its annotators said unanswerable or gave no text evidence. Refuses every question: 100%, with the interval [100, 100], in every group.
+- **First paragraph**: Answer-F1 between 8% and 14%, about 11%. Evidence-F1 between 25% and 32%: the first paragraph is annotated evidence for 344 questions (Hit@1 38.7% of the 888 scored), so at most 34.2%, and on train the floor reached 83% of the same bound, which gives 28.6%. Refuses nothing: 0%, with the interval [0, 0], in every group.
+- **Claude**:
+  - Answer-F1 between 51% and 60%, about 55.4%, and Evidence-F1 between 54% and 63%, about 58.3%, each with a 95% interval 4 to 7 points wide.
+  - Weighting the train run's scores in each group of the table above by the dev shares, with 10% to 40% of the disputed questions declined, gives 52.7% to 53.7% Answer-F1 and 56.6% to 57.6% Evidence-F1.
+  - The best annotator adds 2.2 and 1.2 points. The dev floor scored 9.8% more Answer-F1 and 1.8% more Evidence-F1 than its train groups weighted the same way. That lift was scaled by how much the best of two annotators lifts Claude's train run against the floor's, on the 82 train questions with two: 12.2% against 24.3% for Answer-F1, 12.8% against 9.1% for Evidence-F1.
+  - Against the first paragraph, Answer-F1 higher by 40 to 49 points and Evidence-F1 by 25 to 34: confirmed on both metrics.
+  - Declines 75 to 140 of the 1,005 questions: 40% to 75% of the 60 unanswerable, 4% to 8% of the 870 answerable, and 10% to 40% of the 75 disputed.
+  - Unusable replies below 1%.
+  - About 3,237,000 input tokens and 110 to 140 output tokens a question: $7.40 to $8.10, $7.65 estimated.
+- **All three**: the official evaluator gives the same Answer-F1 and Evidence-F1.
+
+### Checks of the confirmation itself
+
+- Unit tests accept an unchanged confirmation, and refuse each change in turn: another effort, another bootstrap seed, five paragraphs instead of ten, the annotated paragraphs first, contexts from the train retrieval, a comparison with the train floor, and the train split. Only a recorded run on all of train can be confirmed.
+- A test applies the check to every recorded dev answer experiment. Another checks that each dev comparison records the outcome its intervals give.
+- On dev, every refusal group has a share with an interval.
+- Tests: 447 before this task, 465 after, with 18 new.
+
+### Results (run 2026-12-16)
+
+The contexts were built first, from commit `a9a9fb9`. The reranked fusion ran on all 1,005 dev questions in 17.1 minutes (1,022 ms per question), and its first 10 paragraphs equal the recorded dev ranking on all 888 scored questions.
+
+The floors ran from `456de51`, the commit of their configs and predictions. Claude's config and prediction were committed in `5893c9b`, after the floors' records. The estimate, $7.65 for 1,005 requests, was within the budget of $12. Once the author had confirmed it, the requests went out as one batch, which finished in about 3 minutes (measured by hand, not recorded), and all 1,005 succeeded. The run was scored from `5893c9b`. Every run was reproduced with `--verify`, and the official evaluator gave the same numbers for all three, by type too. No reply was unusable.
+
+**A mistake found while scoring.** The comparison by group stopped with "the stored predictions do not give the recorded comparison: outcome_on_dev: present on one side only".
+- Commit `a9a9fb9` had added the outcome on dev to `evaluate_answers.py` only. `compare_answer_groups.py`, which rebuilds the recorded comparison from the stored predictions to check them, built it without the outcome.
+- No dev answer run with a `compare_with` existed before, so no test reached that path.
+- **The fix.** Commit `47a097f` builds the recorded comparison in one function, `answer_scoring.recorded_comparison`, for both scripts. One new test checks the function, and another checks the outcome recorded in every dev comparison against its intervals.
+- At the fix, `--verify` reproduces the records written at `5893c9b` unchanged, and those of the full train run, the ten-paragraph sample run and the dev floor. The train run's comparison by group is rebuilt unchanged.
+
+| Run | Questions | Answer-F1 | Evidence-F1 | Declined | Output tokens a question (thinking) | Cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| Opus 5.5, ten paragraphs | 1,005 | 54.0% [51.5, 56.5] | 59.8% [57.1, 62.7] | 112 | 119 (48) | $7.62 |
+| First paragraph, cited | 1,005 | 10.8% [10.0, 11.7] | 28.7% [25.8, 31.9] | 0 | | |
+| Declines every question | 1,005 | 13.5% [11.4, 15.7] | 24.0% [20.9, 27.1] | 1,005 | | |
+
+Against the first paragraph on the same questions:
+- Answer-F1 is higher by 43.2 points [+40.6, +45.8], and Evidence-F1 by 31.1 [+28.2, +34.1]. Both are confirmed.
+- Answer-F1 is higher on 822 questions, lower on 119 and the same on 64.
+- The first paragraph answered all 112 questions Claude declined.
+
+The same difference within the groups of the first paragraph's run, which are defined by its five paragraphs:
+
+| Questions | Count | Answer-F1 | Evidence-F1 | Adds to the difference (Answer / Evidence) |
+| --- | --- | --- | --- | --- |
+| Evidence among the five | 649 | 14.2 → 55.3, +41.1 [+38.2, +44.1] | 42.8 → 70.5, +27.7 [+23.9, +31.3] | +26.5 / +17.9 |
+| Evidence not among the five | 174 | 6.5 → 41.6, +35.2 [+29.4, +41.0] | 0.0 → 28.5, +28.5 [+23.3, +34.0] | +6.1 / +4.9 |
+| No text evidence | 47 | 3.6 → 44.0, +40.4 [+27.2, +54.2] | 0.0 → 23.4, +23.4 [+11.4, +34.9] | +1.9 / +1.1 |
+| Unanswerable | 60 | 0.0 → 61.7, +61.7 [+48.4, +74.5] | 0.0 → 61.7, +61.7 [+48.4, +74.5] | +3.7 / +3.7 |
+| Disputed | 75 | 4.7 → 71.5, +66.8 [+57.0, +76.7] | 14.7 → 61.6, +46.8 [+36.3, +57.9] | +5.0 / +3.5 |
+
+Declines and Answer-F1 by type, with question counts in parentheses:
+
+| | Dev | Train |
+| --- | --- | --- |
+| Declined, unanswerable | 61.7% [48.4, 74.5] (60) | 52.8% [46.9, 59.0] (271) |
+| Declined, answerable | 6.1% [4.5, 7.6] (870) | 7.1% [6.1, 8.3] (2,315) |
+| of which the evidence was among the ten | 3.9% [2.6, 5.3] (747) | 2.9% (1,817) |
+| of which it was not | 15.8% [8.5, 24.0] (76) | 16.7% (275) |
+| of which there is no text evidence | 25.5% [13.6, 36.7] (47) | 29.6% (223) |
+| Declined, disputed | 29.3% [19.2, 40.3] (75) | left out (7) |
+| Answer-F1, extractive | 54.1% (544) | 50.9% (1,316) |
+| Answer-F1, abstractive | 35.3% (259) | 29.1% (608) |
+| Answer-F1, yes/no | 83.1% (118) | 81.7% (398) |
+| Answer-F1, unanswerable | 70.2% (84) | 52.8% (271) |
+
+The floors on dev, by type of the best reference:
+
+| Answerer | Extractive | Abstractive | Yes/no | Unanswerable |
+| --- | --- | --- | --- | --- |
+| Declines every question | 0.1% (517) | 0.0% (252) | 0.0% (101) | 100% (135) |
+| First paragraph | 14.0% (563) | 12.1% (246) | 0.0% (114) | 0.0% (82) |
+
+#### Predictions against results
+
+All twenty right.
+
+| Prediction | Result | |
+| --- | --- | --- |
+| Declining: Answer-F1 135 / 1,005 = 13.4%, plus at most a trace from the one written answer that contains the word | 13.5%: the 135 questions, plus 0.7 of a question from that answer | right |
+| Declining: Evidence-F1 exactly 241 / 1,005 = 24.0% | exactly 241 / 1,005 | right |
+| Declining refuses every question, [100, 100] in every group | all of them, [100, 100] in every group | right |
+| First paragraph: Answer-F1 between 8% and 14%, about 11% | 10.8% | right |
+| First paragraph: Evidence-F1 between 25% and 32%, about 28.6% | 28.7% | right |
+| First paragraph refuses nothing, [0, 0] in every group | nothing | right |
+| Claude: Answer-F1 between 51% and 60%, about 55.4% | 54.0% [51.5, 56.5] | right |
+| Claude: Evidence-F1 between 54% and 63%, about 58.3% | 59.8% [57.1, 62.7] | right |
+| Each 95% interval 4 to 7 points wide | 5.0 and 5.5 points | right |
+| Answer-F1 above the first paragraph by 40 to 49 points, confirmed | +43.2 [+40.6, +45.8], confirmed | right |
+| Evidence-F1 above the first paragraph by 25 to 34 points, confirmed | +31.1 [+28.2, +34.1], confirmed | right |
+| Claude declines 75 to 140 of the 1,005 questions | 112 (11.1%) | right |
+| 40% to 75% of the 60 unanswerable | 61.7% | right |
+| 4% to 8% of the 870 answerable | 6.1% | right |
+| 10% to 40% of the 75 disputed | 29.3% | right |
+| Unusable replies below 1% | none | right |
+| About 3,237,000 input tokens | 3,211,377, 0.8% fewer | right |
+| 110 to 140 output tokens a question | 119, 48 of them thinking | right |
+| $7.40 to $8.10, $7.65 estimated | $7.62 | right |
+| The official evaluator gives the same numbers for all three | the same, by type too | right |
+
+#### What the numbers show
+
+1. **The setting's lead carries over.** On questions that influenced no decision, Claude is above the first paragraph by 43.2 points of Answer-F1 and 31.1 of Evidence-F1, against 41.8 and 29.2 on train, and both are confirmed. Every prediction held, the floors' included.
+2. **The lead comes from the same place.** The 649 questions whose evidence was among the floor's five paragraphs give most of it: 26.5 points of Answer-F1 and 17.9 of Evidence-F1, against 26.4 and 16.9 from the corresponding 1,563 on train.
+3. **Refusals follow the evidence on dev too.** Claude declines 3.9% of the answerable questions whose evidence it was given, 15.8% of those whose evidence was not among the ten, 25.5% of those without text evidence, and 61.7% of the unanswerable ones. Each train rate lies inside the dev interval of its group. It still answers 23 of the 60 unanswerable questions.
+4. **The disputed questions weigh more than on train**: 75 on dev, 7 on train. Claude declines 29.3% of them and scores 71.5% Answer-F1 on them, since declining matches the annotator who said unanswerable and an answer can match another.
+5. **The levels moved as counted.** Declining scores exactly what the dev annotations imply, and the first paragraph lands 0.1 point from the expected 28.6% Evidence-F1. Claude's Answer-F1 came in 1.4 points below the centre of its prediction, and its Evidence-F1 1.5 points above.
+6. **The cost is $0.0076 a question, as on train.** The run cost $7.62, with 3,195 input and 119 output tokens a question.
+
+#### What the numbers do not show
+
+- **The final quality of the system.** These numbers influenced no choice, but they count the best of up to three annotators. The final figures come from one run on test.
+- **Whether the setting is the best one.** Dev confirms that the setting chosen on train keeps its lead over the floor; it compares no other setting.
+- **Whether a citation is right when the annotators chose another paragraph.** Dev's second annotators make this rarer than on train, not impossible. Citations are reviewed by hand later in week 7.
+- **What the misses look like on dev, or why Claude answered 23 unanswerable questions.** No dev answer was read. The misses of dev are read with the error analysis after the test run.
+- **How much the answers vary.** Each question was answered once.
+
+**Consequence.** The setting stays as chosen, and the API keeps answering with it. Dev has now been used once for answers: a dev run of another answer setting would no longer be a fresh look, and its record would have to say so.
 
 ## Serving answers: `POST /ask` (planned 2026-12-13, before the code)
 

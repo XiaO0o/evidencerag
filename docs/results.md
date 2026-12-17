@@ -203,20 +203,24 @@ Every question of the split is scored, unanswerable ones included, with the offi
 | [2026-12-11_answers-haiku-v1-k10-sample](../experiments/2026-12-11_answers-haiku-v1-k10-sample/) | claude-haiku-5-5, prompt v1 | first 10 of 2026-12-05_rerank-qwen3 | train | 291 (sample train-100-papers) | 39.7 [35.6, 43.8] | 52.3 [47.1, 58.4] | same | `f46c8c4` |
 | [2026-12-11_answers-opus-v1-k10](../experiments/2026-12-11_answers-opus-v1-k10/) | claude-opus-5-5, prompt v1 | first 10 of 2026-12-05_rerank-qwen3 | train | 2,593 | 50.7 [49.2, 52.2] | 52.5 [50.9, 54.2] | same | `3bdbcb2` |
 | [2026-12-11_answers-sonnet-v1-k10-sample](../experiments/2026-12-11_answers-sonnet-v1-k10-sample/) | claude-sonnet-5-5, prompt v1 | first 10 of 2026-12-05_rerank-qwen3 | train | 291 (sample train-100-papers) | 41.4 [37.5, 45.2] | 53.7 [48.5, 59.0] | same | `f46c8c4` |
+| [2026-12-16_dev-answers-opus-v1-k10](../experiments/2026-12-16_dev-answers-opus-v1-k10/) | claude-opus-5-5, prompt v1 | first 10 of 2026-12-05_dev-rerank-qwen3 | dev | 1,005 | 54.0 [51.5, 56.5] | 59.8 [57.1, 62.7] | same | `5893c9b` |
+| [2026-12-16_dev-answers-refuse](../experiments/2026-12-16_dev-answers-refuse/) | refuse | first 5 of 2026-12-05_dev-rerank-qwen3 | dev | 1,005 | 13.5 [11.4, 15.7] | 24.0 [20.9, 27.1] | same | `456de51` |
+| [2026-12-16_dev-answers-top-paragraph](../experiments/2026-12-16_dev-answers-top-paragraph/) | top_paragraph | first 5 of 2026-12-05_dev-rerank-qwen3 | dev | 1,005 | 10.8 [10.0, 11.7] | 28.7 [25.8, 31.9] | same | `456de51` |
 
 ### Paired comparisons of answers
 
-Differences in percentage points on the same questions, with 95% intervals from resampling the same papers for both runs. Higher and lower count the questions whose Answer-F1 changed.
+Differences in percentage points on the same questions, with 95% intervals from resampling the same papers for both runs. Higher and lower count the questions whose Answer-F1 changed. A dev experiment repeats a train experiment unchanged (`confirms` in its config), and is compared with the dev experiment that repeats the train one's baseline. Its outcome on dev follows the rule of the retrieval runs, for each metric: confirmed when the interval lies above zero, reversed when it lies below, not resolved when it includes zero. Most dev questions have two or three annotators and the best one counts, so compare runs within a split, not the splits with each other.
 
-| Experiment | Compared with | Answer-F1 difference | Evidence-F1 difference | Higher | Lower |
-| --- | --- | --- | --- | --- | --- |
-| 2026-12-06_answers-opus-v1-k10-annotated-first-sample | 2026-12-06_answers-opus-v1-k10-sample | +3.3 [+1.5, +5.2] | +6.9 [+4.2, +10.0] | 66 | 44 |
-| 2026-12-06_answers-opus-v1-k10-repeat-sample | 2026-12-06_answers-opus-v1-k10-sample | -0.2 [-2.0, +1.4] | +0.2 [-1.4, +1.6] | 70 | 58 |
-| 2026-12-06_answers-opus-v1-k10-sample | 2026-12-06_answers-opus-v1-sample | +4.8 [+2.1, +7.6] | +1.1 [-1.5, +3.6] | 87 | 68 |
-| 2026-12-06_answers-opus-v1-sample | 2026-12-05_answers-top-paragraph | +33.9 [+30.0, +37.9] | +27.1 [+21.7, +32.5] | 203 | 49 |
-| 2026-12-11_answers-haiku-v1-k10-sample | 2026-12-06_answers-opus-v1-k10-sample | -9.4 [-12.8, -6.1] | -2.8 [-6.3, +0.4] | 74 | 109 |
-| 2026-12-11_answers-opus-v1-k10 | 2026-12-05_answers-top-paragraph | +41.8 [+40.2, +43.5] | +29.2 [+27.3, +31.0] | 1,983 | 335 |
-| 2026-12-11_answers-sonnet-v1-k10-sample | 2026-12-06_answers-opus-v1-k10-sample | -7.6 [-10.4, -5.0] | -1.4 [-4.7, +1.9] | 60 | 119 |
+| Experiment | Compared with | Answer-F1 difference | Evidence-F1 difference | Higher | Lower | Outcome on dev (Answer-F1 / Evidence-F1) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-06_answers-opus-v1-k10-annotated-first-sample | 2026-12-06_answers-opus-v1-k10-sample | +3.3 [+1.5, +5.2] | +6.9 [+4.2, +10.0] | 66 | 44 |  |
+| 2026-12-06_answers-opus-v1-k10-repeat-sample | 2026-12-06_answers-opus-v1-k10-sample | -0.2 [-2.0, +1.4] | +0.2 [-1.4, +1.6] | 70 | 58 |  |
+| 2026-12-06_answers-opus-v1-k10-sample | 2026-12-06_answers-opus-v1-sample | +4.8 [+2.1, +7.6] | +1.1 [-1.5, +3.6] | 87 | 68 |  |
+| 2026-12-06_answers-opus-v1-sample | 2026-12-05_answers-top-paragraph | +33.9 [+30.0, +37.9] | +27.1 [+21.7, +32.5] | 203 | 49 |  |
+| 2026-12-11_answers-haiku-v1-k10-sample | 2026-12-06_answers-opus-v1-k10-sample | -9.4 [-12.8, -6.1] | -2.8 [-6.3, +0.4] | 74 | 109 |  |
+| 2026-12-11_answers-opus-v1-k10 | 2026-12-05_answers-top-paragraph | +41.8 [+40.2, +43.5] | +29.2 [+27.3, +31.0] | 1,983 | 335 |  |
+| 2026-12-11_answers-sonnet-v1-k10-sample | 2026-12-06_answers-opus-v1-k10-sample | -7.6 [-10.4, -5.0] | -1.4 [-4.7, +1.9] | 60 | 119 |  |
+| 2026-12-16_dev-answers-opus-v1-k10 | 2026-12-16_dev-answers-top-paragraph | +43.2 [+40.6, +45.8] | +31.1 [+28.2, +34.1] | 822 | 119 | confirmed / confirmed |
 
 ### Paired comparisons by group
 
@@ -259,22 +263,30 @@ The comparisons above within the groups of the compared run's questions, so that
 | 2026-12-11_answers-sonnet-v1-k10-sample | 2026-12-06_answers-opus-v1-k10-sample | Answerable, no text evidence | 27 | 27 | 32.7 → 25.0, -7.7 [-16.0, +1.7] | 29.6 → 44.4, +14.8 [-4.2, +30.0] | -0.7 / +1.4 |
 | 2026-12-11_answers-sonnet-v1-k10-sample | 2026-12-06_answers-opus-v1-k10-sample | Unanswerable | 24 | 24 | 54.2 → 58.3, +4.2 [+0.0, +12.5] | 54.2 → 58.3, +4.2 [+0.0, +12.5] | +0.3 / +0.3 |
 | 2026-12-11_answers-sonnet-v1-k10-sample | 2026-12-06_answers-opus-v1-k10-sample | Disputed | 2 | 2 | 43.8 → 37.9, -5.9 [-9.7, -2.1] | 50.0 → 50.0, +0.0 [+0.0, +0.0] | -0.0 / +0.0 |
+| 2026-12-16_dev-answers-opus-v1-k10 | 2026-12-16_dev-answers-top-paragraph | Answerable, evidence given | 649 | 0 | 14.2 → 55.3, +41.1 [+38.2, +44.1] | 42.8 → 70.5, +27.7 [+23.9, +31.3] | +26.5 / +17.9 |
+| 2026-12-16_dev-answers-opus-v1-k10 | 2026-12-16_dev-answers-top-paragraph | Answerable, evidence not given | 174 | 0 | 6.5 → 41.6, +35.2 [+29.4, +41.0] | 0.0 → 28.5, +28.5 [+23.3, +34.0] | +6.1 / +4.9 |
+| 2026-12-16_dev-answers-opus-v1-k10 | 2026-12-16_dev-answers-top-paragraph | Answerable, no text evidence | 47 | 0 | 3.6 → 44.0, +40.4 [+27.2, +54.2] | 0.0 → 23.4, +23.4 [+11.4, +34.9] | +1.9 / +1.1 |
+| 2026-12-16_dev-answers-opus-v1-k10 | 2026-12-16_dev-answers-top-paragraph | Unanswerable | 60 | 0 | 0.0 → 61.7, +61.7 [+48.4, +74.5] | 0.0 → 61.7, +61.7 [+48.4, +74.5] | +3.7 / +3.7 |
+| 2026-12-16_dev-answers-opus-v1-k10 | 2026-12-16_dev-answers-top-paragraph | Disputed | 75 | 0 | 4.7 → 71.5, +66.8 [+57.0, +76.7] | 14.7 → 61.6, +46.8 [+36.3, +57.9] | +5.0 / +3.5 |
 
 ### Refusals
 
-Shares refused in the groups fixed in [data_notes.md](data_notes.md): unanswerable if every annotator said so, answerable if none did. Disputed questions are counted and left out. Answerable questions are also split by whether an annotated evidence paragraph was among those given to the answerer. Question counts in parentheses.
+Shares refused in the groups fixed in [data_notes.md](data_notes.md): unanswerable if every annotator said so, answerable if none did, disputed otherwise. Answerable questions are also split by whether an annotated evidence paragraph was among those given to the answerer. Train experiments count the disputed questions and leave them out, and give the shares by context without intervals; dev experiments, where refusals are analysed, give every group's share with its 95% interval. Question counts in parentheses.
 
-| Experiment | Unanswerable | Answerable | Answerable, evidence given | Answerable, evidence not given | Answerable, no text evidence | Disputed (left out) |
+| Experiment | Unanswerable | Answerable | Answerable, evidence given | Answerable, evidence not given | Answerable, no text evidence | Disputed |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-05_answers-refuse | 100.0 [100.0, 100.0] (271) | 100.0 [100.0, 100.0] (2,315) | 100.0 (1,563) | 100.0 (529) | 100.0 (223) | 7 |
-| 2026-12-05_answers-top-paragraph | 0.0 [0.0, 0.0] (271) | 0.1 [0.0, 0.4] (2,315) | 0.0 (1,563) | 0.0 (529) | 1.3 (223) | 7 |
-| 2026-12-06_answers-opus-v1-k10-annotated-first-sample | 54.2 [34.8, 75.0] (24) | 6.4 [3.5, 9.5] (265) | 3.8 (238) | n/a (0) | 29.6 (27) | 2 |
-| 2026-12-06_answers-opus-v1-k10-repeat-sample | 54.2 [34.8, 73.9] (24) | 7.9 [4.7, 11.3] (265) | 3.8 (211) | 18.5 (27) | 29.6 (27) | 2 |
-| 2026-12-06_answers-opus-v1-k10-sample | 54.2 [34.8, 75.0] (24) | 7.2 [4.2, 10.2] (265) | 2.8 (211) | 18.5 (27) | 29.6 (27) | 2 |
-| 2026-12-06_answers-opus-v1-sample | 58.3 [40.9, 77.3] (24) | 12.5 [8.7, 16.2] (265) | 7.4 (188) | 14.0 (50) | 44.4 (27) | 2 |
-| 2026-12-11_answers-haiku-v1-k10-sample | 54.2 [36.4, 73.9] (24) | 13.6 [9.4, 17.4] (265) | 8.1 (211) | 29.6 (27) | 40.7 (27) | 2 |
-| 2026-12-11_answers-opus-v1-k10 | 52.8 [46.9, 59.0] (271) | 7.1 [6.1, 8.3] (2,315) | 2.9 (1,817) | 16.7 (275) | 29.6 (223) | 7 |
-| 2026-12-11_answers-sonnet-v1-k10-sample | 58.3 [40.9, 77.3] (24) | 15.1 [10.9, 19.8] (265) | 9.5 (211) | 25.9 (27) | 48.1 (27) | 2 |
+| 2026-12-05_answers-refuse | 100.0 [100.0, 100.0] (271) | 100.0 [100.0, 100.0] (2,315) | 100.0 (1,563) | 100.0 (529) | 100.0 (223) | left out (7) |
+| 2026-12-05_answers-top-paragraph | 0.0 [0.0, 0.0] (271) | 0.1 [0.0, 0.4] (2,315) | 0.0 (1,563) | 0.0 (529) | 1.3 (223) | left out (7) |
+| 2026-12-06_answers-opus-v1-k10-annotated-first-sample | 54.2 [34.8, 75.0] (24) | 6.4 [3.5, 9.5] (265) | 3.8 (238) | n/a (0) | 29.6 (27) | left out (2) |
+| 2026-12-06_answers-opus-v1-k10-repeat-sample | 54.2 [34.8, 73.9] (24) | 7.9 [4.7, 11.3] (265) | 3.8 (211) | 18.5 (27) | 29.6 (27) | left out (2) |
+| 2026-12-06_answers-opus-v1-k10-sample | 54.2 [34.8, 75.0] (24) | 7.2 [4.2, 10.2] (265) | 2.8 (211) | 18.5 (27) | 29.6 (27) | left out (2) |
+| 2026-12-06_answers-opus-v1-sample | 58.3 [40.9, 77.3] (24) | 12.5 [8.7, 16.2] (265) | 7.4 (188) | 14.0 (50) | 44.4 (27) | left out (2) |
+| 2026-12-11_answers-haiku-v1-k10-sample | 54.2 [36.4, 73.9] (24) | 13.6 [9.4, 17.4] (265) | 8.1 (211) | 29.6 (27) | 40.7 (27) | left out (2) |
+| 2026-12-11_answers-opus-v1-k10 | 52.8 [46.9, 59.0] (271) | 7.1 [6.1, 8.3] (2,315) | 2.9 (1,817) | 16.7 (275) | 29.6 (223) | left out (7) |
+| 2026-12-11_answers-sonnet-v1-k10-sample | 58.3 [40.9, 77.3] (24) | 15.1 [10.9, 19.8] (265) | 9.5 (211) | 25.9 (27) | 48.1 (27) | left out (2) |
+| 2026-12-16_dev-answers-opus-v1-k10 | 61.7 [48.4, 74.5] (60) | 6.1 [4.5, 7.6] (870) | 3.9 [2.6, 5.3] (747) | 15.8 [8.5, 24.0] (76) | 25.5 [13.6, 36.7] (47) | 29.3 [19.2, 40.3] (75) |
+| 2026-12-16_dev-answers-refuse | 100.0 [100.0, 100.0] (60) | 100.0 [100.0, 100.0] (870) | 100.0 [100.0, 100.0] (649) | 100.0 [100.0, 100.0] (174) | 100.0 [100.0, 100.0] (47) | 100.0 [100.0, 100.0] (75) |
+| 2026-12-16_dev-answers-top-paragraph | 0.0 [0.0, 0.0] (60) | 0.0 [0.0, 0.0] (870) | 0.0 [0.0, 0.0] (649) | 0.0 [0.0, 0.0] (174) | 0.0 [0.0, 0.0] (47) | 0.0 [0.0, 0.0] (75) |
 
 ### Answer-F1 by type of the best reference
 
@@ -291,6 +303,9 @@ As in the official evaluator, each question counts under the type of the annotat
 | 2026-12-11_answers-haiku-v1-k10-sample | 47.0 (159) | 20.6 (71) | 35.2 (37) | 54.2 (24) |
 | 2026-12-11_answers-opus-v1-k10 | 50.9 (1,316) | 29.1 (608) | 81.7 (398) | 52.8 (271) |
 | 2026-12-11_answers-sonnet-v1-k10-sample | 46.0 (159) | 24.4 (71) | 43.5 (37) | 58.3 (24) |
+| 2026-12-16_dev-answers-opus-v1-k10 | 54.1 (544) | 35.3 (259) | 83.1 (118) | 70.2 (84) |
+| 2026-12-16_dev-answers-refuse | 0.1 (517) | 0.0 (252) | 0.0 (101) | 100.0 (135) |
+| 2026-12-16_dev-answers-top-paragraph | 14.0 (563) | 12.1 (246) | 0.0 (114) | 0.0 (82) |
 
 ### What is answered
 
@@ -307,6 +322,9 @@ Generated answers are read from stored responses, so their time per question is 
 | 2026-12-11_answers-haiku-v1-k10-sample | 83.2 | 14.3 | 1.6 | stored |
 | 2026-12-11_answers-opus-v1-k10 | 88.1 | 15.0 | 1.8 | stored |
 | 2026-12-11_answers-sonnet-v1-k10-sample | 81.4 | 18.6 | 1.6 | stored |
+| 2026-12-16_dev-answers-opus-v1-k10 | 88.9 | 15.5 | 1.8 | stored |
+| 2026-12-16_dev-answers-refuse | 0.0 | n/a | n/a | 0.00 |
+| 2026-12-16_dev-answers-top-paragraph | 100.0 | 82.7 | 1.0 | 0.00 |
 
 ### Generated answers
 
@@ -321,3 +339,4 @@ Unusable replies (cut off, declined by a safety classifier, not in the schema, c
 | 2026-12-11_answers-haiku-v1-k10-sample | claude-haiku-5-5 | medium | v1 | 242 | 0 | 49 | 0 (0.0%) | 3,253 | 111 (45) | $0.06 |
 | 2026-12-11_answers-opus-v1-k10 | claude-opus-5-5 | medium | v1 | 2,285 | 0 | 308 | 0 (0.0%) | 3,207 | 116 (47) | $19.64 |
 | 2026-12-11_answers-sonnet-v1-k10-sample | claude-sonnet-5-5 | medium | v1 | 237 | 0 | 54 | 0 (0.0%) | 3,253 | 77 (1) | $1.06 |
+| 2026-12-16_dev-answers-opus-v1-k10 | claude-opus-5-5 | medium | v1 | 893 | 0 | 112 | 0 (0.0%) | 3,195 | 119 (48) | $7.62 |
