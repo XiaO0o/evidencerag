@@ -11,6 +11,12 @@
 - Both floors on dev, then the answer setting once on all 1,005 dev questions, for $7.62 within a budget of $12. Every prediction was committed before its run.
 - A mistake found while scoring: the comparison by group did not rebuild the outcome on dev. Fixed with one shared function and two tests.
 - Tests: 447 to 465, with 18 new.
+- The dev confirmation merged as PR #48.
+- At the author's request, one attempt at a better prompt before the test run (issue #49):
+  - 30 misses of the full train run read first, labelled by Claude and not yet reviewed by the author;
+  - prompt v2, v1 with three changes taken from the reading, while v1 stays as it is;
+  - a pilot of 20 questions ($0.31), then all of train ($20.19), then, as v2 was chosen, one run on dev ($7.89). Every prediction and both rules were committed before the runs.
+- Tests: 465 to 467, with 2 new.
 
 ## Findings
 
@@ -22,6 +28,13 @@
 - Where the full train run misses points, measured by hand on its stored predictions, not recorded:
   - 29.7 of the 49.3 points of Answer-F1 it misses are on answered questions whose evidence was among the ten paragraphs;
   - there, extractive answers are about as long as the references (16.7 words against 14.9), but only 54% of their words are in the reference, and 63% of the reference's words in them: other words, more than too many words.
+- In the reading of 30 misses, 10 answers held the reference but added detail, and 6 remarked on what the paragraphs do not give.
+- Prompt v2 against v1:
+  - on train, Answer-F1 +2.8 points [+2.0, +3.7] and Evidence-F1 +0.0 [−0.7, +0.7], so the rule chose v2;
+  - on dev, Answer-F1 +5.6 [+4.2, +7.0], confirmed, but Evidence-F1 −1.2 [−2.3, −0.0], reversed. By the rule fixed before the runs, test uses v1.
+- Shorter answers made the gain: 10.2 words on average on train, against 15.0. The stricter rule for declining changed little: 322 declines against 308.
+- Predictions: 11 of 16 right on train, and 15 of 19 on dev. Most of the wrong ones are about declines, which changed less than expected, and about the size of the dev results.
+- The batches of 2,572 and 1,005 requests finished in about 5 and 7 minutes (measured by hand).
 
 ## Blockers
 
@@ -29,11 +42,8 @@
 
 ## Next
 
-- A pull request for the dev confirmation.
-- At the author's request, an attempt at a better prompt before the test run:
-  - designed and chosen on train only, and compared in pairs with prompt v1 on all of train;
-  - if chosen, confirmed once on dev, with its record saying that dev is no longer a fresh look;
-  - within the API credit left, keeping enough for the test run.
-- The run on test, then the review of citations and the error analysis, with the misses of dev.
-- Review the French strings, and the 30 answer-error labels and 40 disagreement labels carried over from week 4.
+- A pull request for prompt v2.
+- The run on test with prompt v1, about $11. About $12.94 of the API credit is left, computed from the costs of the runs.
+- Then the review of citations and the error analysis, with the misses of dev.
+- Review the French strings, the 60 answer-error labels (30 of them from this week) and the 40 disagreement labels.
 - Perhaps make the API answer as soon as the database is back, instead of at the pool's next try.
