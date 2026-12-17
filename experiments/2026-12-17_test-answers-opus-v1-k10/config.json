@@ -1,0 +1,23 @@
+{
+  "description": "Claude Opus 5.5 with prompt v1 on the first ten paragraphs of the reranked retrieval, effort medium: the answer setting chosen on train and confirmed on dev, 2026-12-16_dev-answers-opus-v1-k10 run once on test, unchanged, for the final figures. Prompt v2 was not adopted (issue #49). Compared with the first-paragraph floor's test run on the same questions (compare_with).",
+  "prediction": "Written before test is processed, from train and dev and the annotation count; no answer to a test question exists. On dev, the first annotator alone gives this setting 46.2% Answer-F1 and 51.7% Evidence-F1, and the best of all 54.0% and 59.8%; on the 729 dev questions with two annotators, the second adds 10.1 and 10.9 points (measured by hand). Train, almost all one annotator, gives 50.7% and 52.5%. With 2.45 annotations a question on test, about 48% and 52% with one annotator, plus about 10 and 11 points from the others: Answer-F1 between 54% and 63%, about 58.5%, and Evidence-F1 between 58% and 68%, about 63%, each with a 95% interval 3.5 to 6 points wide. Not comparable with dev or train. Against the first-paragraph floor on the same questions, Answer-F1 higher by 41 to 50 points and Evidence-F1 by 27 to 37, with paired intervals above zero (+43.2 and +31.1 on dev, +41.8 and +29.2 on train). Claude declines between 9% and 14% of the 1,451 questions (11.1% on dev, 11.9% on train). Unusable replies below 1%. At the cost a question of the train and dev runs ($0.0076 at batch prices), $10.50 to $11.60, about $11.00, within the budget of $12; the exact estimate follows once the contexts exist. The official evaluator gives the same Answer-F1 and Evidence-F1.",
+  "split": "test",
+  "contexts": {
+    "retrieval": "2026-12-17_test-rerank-qwen3",
+    "k": 10
+  },
+  "answerer": {
+    "method": "claude",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "prompt": "v1",
+    "max_tokens": 16000
+  },
+  "compare_with": "2026-12-17_test-answers-top-paragraph",
+  "budget_usd": 12,
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  },
+  "confirms": "2026-12-16_dev-answers-opus-v1-k10"
+}

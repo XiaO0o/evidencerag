@@ -330,6 +330,71 @@ def confirmation_problems(
     return problems
 
 
+def other_final_runs(
+    experiments_dir: Path, dev_experiment: str, besides: str
+) -> list[str]:
+    """The recorded test experiments other than `besides` that repeat `dev_experiment`.
+
+    Test is used once (docs/data_notes.md): a configuration confirmed on dev is run on
+    test by one experiment only, and a second one is refused.
+    """
+    found = []
+    for path in sorted(experiments_dir.glob("*/config.json")):
+        if path.parent.name == besides or not (path.parent / "results.json").exists():
+            continue
+        config = json.loads(path.read_text(encoding="utf-8"))
+        if config.get("split") == "test" and config.get("confirms") == dev_experiment:
+            found.append(path.parent.name)
+    return found
+
+
+def final_run_problems(
+    config: dict,
+    repeated: dict | None,
+    baseline: dict | None = None,
+    other_runs: Iterable[str] = (),
+) -> list[str]:
+    """Why a test config is not the one final run of a configuration confirmed on dev.
+
+    `config` names in `confirms` the recorded dev experiment it repeats; `repeated` is
+    that experiment's config, or None if it is not recorded. It must be a dev
+    confirmation of a train experiment, with the same retriever, cut-offs and
+    bootstrap. A test run is compared with nothing, or with the test run that repeats
+    the dev experiment's baseline: `baseline` is the config named in
+    `config["compare_with"]`, if any. `other_runs` are the other recorded test
+    experiments that repeat the same dev experiment (`other_final_runs`); there may
+    be none. An empty list means the run may go ahead.
+    """
+    if config["split"] != "test":
+        return [f"split is {config['split']}; a final run is on test"]
+    name = config.get("confirms")
+    if name is None:
+        return ["a test experiment names in `confirms` the dev experiment it repeats"]
+    if repeated is None:
+        return [f"{name} is not a recorded experiment; repeat only a recorded dev run"]
+    problems = []
+    if repeated.get("split") != "dev" or "confirms" not in repeated:
+        problems.append(f"{name} is not a dev confirmation of a train experiment")
+    for key in ("retriever", "ks", "bootstrap"):
+        if config.get(key) != repeated.get(key):
+            problems.append(f"{key} differs from {name}")
+    if baseline is not None:
+        expected = repeated.get("compare_with")
+        if expected is None:
+            problems.append(f"{name} is compared with nothing, so this run must not be")
+        elif baseline.get("split") != "test" or baseline.get("confirms") != expected:
+            problems.append(
+                f"{name} is compared with {expected}, so this run may only be compared "
+                f"with the test experiment that repeats {expected}"
+            )
+    others = sorted(other_runs)
+    if others:
+        problems.append(
+            f"{name} was already run on test, in {', '.join(others)}: test is used once"
+        )
+    return problems
+
+
 def compare(
     records: list[dict],
     baseline: list[dict],

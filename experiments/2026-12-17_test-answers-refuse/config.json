@@ -1,0 +1,17 @@
+{
+  "description": "Declines every question: the answer \"Unanswerable\" with no evidence. 2026-12-16_dev-answers-refuse run once on test, unchanged: a reference point for the final answer scores, and a check of the scorer where questions have 2.45 annotations on average.",
+  "prediction": "Written before test is processed, from dev and the annotation count. On dev, the first annotator alone gives this floor 9.5% Answer-F1 and 18.1% Evidence-F1, and the best of all 13.5% and 24.0%; on the 729 dev questions with two annotators, the second adds 5.1 and 7.8 points (measured by hand). With 2.45 annotations a question on test, Answer-F1 between 13% and 20%, about 16%, and Evidence-F1 between 23% and 32%, about 27%: the share of questions with an annotator who said unanswerable, and with one who gave no text evidence, plus at most a trace from written answers that contain the word. Refuses every question: 100%, with the interval [100, 100], in every group. The official evaluator gives the same Answer-F1 and Evidence-F1.",
+  "split": "test",
+  "contexts": {
+    "retrieval": "2026-12-17_test-rerank-qwen3",
+    "k": 5
+  },
+  "answerer": {
+    "method": "refuse"
+  },
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  },
+  "confirms": "2026-12-16_dev-answers-refuse"
+}

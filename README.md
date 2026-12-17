@@ -4,7 +4,7 @@ Question answering over English scientific papers, with citations that can be ch
 
 **Goal.** A user picks one paper from a fixed corpus and asks a question about it. The system retrieves the relevant paragraphs from that paper, generates an answer grounded in them, cites the paragraphs it used, and says so when the evidence is insufficient. Retrieval and answers are evaluated against the human annotations in [QASPER](https://arxiv.org/abs/2105.03011).
 
-> **Status: work in progress, week 7 of 8.** Only the rows marked *Implemented* below exist in this repository. The results so far are retrieval and answer results on the training and dev splits. Answers come from Claude Opus 5.5 with citations and refusals, compared with two floors that need no model; the setting chosen on train was confirmed once on dev, and a second prompt was tried and not adopted. A local API, `POST /ask`, answers with the chosen setting, reading the papers and their paragraph vectors from PostgreSQL with pgvector, and logs every question there. A web page on the same server asks it about one paper. `docker compose up` starts the database, the API and the page in containers, offline by default. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
+> **Status: work in progress, week 7 of 8.** Only the rows marked *Implemented* below exist in this repository. Retrieval and answers were compared on the training split and confirmed on dev. Answers come from Claude Opus 5.5 with citations and refusals, compared with two floors that need no model; a second prompt was tried and not adopted. The chosen configuration was then run once on the held-out test split, for the [final figures](#final-figures-on-the-held-out-test-split). A local API, `POST /ask`, answers with the chosen setting, reading the papers and their paragraph vectors from PostgreSQL with pgvector, and logs every question there. A web page on the same server asks it about one paper. `docker compose up` starts the database, the API and the page in containers, offline by default. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/).
 
 ## Status
 
@@ -31,11 +31,30 @@ Question answering over English scientific papers, with citations that can be ch
 | Docker: `docker compose up` starts PostgreSQL, loads it and serves the API and the page on this computer, offline by default, with the models on the CPU; checked in a container against the recorded answers and the stored contexts | Implemented | Week 6 |
 | Answer setting confirmed once on dev, unchanged, with both floors; each dev run checked to repeat its train configuration | Implemented | Week 7 |
 | A second prompt, written from a reading of 30 train misses, run on all of train and once on dev, and judged by rules fixed before the runs: not adopted, as its Evidence-F1 fell on dev | Implemented | Week 7 |
-| Held-out evaluation, manual citation review, error analysis | Planned | Week 7 |
+| Held-out evaluation: the chosen configuration run once on test, with both floors, each run checked to repeat its dev confirmation and to be the only one; scored with the official evaluator | Implemented | Week 7 |
+| Manual citation review, error analysis | Planned | Week 7 |
 
 Not planned for the first version: arbitrary PDF upload, OCR, cross-paper synthesis, multi-agent workflows, model fine-tuning.
 
 ## Results so far
+
+### Final figures, on the held-out test split
+
+The configuration chosen on train and confirmed on dev, run once on the 1,451 test questions, which influenced no decision: the reranked fusion of BM25 and dense retrieval, then Claude Opus 5.5 answering from its first ten paragraphs with prompt v1. Every prediction was committed before test was processed.
+
+| Measure | Test |
+| --- | --- |
+| Retrieval: Hit@5 | 82.4% [80.2, 84.5] |
+| Retrieval: Evidence Recall@5 | 74.1% [71.7, 76.4] |
+| Answers: Answer-F1 | 60.6% [58.8, 62.4] |
+| Answers: Evidence-F1 | 65.3% [63.2, 67.4] |
+| Answers: declined | 11.8% |
+
+- **Against the floors on test.** Declining every question scores 16.7% Answer-F1 and 29.2% Evidence-F1; answering with the first retrieved paragraph and citing it scores 12.3% and 36.8%. Claude is above the first paragraph by 48.3 points of Answer-F1 [+46.3, +50.4] and 28.5 of Evidence-F1 [+26.0, +31.2].
+- **Refusals follow the evidence.** Claude declines 3.9% [2.8, 5.1] of the answerable questions whose evidence it was given, 26.0% [16.2, 35.6] of those whose evidence was not among the ten paragraphs, and 69.6% [60.5, 78.8] of the 79 that every annotator called unanswerable.
+- **Not comparable with the train and dev figures below.** Test questions have the most annotators of the three splits, and every score takes the best annotator, so every method scores highest on test, the floors included.
+- **Scored like the official evaluator**, which gives the same numbers on every test run, by answer type too. The answer run cost $10.76.
+- Records: [`experiments/2026-12-17_test-rerank-qwen3`](experiments/2026-12-17_test-rerank-qwen3/), [`experiments/2026-12-17_test-answers-opus-v1-k10`](experiments/2026-12-17_test-answers-opus-v1-k10/), [`experiments/2026-12-17_test-answers-refuse`](experiments/2026-12-17_test-answers-refuse/) and [`experiments/2026-12-17_test-answers-top-paragraph`](experiments/2026-12-17_test-answers-top-paragraph/). Discussion: [retrieval](docs/retrieval_notes.md#final-run-on-test-planned-2026-12-17-before-the-run) and [answers](docs/answer_notes.md#final-run-on-test-planned-2026-12-17-before-the-runs).
 
 ### Retrieval
 
@@ -52,7 +71,7 @@ Methods were compared and chosen on the training split, then run once on dev, un
 
 - **Hit@5**: at least one annotated evidence paragraph is among the five returned. **Evidence Recall@5**: share of the annotated evidence paragraphs among the five returned. Brackets are 95% bootstrap intervals over papers.
 - 2,098 of the 2,593 training questions and 888 of the 1,005 dev questions are scored. The others have no text evidence to retrieve (unanswerable, evidence only in figures or tables, or no evidence given) and are counted by reason in [docs/results.md](docs/results.md).
-- These numbers are for comparing retrieval methods, not the project's final quality figures, which will be measured once on the held-out test split. Do not compare the train and dev columns with each other: most train questions have one annotator, most dev questions two or three, and a hit counts for any of them.
+- These numbers are for comparing retrieval methods; the final figures, from one run on test, are [above](#final-figures-on-the-held-out-test-split). Do not compare the train and dev columns with each other: most train questions have one annotator, most dev questions two or three, and a hit counts for any of them.
 - About a third of the 9.7-point gain over the baseline comes from leaving the abstract out of the ranking. The abstract is never annotated as evidence, so that part reflects the metric rather than better retrieval; the answer step will receive the abstract separately. Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md#bm25-variants-planned-2026-11-17-before-any-run).
 - Dense retrieval beats the combined BM25 by 3.7 points of Hit@5 [+1.3, +6.1] on the same questions. The two disagree on almost a third of the questions, and in 10 of 20 sampled questions that only BM25 gets (5 of them borderline), dense retrieval had returned a paragraph that answers but was not marked. Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md#dense-retrieval-planned-2026-11-17-before-the-run).
 - Fusing the two rankings adds 5.1 points [+3.4, +6.8] over dense retrieval alone, without tuning: it keeps about two thirds of the questions only one of them gets, and almost all that both get. Discussion: [docs/retrieval_notes.md](docs/retrieval_notes.md#rank-fusion-planned-2026-11-21-before-the-run).
@@ -92,7 +111,7 @@ Claude Opus 5.5 answers from the first ten paragraphs of the reranked retrieval,
   - On dev, it added 5.6 points of Answer-F1 [+4.2, +7.0], but lost 1.2 of Evidence-F1 [−2.3, −0.0], a reversal by the rule of the dev runs. By the rule fixed before the train run, the run on test therefore uses prompt v1.
   - Its answers are shorter, 10.2 words on average on train against 15.0, which is where the gain came from. The stricter rule for refusing changed little: 322 refusals on train against 308.
 - **Cost.** The run on all of train cost $19.64 at batch prices, about $0.0076 a question, and the dev run $7.62, at the same rate. Responses are stored, so scoring, re-checking and the official evaluator cost nothing.
-- Every setting was chosen on train. Dev influenced no choice and confirmed the setting once; the held-out test split gives the final figures.
+- Every setting was chosen on train. Dev influenced no choice and confirmed the setting once; the final figures, from one run on test, are [above](#final-figures-on-the-held-out-test-split).
 - Records: [`experiments/2026-12-11_answers-opus-v1-k10`](experiments/2026-12-11_answers-opus-v1-k10/), [`experiments/2026-12-05_answers-refuse`](experiments/2026-12-05_answers-refuse/), [`experiments/2026-12-05_answers-top-paragraph`](experiments/2026-12-05_answers-top-paragraph/), one `experiments/2026-12-*_answers-*-sample` folder for each run on the sample, one `experiments/2026-12-16_dev-answers-*` folder for each dev run, and [`experiments/2026-12-16_answers-opus-v2-k10`](experiments/2026-12-16_answers-opus-v2-k10/) for prompt v2 on train. All tables: [docs/results.md](docs/results.md). Discussion: [docs/answer_notes.md](docs/answer_notes.md), with the dev runs and prompt v2 in their own sections, [confirmation on dev](docs/answer_notes.md#confirmation-on-dev-planned-2026-12-16-before-the-runs) and [prompt v2](docs/answer_notes.md#prompt-v2-planned-2026-12-16-before-the-runs).
 
 ## Development setup
@@ -293,7 +312,11 @@ A recorded experiment is not overwritten. To check that it can be reproduced, re
 python scripts/evaluate_retrieval.py experiments/2026-11-15_bm25-baseline --verify
 ```
 
-A dev experiment only repeats a recorded train experiment, unchanged: its config names that experiment in `confirms`, and the run is refused if anything else differs ([experiments/README.md](experiments/README.md)).
+A dev experiment only repeats a recorded train experiment, unchanged: its config names that experiment in `confirms`, and the run is refused if anything else differs ([experiments/README.md](experiments/README.md)). A test experiment, likewise, repeats a recorded dev confirmation, and is refused if another test experiment repeats the same one: test is used once. The test split is processed only for that run:
+
+```bash
+python scripts/process_qasper.py --include-test
+```
 
 Answer experiments read stored contexts: the first 20 paragraphs that the reranked retrieval ranks for every question. They are built once, checked against the recorded rankings, and written to `data/contexts/`:
 

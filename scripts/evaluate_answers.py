@@ -30,8 +30,10 @@ difference. A config may also hold a `prediction`, written before the run.
 Settings are chosen on train. On dev, an experiment only confirms a recorded train
 experiment, named in `confirms`, and is refused unless it repeats it unchanged
 (evidencerag.answer_runs.confirmation_problems). Its results then also hold the outcome
-of the paired comparison on dev, and every group's refused share with an interval. The
-test split is reserved for the final evaluation (docs/data_notes.md). A recorded
+of the paired comparison on dev, and every group's refused share with an interval. Test
+is used once, for the final run: a test experiment repeats a recorded dev confirmation,
+named in `confirms`, unchanged, and a second test run of the same dev experiment is
+refused (evidencerag.answer_runs.final_run_problems, docs/data_notes.md). A recorded
 experiment is not overwritten. Run from the repository root.
 """
 
@@ -66,6 +68,10 @@ def read_config(path: Path) -> dict:
     problems = runs.config_problems(config)
     if not problems and config["split"] == "dev":
         problems = runs.confirmation_problems(config, path.resolve().parent.parent)
+    elif not problems and config["split"] == "test":
+        problems = runs.final_run_problems(
+            config, path.resolve().parent.parent, path.resolve().parent.name
+        )
     if problems:
         sys.exit(f"{path}: " + "\n  ".join(problems))
     return config

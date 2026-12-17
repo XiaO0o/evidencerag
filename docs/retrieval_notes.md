@@ -527,3 +527,66 @@ Four of six right. Both misses are about sizes, not about the ranking: the step 
 - **That the gains are all real.** As before, a paragraph that answers but was not marked counts as a miss for every method. Dev's extra annotators make this rarer, not impossible.
 
 **Consequence for later work.** Dev has now been used once for retrieval. If retrieval changes later, a second dev confirmation would no longer be a fresh look, and its record would have to say so.
+
+## Final run on test (planned 2026-12-17, before the run)
+
+The held-out test split is used once, for the final figures of the configuration chosen on train and confirmed on dev ([data_notes.md](data_notes.md#3-which-split-is-used-for-what)). For retrieval that is the reranked fusion: [`2026-12-17_test-rerank-qwen3`](../experiments/2026-12-17_test-rerank-qwen3/) repeats [`2026-12-05_dev-rerank-qwen3`](../experiments/2026-12-05_dev-rerank-qwen3/) unchanged. The answers of the same run are in [answer_notes.md](answer_notes.md#final-run-on-test-planned-2026-12-17-before-the-runs). Plan and acceptance criteria: [issue #51](https://github.com/XiaO0o/evidencerag/issues/51).
+
+### Decisions
+
+1. **One run, of the chosen method only.** No other retrieval method runs on test, so the test run is compared with nothing: the ranking of methods was confirmed on dev, and test adds the final figures.
+2. **The run is checked to be the final one.** A test config names in `confirms` the recorded dev experiment it repeats, which must itself confirm a train experiment. `evaluate_retrieval.py` refuses it if the retriever, cut-offs or bootstrap differ, if it is compared with anything but the test run of the dev experiment's baseline, or if another recorded test experiment repeats the same dev experiment (`evaluation.final_run_problems`).
+3. **Test is processed only now**, with `scripts/process_qasper.py --include-test`, after the prediction was committed. Its paragraph vectors are built with the dense component's settings, read from the reranked config, so they go to the same store as those of train and dev.
+4. **The prediction uses train, dev and three counts only**: 416 papers, 1,451 questions and 3,554 annotations, read in week 1 for the dataset statistics.
+
+### Prediction, written before the run
+
+Also stored in its `config.json`, committed in `4723451` before test was processed.
+
+- Each metric takes the best annotator, and test has 2.45 annotations a question, against 1.76 on dev and 1.03 on train. On the 548 dev questions with two annotators' evidence, the second one lifts Hit@5 from 78.1% to 85.2%, and Recall@5 from 68.2% to 75.9% (measured by hand on the dev run's per-question output).
+- Hit@5 between 77% and 85%, about 81%, and Recall@5 between 68% and 76%, about 72%, each with a 95% interval 4 to 6.5 points wide.
+- Hit@1 between 37% and 47%, and Hit@10 between 88% and 95%.
+- Between 1,250 and 1,380 of the 1,451 questions are scored.
+- About 1 s per question.
+
+### Results (run 2026-12-17)
+
+Run from commit `4723451`. Processing test left the train and dev files byte for byte as they were (checked against their SHA-256 before and after). The 20,233 test units were embedded in 8.8 minutes. The run was reproduced with `--verify`, and the contexts built from it equal its recorded ranking over the first 10 ranks of all 1,309 scored questions.
+
+| Metric | Test | Dev | Train |
+| --- | --- | --- | --- |
+| Hit@5 | 82.4% [80.2, 84.5] | 77.7% [74.5, 80.6] | 74.8% [72.7, 76.8] |
+| Evidence Recall@5 | 74.1% [71.7, 76.4] | 68.7% [65.7, 71.8] | 64.9% [62.8, 66.9] |
+| Hit@1 | 47.4% [44.2, 50.2] | 38.7% | 34.5% |
+| Hit@10 | 92.2% [90.6, 93.7] | 89.9% | 86.9% |
+| Scored questions | 1,309 of 1,451, from 408 papers | 888 of 1,005 | 2,098 of 2,593 |
+
+Of the 142 test questions not scored, every annotator called 79 unanswerable, 42 have evidence only in figures or tables, 1 only section names, and 20 were answered without evidence. Retrieval took 974 ms a question on average.
+
+#### Predictions against results
+
+Six of seven right.
+
+| Prediction | Result | |
+| --- | --- | --- |
+| Hit@5 between 77% and 85%, about 81% | 82.4% | right |
+| Recall@5 between 68% and 76%, about 72% | 74.1% | right |
+| Each interval 4 to 6.5 points wide | 4.3 and 4.7 points | right |
+| Hit@1 between 37% and 47% | 47.4% | wrong, by 0.4 points |
+| Hit@10 between 88% and 95% | 92.2% | right |
+| Between 1,250 and 1,380 questions scored | 1,309 | right |
+| About 1 s per question | 974 ms | right |
+
+#### What the numbers show
+
+1. **The final retrieval figures**: on questions that influenced no decision, the reranked fusion puts an annotated evidence paragraph among its first five for 82.4% of the scored test questions, and finds 74.1% of the annotated evidence there.
+2. **Test scores highest of the three splits, as predicted**, by 4.7 points of Hit@5 over dev and 7.6 over train. Test has the most annotators a question, and the best one counts. Hit@1 rose more than the prediction allowed (47.4% against 38.7% on dev), so the extra annotators help most at the top of the ranking. The papers differ too, and the two causes are not separated.
+3. **The cost is as on dev**, about 1 s a question.
+
+#### What the numbers do not show
+
+- **A comparison with other methods on test.** None ran there. The ranking of methods rests on train and dev.
+- **How the test scores would compare with one annotator a question.** Not computed: the prediction used dev's lifts instead.
+- **That every miss is a retrieval failure.** As on train and dev, a paragraph that answers but was not marked counts as a miss; test's extra annotators make this rarer, not impossible.
+
+**Consequence.** Test has been used for retrieval, once. Any later change to retrieval can no longer be measured on fresh questions.

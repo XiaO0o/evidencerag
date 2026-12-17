@@ -1,0 +1,38 @@
+{
+  "experiment": "2026-12-17_test-rerank-qwen3",
+  "started_at": "2026-12-17T19:43:29+00:00",
+  "git_commit": "47234516ef0b9b67271d1d322d161f9f7a335b66",
+  "uncommitted_code_changes": false,
+  "python": "3.14.6",
+  "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+  "packages": {
+    "snowballstemmer": "3.1.1",
+    "torch": "2.15.0",
+    "sentence-transformers": "6.3.0",
+    "transformers": "5.23.0",
+    "numpy": "2.5.5"
+  },
+  "data": {
+    "qasper_version": "0.3",
+    "corpus_file": "corpus-test.jsonl",
+    "corpus_sha256": "0634fbf9efb6f0e56f2dde8fca09faf8b2fbb17472c43d11a13d689eccb64ead",
+    "annotations_file": "annotations-test.jsonl",
+    "annotations_sha256": "9e3ffdb1b6e696fb92df1a20f29f6d483b4c884a378ffcf5530dc69efe9e8523"
+  },
+  "retrieval_seconds_total": 1275.3209571207408,
+  "retrieval_ms_per_question": {
+    "mean": 974.271166631582,
+    "p50": 956.3499999931082,
+    "p95": 1277.4214833276346
+  },
+  "per_question_output": "data/experiments/2026-12-17_test-rerank-qwen3/per_question.jsonl",
+  "embeddings": {
+    "directory": "data/embeddings/Qwen--Qwen3-Embedding-0.6B-2028ba7e9bb3",
+    "built_at": "2026-12-17T19:34:43+00:00",
+    "git_commit": "47234516ef0b9b67271d1d322d161f9f7a335b66",
+    "uncommitted_code_changes": false,
+    "corpus_sha256": "0634fbf9efb6f0e56f2dde8fca09faf8b2fbb17472c43d11a13d689eccb64ead",
+    "units_truncated": 2,
+    "seconds": 525.8067950829864
+  }
+}

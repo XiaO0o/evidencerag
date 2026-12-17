@@ -1,0 +1,17 @@
+{
+  "description": "Answers every question with the full text of the first paragraph of its context and cites that paragraph: 2026-12-16_dev-answers-top-paragraph run once on test, unchanged, on the contexts of the test retrieval run. The floor the final run of the answer setting is compared with.",
+  "prediction": "Written before test is processed, from dev and the annotation count. On dev, the first annotator alone gives this floor 8.4% Answer-F1 and 23.8% Evidence-F1, and the best of all 10.8% and 28.7%; on the 729 dev questions with two annotators, the second adds 3.2 and 6.9 points (measured by hand). On test, Answer-F1 between 9% and 15%, about 12%, and Evidence-F1 between 26% and 36%, about 31%. Refuses only the questions of a paper without paragraphs besides its abstract: one such paper among train's 888, none among dev's 281, so at most a few questions. The official evaluator gives the same Answer-F1 and Evidence-F1.",
+  "split": "test",
+  "contexts": {
+    "retrieval": "2026-12-17_test-rerank-qwen3",
+    "k": 5
+  },
+  "answerer": {
+    "method": "top_paragraph"
+  },
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  },
+  "confirms": "2026-12-16_dev-answers-top-paragraph"
+}

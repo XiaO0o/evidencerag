@@ -13,8 +13,10 @@ the evidence stands, then differ from the retrieval experiment's own ranking.
 An experiment may be limited to the papers of a committed sample (evidencerag.samples).
 
 Settings are chosen on train. On dev, an answer experiment only confirms a recorded train
-experiment, unchanged, named in `confirms` (`confirmation_problems`); the test split is
-reserved for the final evaluation (docs/data_notes.md).
+experiment, unchanged, named in `confirms` (`confirmation_problems`). Test is used once,
+for the final run: a test answer experiment repeats, unchanged, a dev confirmation named
+in `confirms`, and a second test run of the same dev experiment is refused
+(`final_run_problems`, docs/data_notes.md).
 """
 
 import json
@@ -35,7 +37,7 @@ OPTIONAL_CONFIG_KEYS = {
     "budget_usd",
     "confirms",
 }
-ALLOWED_SPLITS = ("train", "dev")
+ALLOWED_SPLITS = ("train", "dev", "test")
 CONTEXT_KEYS = {"retrieval", "k"}
 OPTIONAL_CONTEXT_KEYS = {"annotated_first"}
 
@@ -52,8 +54,8 @@ def config_problems(config: dict) -> list[str]:
     split = config["split"]
     if split not in ALLOWED_SPLITS:
         problems.append(
-            "answer experiments run on train, and on dev only to confirm a train one; "
-            "the test split is reserved for the final evaluation (docs/data_notes.md)."
+            "answer experiments run on train, on dev only to confirm a train one, and "
+            "on test only once, to repeat a dev confirmation (docs/data_notes.md)."
         )
     elif split == "dev":
         if not isinstance(config.get("confirms"), str):
@@ -63,6 +65,14 @@ def config_problems(config: dict) -> list[str]:
             )
         if "sample" in config:
             problems.append("a confirmation on dev answers every dev question")
+    elif split == "test":
+        if not isinstance(config.get("confirms"), str):
+            problems.append(
+                "on test, an answer experiment only repeats a recorded dev confirmation, "
+                "unchanged (docs/data_notes.md): name it in confirms"
+            )
+        if "sample" in config:
+            problems.append("the final run on test answers every test question")
     elif "confirms" in config:
         problems.append("confirms names the train experiment that a dev run repeats")
     contexts = config["contexts"]
@@ -160,6 +170,70 @@ def confirmation_problems(config: dict, experiments_dir: Path) -> list[str]:
         problems.append(
             f"{name} is compared with {baseline}, so this run must be compared with "
             f"the dev experiment that confirms {baseline}"
+        )
+    return problems
+
+
+def final_run_problems(
+    config: dict, experiments_dir: Path, experiment_id: str
+) -> list[str]:
+    """Why a test answer config is not the one final run of a setting confirmed on dev.
+
+    `config` names in `confirms` a recorded dev answer experiment, which must itself
+    repeat a train run unchanged (`confirmation_problems`). The answerer, the contexts'
+    k and `annotated_first`, and the bootstrap must be the same; the contexts must
+    come from the test retrieval experiment that repeats the dev one's; and
+    `compare_with` must name the test experiment that repeats the dev one's baseline,
+    or nothing if it had none. Test is used once: no other recorded experiment,
+    besides `experiment_id`, may repeat the same dev experiment on test. An empty list
+    means the run may go ahead.
+    """
+    if config["split"] != "test":
+        return [f"split is {config['split']}; a final run is on test"]
+    name = config.get("confirms")
+    if not isinstance(name, str):
+        return ["a test experiment names in `confirms` the dev experiment it repeats"]
+    repeated = _recorded_config(experiments_dir, name)
+    if repeated is None or not (experiments_dir / name / "results.json").exists():
+        return [f"{name} is not a recorded experiment; repeat only a recorded dev run"]
+    if "answerer" not in repeated:
+        return [f"{name} is not an answer experiment"]
+    if repeated.get("split") != "dev" or "confirms" not in repeated:
+        return [f"{name} is not a dev confirmation of a train experiment"]
+    problems = [
+        f"{name} does not repeat its train experiment: {problem}"
+        for problem in confirmation_problems(repeated, experiments_dir)
+    ]
+    for key in ("answerer", "bootstrap"):
+        if config[key] != repeated[key]:
+            problems.append(f"{key} differs from {name}")
+    for key in ("k", "annotated_first"):
+        if config["contexts"].get(key) != repeated["contexts"].get(key):
+            problems.append(f"contexts {key} differs from {name}")
+    retrieval = config["contexts"]["retrieval"]
+    expected = repeated["contexts"]["retrieval"]
+    on_test = _recorded_config(experiments_dir, retrieval) or {}
+    if on_test.get("split") != "test" or on_test.get("confirms") != expected:
+        problems.append(
+            f"the contexts must come from the test experiment that repeats {expected}, "
+            f"and {retrieval} does not"
+        )
+    baseline = repeated.get("compare_with")
+    found = None
+    if "compare_with" in config:
+        named = _recorded_config(experiments_dir, config["compare_with"]) or {}
+        found = named.get("confirms") if named.get("split") == "test" else None
+    if baseline is None and "compare_with" in config:
+        problems.append(f"{name} is compared with nothing, so this run must not be")
+    elif baseline is not None and found != baseline:
+        problems.append(
+            f"{name} is compared with {baseline}, so this run must be compared with "
+            f"the test experiment that repeats {baseline}"
+        )
+    others = ev.other_final_runs(experiments_dir, name, experiment_id)
+    if others:
+        problems.append(
+            f"{name} was already run on test, in {', '.join(others)}: test is used once"
         )
     return problems
 

@@ -4,7 +4,7 @@ One folder per experiment, named `<date it was set up>_<short name>`.
 
 | File | Written by | Contents |
 | --- | --- | --- |
-| `config.json` | hand | What to run: split, retrieval method with every parameter, cut-offs, bootstrap settings. Optionally `compare_with`, a recorded experiment to compare with on the same questions, and `prediction`, written before the run. On dev, `confirms`: the recorded train experiment it repeats unchanged. An answer experiment names instead its contexts (a recorded retrieval experiment and how many of its first paragraphs, `k`, optionally with `"annotated_first": true` to move every annotated evidence paragraph to the top of the ranking) and its answerer. It may name a `sample` of papers from `samples/`. One whose answerer calls the Claude API sets `budget_usd`, the most it may spend |
+| `config.json` | hand | What to run: split, retrieval method with every parameter, cut-offs, bootstrap settings. Optionally `compare_with`, a recorded experiment to compare with on the same questions, and `prediction`, written before the run. On dev, `confirms`: the recorded train experiment it repeats unchanged; on test, the recorded dev experiment it repeats unchanged. An answer experiment names instead its contexts (a recorded retrieval experiment and how many of its first paragraphs, `k`, optionally with `"annotated_first": true` to move every annotated evidence paragraph to the top of the ranking) and its answerer. It may name a `sample` of papers from `samples/`. One whose answerer calls the Claude API sets `budget_usd`, the most it may spend |
 | `results.json` | `scripts/evaluate_retrieval.py`, `scripts/evaluate_answers.py` | Metrics with intervals and counts; for generated answers also the kinds of reply, tokens and cost. A dev answer experiment with `compare_with` also records each metric's outcome on dev (`outcome_on_dev`): confirmed, reversed or not resolved. Depends only on code, data, config and, for generated answers, the stored responses |
 | `run.json` | `scripts/evaluate_retrieval.py`, `scripts/evaluate_answers.py` | Git commit, data checksums, start time, speed; for generated answers, the batches the responses came from |
 | `official_check.json` | `scripts/check_official_scores.py` | Optional, in an answer experiment. The official QASPER evaluator's numbers for the same predictions, next to ours, and whether they agree |
@@ -35,7 +35,7 @@ The API reads the papers and paragraph vectors of train and dev from PostgreSQL,
 1. **Commit the code before running.** `run.json` stores the git commit; with uncommitted code changes the record points at code that is not what ran, and is marked as such. The checks and the database loads store it too. In a Docker image, which holds no `.git`, they store the commit the image was built from.
 2. **A recorded experiment is never overwritten.** To try something else, make a new folder with a new `config.json`.
 3. **Every number shown elsewhere comes from here.** README and notes quote `results.json`; nothing is typed in from a terminal.
-4. **Only train and dev.** The test split is used once, at the end.
+4. **Test is used once.** A test experiment names in `confirms` the recorded dev confirmation it repeats, unchanged, and the runners refuse it if another recorded test experiment repeats the same one. Test was used on 2026-12-17, for the final run of the configuration confirmed on dev, and nothing is chosen because of it.
 5. **Write the prediction before the run.** Put it in `config.json` and commit the config before running, so the history shows it came first.
 6. **Dev only repeats train.** A dev experiment names in `confirms` the recorded train experiment it repeats. The runner refuses it if any setting differs or if its `compare_with` does not mirror the train one. A dev answer experiment repeats an answer experiment run on all of train, not on a sample, and reads its contexts from the dev retrieval experiment that confirms the train one's. `scripts/generate_answers.py` refuses it before any estimate if anything differs.
 7. **A paid run is estimated, and confirmed by the author, before anything is sent.** `scripts/generate_answers.py` estimates the cost and sends nothing without `--yes`, or if the estimate and what the experiment has already spent exceed its `budget_usd`. The live check of the API, `scripts/check_ask.py --live`, shows what it would send and sends nothing without `--yes`, within a budget of $0.10.
@@ -48,10 +48,17 @@ Run and record:
 python scripts/evaluate_retrieval.py experiments/2026-11-15_bm25-baseline
 ```
 
-For a dense retrieval experiment, embed the split's paragraphs first (stored under `data/embeddings/`, not committed):
+For a dense retrieval experiment, embed the split's paragraphs first (stored under `data/embeddings/`, not committed). An experiment whose retriever holds one dense component, such as a reranked fusion, works too:
 
 ```bash
 python scripts/build_embeddings.py experiments/2026-11-17_dense-qwen3
+```
+
+The final run on test processed test first, once, then embedded it with the dense component of the test retrieval experiment:
+
+```bash
+python scripts/process_qasper.py --include-test
+python scripts/build_embeddings.py experiments/2026-12-17_test-rerank-qwen3
 ```
 
 Re-run a recorded experiment and check that the numbers are the same (writes nothing):

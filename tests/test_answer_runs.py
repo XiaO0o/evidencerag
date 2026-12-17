@@ -31,6 +31,9 @@ def test_a_complete_config_has_no_problems():
     assert runs.config_problems(CONFIG | {"contexts": first, "budget_usd": 2.5}) == []
     on_dev = {"split": "dev", "confirms": "train-run"}
     assert runs.config_problems(CONFIG | on_dev | {"compare_with": "dev-floor"}) == []
+    # On test the config is well formed; final_run_problems checks what it repeats.
+    on_test = {"split": "test", "confirms": "dev-run"}
+    assert runs.config_problems(CONFIG | on_test) == []
 
 
 @pytest.mark.parametrize(
@@ -39,8 +42,9 @@ def test_a_complete_config_has_no_problems():
         {"split": "dev"},  # without confirms
         {"split": "dev", "confirms": 3},
         {"split": "dev", "confirms": "train-run", "sample": "train-100-papers"},
-        {"split": "test"},
-        {"split": "test", "confirms": "train-run"},
+        {"split": "test"},  # without confirms
+        {"split": "test", "confirms": "dev-run", "sample": "test-papers"},
+        {"split": "validation", "confirms": "dev-run"},
         {"confirms": "train-run"},  # on train
         {"contexts": {"retrieval": "retrieval-run"}},
         {"contexts": {"retrieval": "retrieval-run", "k": 0}},
@@ -409,3 +413,138 @@ def test_only_a_recorded_answer_run_on_all_of_train_is_confirmed(experiments):
             "on-a-sample ran on a sample of train; confirm a run on all of it"
         ],
     }
+
+
+@pytest.fixture
+def final(experiments):
+    """`experiments` with the setting confirmed on dev, and the retrieval and the floor
+    run on test."""
+    write_experiment(experiments, "setting-dev", confirmation())
+    retrieval = {"retriever": {"method": "bm25"}, "ks": [5]}
+    on_test = {"split": "test", "confirms": "rerank-dev"}
+    write_experiment(experiments, "rerank-test", on_test | retrieval)
+    floor_on_test = FLOOR | {"split": "test", "confirms": "floor-dev"}
+    floor_on_test["contexts"] = {"retrieval": "rerank-test", "k": 5}
+    write_experiment(experiments, "floor-test", floor_on_test)
+    return experiments
+
+
+def final_run(**changes):
+    """The test config that repeats setting-dev, with `changes` applied."""
+    return (
+        confirmation()
+        | {
+            "split": "test",
+            "confirms": "setting-dev",
+            "contexts": {"retrieval": "rerank-test", "k": 10},
+            "compare_with": "floor-test",
+        }
+        | changes
+    )
+
+
+def test_an_unchanged_final_run_has_no_problems(final):
+    assert runs.config_problems(final_run()) == []
+    assert runs.final_run_problems(final_run(), final, "setting-test") == []
+    floor = json.loads((final / "floor-test" / "config.json").read_text())
+    assert runs.final_run_problems(floor, final, "floor-test") == []
+
+
+@pytest.mark.parametrize(
+    ("changes", "problem"),
+    [
+        (
+            {"answerer": SETTING["answerer"] | {"prompt": "v2"}},
+            "answerer differs from setting-dev",
+        ),
+        (
+            {"bootstrap": {"samples": 1000, "seed": 1}},
+            "bootstrap differs from setting-dev",
+        ),
+        (
+            {"contexts": {"retrieval": "rerank-test", "k": 5}},
+            "contexts k differs from setting-dev",
+        ),
+        (
+            {
+                "contexts": {
+                    "retrieval": "rerank-test",
+                    "k": 10,
+                    "annotated_first": True,
+                }
+            },
+            "contexts annotated_first differs from setting-dev",
+        ),
+        (
+            {"contexts": {"retrieval": "rerank-dev", "k": 10}},
+            (
+                "the contexts must come from the test experiment that repeats "
+                "rerank-dev, and rerank-dev does not"
+            ),
+        ),
+        (
+            {"compare_with": "floor-dev"},
+            (
+                "setting-dev is compared with floor-dev, so this run must be compared "
+                "with the test experiment that repeats floor-dev"
+            ),
+        ),
+    ],
+)
+def test_a_final_run_that_differs_is_refused(final, changes, problem):
+    config = final_run(**changes)
+    assert runs.final_run_problems(config, final, "setting-test") == [problem]
+
+
+def test_a_final_run_repeats_a_recorded_dev_confirmation(final):
+    changed = confirmation(answerer=SETTING["answerer"] | {"effort": "high"})
+    write_experiment(final, "changed-dev", changed)
+    found = {
+        name: runs.final_run_problems(
+            final_run(confirms=name, answerer=changed["answerer"]),
+            final,
+            "setting-test",
+        )
+        for name in ("missing", "rerank-dev", "setting-train", "changed-dev")
+    }
+    assert found == {
+        "missing": [
+            "missing is not a recorded experiment; repeat only a recorded dev run"
+        ],
+        "rerank-dev": ["rerank-dev is not an answer experiment"],
+        "setting-train": [
+            "setting-train is not a dev confirmation of a train experiment"
+        ],
+        "changed-dev": [
+            (
+                "changed-dev does not repeat its train experiment: answerer differs from "
+                "setting-train"
+            )
+        ],
+    }
+    config = final_run()
+    del config["confirms"]
+    assert runs.final_run_problems(config, final, "setting-test") == [
+        "a test experiment names in `confirms` the dev experiment it repeats"
+    ]
+    assert runs.config_problems(config) == [
+        (
+            "on test, an answer experiment only repeats a recorded dev confirmation, "
+            "unchanged (docs/data_notes.md): name it in confirms"
+        )
+    ]
+    assert runs.final_run_problems(final_run(split="dev"), final, "x") == [
+        "split is dev; a final run is on test"
+    ]
+    assert runs.config_problems(final_run(sample="s")) == [
+        "the final run on test answers every test question"
+    ]
+
+
+def test_test_is_used_once_for_answers(final):
+    write_experiment(final, "setting-test", final_run())
+    write_experiment(final, "not-run-yet", final_run(), recorded=False)
+    assert runs.final_run_problems(final_run(), final, "setting-test") == []
+    assert runs.final_run_problems(final_run(), final, "setting-test-again") == [
+        "setting-dev was already run on test, in setting-test: test is used once"
+    ]

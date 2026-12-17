@@ -151,3 +151,114 @@ def test_recorded_dev_experiments_repeat_their_train_experiments():
             config, recorded(config["confirms"]), baseline
         )
         assert problems == [], experiment_id
+
+
+def final_config(repeated, **changes):
+    """A test config repeating the dev experiment "d", whose config is `repeated`."""
+    same = {k: v for k, v in repeated.items() if k not in ("compare_with", "confirms")}
+    return same | {"split": "test", "confirms": "d"} | changes
+
+
+def test_an_unchanged_final_run_has_no_problems():
+    repeated = dev_config(train_config())
+    assert ev.final_run_problems(final_config(repeated), repeated) == []
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("retriever", {"method": "bm25", "k1": 1.2, "b": 0.75}),
+        ("ks", [1, 5]),
+        ("bootstrap", {"samples": 1000, "seed": 1}),
+    ],
+)
+def test_a_final_run_that_differs_is_refused(key, value):
+    repeated = dev_config(train_config())
+    config = final_config(repeated, **{key: value})
+    assert ev.final_run_problems(config, repeated) == [f"{key} differs from d"]
+
+
+def test_a_final_run_repeats_a_recorded_dev_confirmation():
+    repeated = dev_config(train_config())
+    config = final_config(repeated)
+    unconfirmed = {k: v for k, v in repeated.items() if k != "confirms"}
+    not_dev = ["d is not a dev confirmation of a train experiment"]
+    assert ev.final_run_problems(config, None) == [
+        "d is not a recorded experiment; repeat only a recorded dev run"
+    ]
+    assert ev.final_run_problems(config, train_config()) == not_dev
+    assert ev.final_run_problems(config, unconfirmed) == not_dev
+    del config["confirms"]
+    assert ev.final_run_problems(config, repeated) == [
+        "a test experiment names in `confirms` the dev experiment it repeats"
+    ]
+    assert ev.final_run_problems(final_config(repeated, split="dev"), repeated) == [
+        "split is dev; a final run is on test"
+    ]
+
+
+def test_a_final_run_is_compared_with_nothing_or_the_test_run_of_the_baseline():
+    repeated = dev_config(train_config(compare_with="tb"), compare_with="db")
+    on_test = {"split": "test", "confirms": "db"}
+    assert ev.final_run_problems(final_config(repeated), repeated) == []
+    config = final_config(repeated, compare_with="b")
+    assert ev.final_run_problems(config, repeated, on_test) == []
+    assert ev.final_run_problems(config, repeated, on_test | {"split": "dev"}) == [
+        (
+            "d is compared with db, so this run may only be compared with the test "
+            "experiment that repeats db"
+        )
+    ]
+    plain = dev_config(train_config())
+    assert ev.final_run_problems(
+        final_config(plain, compare_with="b"), plain, on_test
+    ) == ["d is compared with nothing, so this run must not be"]
+
+
+def test_test_is_used_once(tmp_path):
+    runs_on_test = {
+        "this": ({"split": "test", "confirms": "d"}, True),
+        "other": ({"split": "test", "confirms": "d"}, True),
+        "not-run": ({"split": "test", "confirms": "d"}, False),
+        "elsewhere": ({"split": "test", "confirms": "e"}, True),
+        "on-dev": ({"split": "dev", "confirms": "d"}, True),
+    }
+    for name, (config, done) in runs_on_test.items():
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "config.json").write_text(json.dumps(config))
+        if done:
+            (tmp_path / name / "results.json").write_text("{}")
+    assert ev.other_final_runs(tmp_path, "d", besides="this") == ["other"]
+    assert ev.other_final_runs(tmp_path, "d", besides="new") == ["other", "this"]
+    repeated = dev_config(train_config())
+    assert ev.final_run_problems(final_config(repeated), repeated, None, ["other"]) == [
+        "d was already run on test, in other: test is used once"
+    ]
+
+
+def final_experiments(kind: str) -> list[str]:
+    """The committed test experiments whose config has `kind`: retriever or answerer."""
+    return [
+        path.parent.name
+        for path in sorted(EXPERIMENTS.glob("*/config.json"))
+        if recorded(path.parent.name)["split"] == "test"
+        and kind in recorded(path.parent.name)
+    ]
+
+
+def test_committed_test_experiments_are_each_the_one_final_run():
+    for experiment_id in final_experiments("retriever"):
+        config = recorded(experiment_id)
+        baseline = (
+            recorded(config["compare_with"]) if "compare_with" in config else None
+        )
+        others = ev.other_final_runs(EXPERIMENTS, config["confirms"], experiment_id)
+        problems = ev.final_run_problems(
+            config, recorded(config["confirms"]), baseline, others
+        )
+        assert problems == [], experiment_id
+    for experiment_id in final_experiments("answerer"):
+        problems = runs.final_run_problems(
+            recorded(experiment_id), EXPERIMENTS, experiment_id
+        )
+        assert problems == [], experiment_id
