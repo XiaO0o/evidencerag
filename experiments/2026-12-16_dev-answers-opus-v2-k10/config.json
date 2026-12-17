@@ -1,0 +1,23 @@
+{
+  "description": "Claude Opus 5.5 with prompt v2 answers every dev question: 2026-12-16_answers-opus-v2-k10 run once on dev, unchanged, because the rule fixed before the train run chose v2 (Answer-F1 +2.8 points [+2.0, +3.7] against v1, Evidence-F1 +0.0 [-0.7, +0.7]). Compared with the v1 dev run on the same questions (compare_with). Dev is no longer a fresh look for answers: the v1 dev results were known when v2 was designed, though no dev answer was read. The rule for the run on test, fixed before the train run: test uses v2 only if Answer-F1, the metric whose interval lay above zero on train, is confirmed here (paired 95% interval above zero) and neither metric is reversed (interval below zero); otherwise test uses v1.",
+  "prediction": "Counted before the run from the train run of v2 and the dev groups; no v2 answer to a dev question exists yet. On train, v2's gain over v1 came from the answered questions whose evidence was among the ten paragraphs (Answer-F1 +3.5 points [+2.5, +4.5] on 1,817 questions), with +1.2 where the evidence was not among them, +2.6 without text evidence and +0.4 on the unanswerable questions, while Evidence-F1 moved by 0.4 points or less in every group but those without text evidence (-0.9). Weighting these differences by the dev groups (747, 76, 47 and 60 questions, and 75 disputed counted like the unanswerable) gives Answer-F1 +2.9 and Evidence-F1 +0.1. So, against the v1 dev run on the same questions: Answer-F1 higher by 1.5 to 4.5 points, about 2.9, with a paired interval 2 to 4 points wide that lies above zero, so confirmed; Evidence-F1 between 1.5 points lower and 1.5 points higher, about 0, with an interval that includes zero, so not resolved, and not reversed. Test then uses v2 by the rule. Answer-F1 55.5% to 58.5% and Evidence-F1 58.3% to 61.3% (54.0% and 59.8% with v1), not comparable with train. Answer-F1 rises most on extractive questions (54.1% with v1). Answered replies have 9 to 12 words on average (15.5 with v1) and cite 1.5 to 1.75 paragraphs (1.75). Claude declines 100 to 135 of the 1,005 questions (112 with v1): 50% to 75% of the 60 unanswerable (61.7%), 5% to 8% of the 870 answerable (6.1%) and 20% to 40% of the 75 disputed (29.3%). Unusable replies below 1%. About 3,371,000 input tokens by the API's free token counting (on 20 requests, scaled by length), 3,355 a question, and 105 to 130 output tokens a question with thinking (117 in the v2 train run): $7.60 to $8.20 at batch prices, $7.92 estimated, within the budget of $9. The official evaluator gives the same Answer-F1 and Evidence-F1.",
+  "split": "dev",
+  "contexts": {
+    "retrieval": "2026-12-05_dev-rerank-qwen3",
+    "k": 10
+  },
+  "answerer": {
+    "method": "claude",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "prompt": "v2",
+    "max_tokens": 16000
+  },
+  "compare_with": "2026-12-16_dev-answers-opus-v1-k10",
+  "budget_usd": 9,
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  },
+  "confirms": "2026-12-16_answers-opus-v2-k10"
+}
