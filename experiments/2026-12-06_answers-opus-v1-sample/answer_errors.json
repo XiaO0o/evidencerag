@@ -366,6 +366,7 @@
   "labels": {
     "labelled_by": "Claude (AI assistant), 2026-12-06",
     "reviewed_by_author": false,
+    "changed_by_author": [],
     "categories": {
       "reference questionable": {
         "count": 7,

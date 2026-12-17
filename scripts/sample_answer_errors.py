@@ -22,9 +22,6 @@ from pathlib import Path
 
 from evidencerag import answer_errors as ae
 from evidencerag import answer_runs as runs
-from evidencerag import answer_scoring as scoring
-from evidencerag import claude_answers as claude
-from evidencerag import evaluation as ev
 from evidencerag.qasper_source import VERSION
 from evidencerag.responses import RESPONSES_DIR, ResponseStore
 
@@ -33,35 +30,6 @@ def table(header: list[str], rows: list[list]) -> list[str]:
     lines = ["| " + " | ".join(header) + " |", "|" + " --- |" * len(header)]
     lines += ["| " + " | ".join(str(cell) for cell in row) + " |" for row in rows]
     return lines + [""]
-
-
-def recorded_predictions(experiment: Path, config: dict) -> list[dict]:
-    """The stored per-question predictions, after checking they give the recorded results."""
-    experiment_id = experiment.resolve().name
-    results_path = experiment / "results.json"
-    predictions_path = Path("data/experiments") / experiment_id / "predictions.jsonl"
-    for path in (results_path, predictions_path):
-        if not path.exists():
-            sys.exit(f"{path} not found: read the misses of a recorded run")
-    with predictions_path.open(encoding="utf-8") as f:
-        records = [json.loads(line) for line in f]
-    recomputed = {"experiment": experiment_id, "split": config["split"]}
-    bootstrap = config["bootstrap"]
-    recomputed |= scoring.summarise(
-        records, bootstrap["samples"], bootstrap["seed"], split=config["split"]
-    )
-    generated = [r["generation"] for r in records if "generation" in r]
-    if generated:
-        recomputed["generation"] = claude.summarise_generation(generated)
-    recorded = json.loads(results_path.read_text(encoding="utf-8"))
-    recorded.pop("comparison", None)
-    found = ev.differences(recorded, recomputed)
-    if found:
-        sys.exit(
-            f"{predictions_path} does not give the recorded results:\n  "
-            + "\n  ".join(found)
-        )
-    return records
 
 
 def short_number(value: float) -> str:
@@ -143,6 +111,16 @@ def render(result: dict) -> str:
         f"Labelled by: {labels['labelled_by']}. Reviewed by the project author: {review}.",
         "",
     ]
+    changed = labels.get("changed_by_author", [])
+    if labels["reviewed_by_author"]:
+        out += [
+            (
+                f"The author changed {len(changed)} of the labels"
+                + (f": questions {', '.join(map(str, changed))}." if changed else ".")
+                + " The counts below are the reviewed labels."
+            ),
+            "",
+        ]
     rows = []
     for category, c in labels["categories"].items():
         low, high = c["ci95"]
@@ -315,7 +293,10 @@ def main() -> None:
 
     experiment_id = args.experiment.resolve().name
     config = json.loads((args.experiment / "config.json").read_text(encoding="utf-8"))
-    records = recorded_predictions(args.experiment, config)
+    try:
+        records = runs.recorded_predictions(args.experiment, config)
+    except ValueError as error:
+        sys.exit(str(error))
     pool = ae.misses(records)
     try:
         sample = ae.draw(pool, args.size, args.seed)
