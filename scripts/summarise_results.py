@@ -187,7 +187,11 @@ def render_retrieval(experiments: list[dict], link_prefix: str) -> list[str]:
             rows,
         )
 
-    confirming = [e for e in experiments if "confirms" in e["config"]]
+    confirming = [
+        e
+        for e in experiments
+        if "confirms" in e["config"] and e["results"]["split"] == "dev"
+    ]
     if confirming:
         by_id = {e["id"]: e for e in experiments}
         out += [
@@ -222,6 +226,41 @@ def render_retrieval(experiments: list[dict], link_prefix: str) -> list[str]:
                 "Hit@5 difference on train",
                 "Hit@5 difference on dev",
                 "Outcome on dev",
+            ],
+            rows,
+        )
+
+    final = [e for e in experiments if e["results"]["split"] == "test"]
+    if final:
+        by_id = {e["id"]: e for e in experiments}
+        out += [
+            "### Test",
+            "",
+            "The one final run on test repeats, unchanged, the dev experiment named in `confirms`, which repeats a train experiment. Test is used once, for the configuration confirmed on dev: no other retrieval method runs on it. Most test questions have more annotators than dev questions and the best one counts, so compare the splits with care.",
+            "",
+        ]
+        rows = []
+        for e in final:
+            dev = by_id[e["config"]["confirms"]]
+            train = by_id[dev["config"]["confirms"]]
+            rows.append(
+                [
+                    e["id"],
+                    dev["id"],
+                    pct(train["results"]["metrics"]["hit@5"]["value"]),
+                    pct(dev["results"]["metrics"]["hit@5"]["value"]),
+                    pct(e["results"]["metrics"]["hit@5"]["value"]),
+                    pct(e["results"]["metrics"]["recall@5"]["value"]),
+                ]
+            )
+        out += table(
+            [
+                "Test experiment",
+                "Repeats",
+                "Hit@5 on train",
+                "Hit@5 on dev",
+                "Hit@5 on test",
+                "Recall@5 on test",
             ],
             rows,
         )
@@ -450,7 +489,7 @@ def render_answers(experiments: list[dict], link_prefix: str) -> list[str]:
         out += [
             "### Paired comparisons of answers",
             "",
-            "Differences in percentage points on the same questions, with 95% intervals from resampling the same papers for both runs. Higher and lower count the questions whose Answer-F1 changed. A dev experiment repeats a train experiment unchanged (`confirms` in its config), and is compared with the dev experiment that repeats the train one's baseline. Its outcome on dev follows the rule of the retrieval runs, for each metric: confirmed when the interval lies above zero, reversed when it lies below, not resolved when it includes zero. Most dev questions have two or three annotators and the best one counts, so compare runs within a split, not the splits with each other.",
+            "Differences in percentage points on the same questions, with 95% intervals from resampling the same papers for both runs. Higher and lower count the questions whose Answer-F1 changed. A dev experiment repeats a train experiment unchanged (`confirms` in its config), and is compared with the dev experiment that repeats the train one's baseline. Its outcome on dev follows the rule of the retrieval runs, for each metric: confirmed when the interval lies above zero, reversed when it lies below, not resolved when it includes zero. A test experiment, the one final run, repeats a dev experiment in the same way. Most dev and test questions have two or more annotators and the best one counts, so compare runs within a split, not the splits with each other.",
             "",
         ]
         rows = []
@@ -526,7 +565,7 @@ def render_answers(experiments: list[dict], link_prefix: str) -> list[str]:
     out += [
         "### Refusals",
         "",
-        "Shares refused in the groups fixed in [data_notes.md](data_notes.md): unanswerable if every annotator said so, answerable if none did, disputed otherwise. Answerable questions are also split by whether an annotated evidence paragraph was among those given to the answerer. Train experiments count the disputed questions and leave them out, and give the shares by context without intervals; dev experiments, where refusals are analysed, give every group's share with its 95% interval. Question counts in parentheses.",
+        "Shares refused in the groups fixed in [data_notes.md](data_notes.md): unanswerable if every annotator said so, answerable if none did, disputed otherwise. Answerable questions are also split by whether an annotated evidence paragraph was among those given to the answerer. Train experiments count the disputed questions and leave them out, and give the shares by context without intervals; dev and test experiments give every group's share with its 95% interval. Question counts in parentheses.",
         "",
     ]
     rows = []
