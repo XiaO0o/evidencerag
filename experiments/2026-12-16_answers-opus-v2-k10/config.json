@@ -1,0 +1,22 @@
+{
+  "description": "Claude Opus 5.5 answers every train question with prompt v2 instead of v1, everything else as in 2026-12-11_answers-opus-v1-k10 (the first ten paragraphs of the reranker's ranking, effort medium). v2 changes three rules of v1, from the 30 misses of the v1 run read before it was written (issue #49): only the words that answer, in the paragraph's words and without added detail; no remarks on what the paragraphs do not give; and, outside yes/no questions, a decline when no paragraph states the answer. Compared with the v1 run on the same questions (compare_with). The rule for choosing, fixed before the run: v2 is chosen if the paired 95% interval of at least one metric lies above zero and neither lies below zero; otherwise v1 stays. If v2 is chosen, it runs once on dev, compared with the v1 dev run, and test uses v2 only if each metric whose interval lay above zero here is confirmed on dev and neither is reversed; otherwise test uses v1. A pilot of 20 questions, sent one at a time, checks the format first; its responses are reused by the full run.",
+  "prediction": "Measured before the run on the stored predictions of the v1 run, by hand and not recorded: of the 49.3 points of Answer-F1 it misses, 29.7 are on answered questions whose evidence was among the ten paragraphs; its extractive answers have 16.7 words against 14.9 for their references, with 53.9% precision and 62.5% recall, and trimming every answer to its best part would add at most 9.5 points. In the reading of 30 misses, 10 answers held the reference but added detail, 4 were right in other words, 6 commented on what the paragraphs do not give, and 2 answered an unanswerable question from what a paragraph suggests or around it. Shorter answers should recover part of the 9.5 points, and stricter declines a little of the 4.9 points that the 128 answered unanswerable questions cost, at the price of some declines of answerable questions; yes/no questions keep the rules of v1. So, against v1 on the same 2,593 questions: Answer-F1 higher by 0.5 to 5 points, about 2.5, with a paired interval above zero; Evidence-F1 between 1 point lower and 2 points higher, about 0.5, with an interval that does not lie below zero; each interval 1.5 to 3.5 points wide. v2 is then chosen by the rule. Answer-F1 rises most on extractive questions (50.9% with v1), and yes/no questions stay within 2 points of 81.7%. Answered replies have 6 to 11 words on average (15.0 with v1) and cite 1.5 to 1.8 paragraphs (1.75). Claude declines 330 to 450 of the 2,593 questions (308 with v1): 55% to 70% of the 271 unanswerable (52.8%) and 7.5% to 12% of the 2,315 answerable (7.1%). Unusable replies below 1%, and none among the 20 of the pilot. About 8,526,000 input tokens by the API's free token counting (on 20 requests, scaled by length), 3,289 a request against 3,207 with v1, and 95 to 125 output tokens a question with thinking (116 with v1): the 2,572 requests sent as a batch cost $19.30 to $20.20, and the 20 of the pilot about $0.30 at standard prices, $19.60 to $20.50 in all, within the budget of $22. The official evaluator gives the same Answer-F1 and Evidence-F1.",
+  "split": "train",
+  "contexts": {
+    "retrieval": "2026-12-05_rerank-qwen3",
+    "k": 10
+  },
+  "answerer": {
+    "method": "claude",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "prompt": "v2",
+    "max_tokens": 16000
+  },
+  "compare_with": "2026-12-11_answers-opus-v1-k10",
+  "budget_usd": 22,
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  }
+}
