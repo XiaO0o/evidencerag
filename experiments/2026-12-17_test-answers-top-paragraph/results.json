@@ -1,0 +1,115 @@
+{
+  "experiment": "2026-12-17_test-answers-top-paragraph",
+  "split": "test",
+  "questions": {
+    "total": 1451,
+    "answerable": 1208,
+    "unanswerable": 79,
+    "disputed": 164
+  },
+  "papers": 416,
+  "metrics": {
+    "answer_f1": {
+      "value": 0.12293054008234025,
+      "ci95": [
+        0.11432075235513528,
+        0.13129645605221887
+      ]
+    },
+    "evidence_f1": {
+      "value": 0.367607641784982,
+      "ci95": [
+        0.34234682699299096,
+        0.38984696401035634
+      ]
+    }
+  },
+  "answer_f1_by_type": {
+    "extractive": {
+      "questions": 794,
+      "value": 0.1688630736896483
+    },
+    "abstractive": {
+      "questions": 358,
+      "value": 0.12332353493530092
+    },
+    "boolean": {
+      "questions": 195,
+      "value": 0.0007441417592678098
+    },
+    "none": {
+      "questions": 104,
+      "value": 0.0
+    }
+  },
+  "refusals": {
+    "all_questions": 0.0,
+    "unanswerable": {
+      "questions": 79,
+      "refused": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "answerable": {
+      "questions": 1208,
+      "refused": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "by_context": {
+        "evidence_in_context": {
+          "questions": 978,
+          "refused": {
+            "value": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "evidence_not_in_context": {
+          "questions": 186,
+          "refused": {
+            "value": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "no_text_evidence": {
+          "questions": 44,
+          "refused": {
+            "value": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    "disputed": {
+      "questions": 164,
+      "refused": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      }
+    }
+  },
+  "answered": {
+    "share": 1.0,
+    "mean_answer_words": 80.7960027567195,
+    "mean_cited_paragraphs": 1.0
+  }
+}
