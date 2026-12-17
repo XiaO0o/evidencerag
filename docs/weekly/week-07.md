@@ -17,6 +17,14 @@
   - prompt v2, v1 with three changes taken from the reading, while v1 stays as it is;
   - a pilot of 20 questions ($0.31), then all of train ($20.19), then, as v2 was chosen, one run on dev ($7.89). Every prediction and both rules were committed before the runs.
 - Tests: 465 to 467, with 2 new.
+- Prompt v2 merged as PR #50.
+- The final run on test (issue #51):
+  - the runners accept a test experiment only as the one final run of a dev confirmation, unchanged;
+  - the four test configs, the reranked retrieval, both floors and the setting, committed with their predictions before test was processed;
+  - test processed, its 20,233 units embedded in 8.8 minutes, retrieval run and verified, and contexts built and checked;
+  - both floors, then the setting once on all 1,451 test questions, for $10.76 within a budget of $12.
+- The results summary shows the final run on test in a table of its own; it had first been listed as a dev confirmation.
+- Tests: 467 to 485, with 18 new.
 
 ## Findings
 
@@ -35,6 +43,11 @@
 - Shorter answers made the gain: 10.2 words on average on train, against 15.0. The stricter rule for declining changed little: 322 declines against 308.
 - Predictions: 11 of 16 right on train, and 15 of 19 on dev. Most of the wrong ones are about declines, which changed less than expected, and about the size of the dev results.
 - The batches of 2,572 and 1,005 requests finished in about 5 and 7 minutes (measured by hand).
+- The final figures, on test: Hit@5 82.4% [80.2, 84.5] and Evidence Recall@5 74.1% [71.7, 76.4]; Answer-F1 60.6% [58.8, 62.4] and Evidence-F1 65.3% [63.2, 67.4], with 11.8% of the questions declined.
+- On test, Claude is above the first paragraph by 48.3 points of Answer-F1 [+46.3, +50.4] and 28.5 of Evidence-F1 [+26.0, +31.2]. Its lead holds on all three splits.
+- Every score is highest on test, the floors' included, as predicted: test questions have the most annotators, and the best one counts.
+- Predictions for test: 22 of 24 right. Both misses lie less than a point above their ranges: Hit@1 47.4%, and the first paragraph's Evidence-F1 36.8%.
+- The test batch of 1,450 requests finished in about 4 minutes (measured by hand).
 
 ## Blockers
 
@@ -42,8 +55,8 @@
 
 ## Next
 
-- A pull request for prompt v2.
-- The run on test with prompt v1, about $11. About $12.94 of the API credit is left, computed from the costs of the runs.
-- Then the review of citations and the error analysis, with the misses of dev.
+- A pull request for the final run on test.
+- The review of citations by hand on a fixed sample, and the error analysis, with the misses of dev and test.
+- About $2.18 of the API credit is left, computed from the costs of the runs: no further paid run is planned.
 - Review the French strings, the 60 answer-error labels (30 of them from this week) and the 40 disagreement labels.
 - Perhaps make the API answer as soon as the database is back, instead of at the pool's next try.

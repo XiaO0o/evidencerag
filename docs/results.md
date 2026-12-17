@@ -29,6 +29,7 @@ Values are percentages of the scored questions. Questions are scored under the r
 | [2026-12-05_dev-fusion-rrf](../experiments/2026-12-05_dev-fusion-rrf/) | fusion of bm25 + dense, k=60 | dev | 888 | 73.1 [70.0, 76.1] | 63.9 [60.8, 67.0] | `1d4286f` |
 | [2026-12-05_dev-random](../experiments/2026-12-05_dev-random/) | random | dev | 888 | 21.8 [19.1, 24.5] | 15.3 [13.2, 17.6] | `1d4286f` |
 | [2026-12-05_dev-rerank-qwen3](../experiments/2026-12-05_dev-rerank-qwen3/) | rerank top 20 of (fusion of bm25 + dense, k=60) with Qwen/Qwen3-Reranker-0.6B | dev | 888 | 77.7 [74.5, 80.6] | 68.7 [65.7, 71.8] | `1d4286f` |
+| [2026-12-17_test-rerank-qwen3](../experiments/2026-12-17_test-rerank-qwen3/) | rerank top 20 of (fusion of bm25 + dense, k=60) with Qwen/Qwen3-Reranker-0.6B | test | 1,309 | 82.4 [80.2, 84.5] | 74.1 [71.7, 76.4] | `4723451` |
 
 ### Paired comparisons
 
@@ -61,6 +62,14 @@ Each dev experiment repeats a train experiment unchanged (`confirms` in its conf
 | 2026-12-05_dev-random | 2026-11-15_random-baseline | 18.4 | 21.8 |  |  |  |
 | 2026-12-05_dev-rerank-qwen3 | 2026-12-05_rerank-qwen3 | 74.8 | 77.7 | +7.4 [+5.6, +9.2] | +4.6 [+2.0, +7.2] | confirmed |
 
+### Test
+
+The one final run on test repeats, unchanged, the dev experiment named in `confirms`, which repeats a train experiment. Test is used once, for the configuration confirmed on dev: no other retrieval method runs on it. Most test questions have more annotators than dev questions and the best one counts, so compare the splits with care.
+
+| Test experiment | Repeats | Hit@5 on train | Hit@5 on dev | Hit@5 on test | Recall@5 on test |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-17_test-rerank-qwen3 | 2026-12-05_dev-rerank-qwen3 | 74.8 | 77.7 | 82.4 | 74.1 |
+
 ### Other cut-offs
 
 | Experiment | Hit@1 | Hit@3 | Hit@10 | Recall@1 | Recall@3 | Recall@10 |
@@ -80,6 +89,7 @@ Each dev experiment repeats a train experiment unchanged (`confirms` in its conf
 | 2026-12-05_dev-fusion-rrf | 32.2 | 60.5 | 85.8 | 25.5 | 50.8 | 78.9 |
 | 2026-12-05_dev-random | 5.0 | 14.6 | 38.2 | 3.0 | 9.6 | 29.6 |
 | 2026-12-05_dev-rerank-qwen3 | 38.7 | 67.5 | 89.9 | 31.9 | 58.6 | 82.6 |
+| 2026-12-17_test-rerank-qwen3 | 47.4 | 73.4 | 92.2 | 40.2 | 64.8 | 85.9 |
 
 ### Best possible recall
 
@@ -89,6 +99,7 @@ An evidence set with more than k paragraphs cannot be fully contained in k resul
 | --- | --- | --- | --- | --- |
 | train | 80.8 | 96.7 | 98.9 | 99.9 |
 | dev | 87.1 | 97.4 | 99.1 | 99.9 |
+| test | 89.7 | 97.9 | 99.4 | 99.9 |
 
 ### By number of evidence paragraphs
 
@@ -156,6 +167,10 @@ Questions grouped by the smallest evidence set any annotator gave. No intervals 
 | 2026-12-05_dev-rerank-qwen3 | 2 | 103 | 75.7 | 55.5 |
 | 2026-12-05_dev-rerank-qwen3 | 3-5 | 62 | 77.4 | 32.2 |
 | 2026-12-05_dev-rerank-qwen3 | 6+ | 21 | 95.2 | 20.1 |
+| 2026-12-17_test-rerank-qwen3 | 1 | 1,091 | 82.8 | 79.9 |
+| 2026-12-17_test-rerank-qwen3 | 2 | 115 | 80.9 | 58.0 |
+| 2026-12-17_test-rerank-qwen3 | 3-5 | 77 | 80.5 | 35.6 |
+| 2026-12-17_test-rerank-qwen3 | 6+ | 26 | 80.8 | 16.9 |
 
 ### What is returned
 
@@ -176,6 +191,7 @@ Questions grouped by the smallest evidence set any annotator gave. No intervals 
 | 2026-12-05_dev-fusion-rrf | 0.0 | 0.0 | 0.0 | 0.0 | 21.55 |
 | 2026-12-05_dev-random | 12.8 | 3.2 | 0.0 | 0.0 | 0.01 |
 | 2026-12-05_dev-rerank-qwen3 | 0.0 | 0.0 | 0.0 | 0.0 | 995.80 |
+| 2026-12-17_test-rerank-qwen3 | 0.0 | 0.0 | 0.0 | 0.0 | 974.27 |
 
 ### Questions not scored
 
@@ -185,6 +201,7 @@ These questions have no text evidence that maps to a paragraph, so no retrieval 
 | --- | --- | --- | --- | --- | --- | --- |
 | train | 2,593 | 2,098 | 271 | 139 | 3 | 82 |
 | dev | 1,005 | 888 | 60 | 35 | 4 | 18 |
+| test | 1,451 | 1,309 | 79 | 42 | 1 | 20 |
 
 ## Answers
 
@@ -208,10 +225,13 @@ Every question of the split is scored, unanswerable ones included, with the offi
 | [2026-12-16_dev-answers-opus-v2-k10](../experiments/2026-12-16_dev-answers-opus-v2-k10/) | claude-opus-5-5, prompt v2 | first 10 of 2026-12-05_dev-rerank-qwen3 | dev | 1,005 | 59.6 [57.1, 62.1] | 58.7 [56.0, 61.4] | same | `50a5f13` |
 | [2026-12-16_dev-answers-refuse](../experiments/2026-12-16_dev-answers-refuse/) | refuse | first 5 of 2026-12-05_dev-rerank-qwen3 | dev | 1,005 | 13.5 [11.4, 15.7] | 24.0 [20.9, 27.1] | same | `456de51` |
 | [2026-12-16_dev-answers-top-paragraph](../experiments/2026-12-16_dev-answers-top-paragraph/) | top_paragraph | first 5 of 2026-12-05_dev-rerank-qwen3 | dev | 1,005 | 10.8 [10.0, 11.7] | 28.7 [25.8, 31.9] | same | `456de51` |
+| [2026-12-17_test-answers-opus-v1-k10](../experiments/2026-12-17_test-answers-opus-v1-k10/) | claude-opus-5-5, prompt v1 | first 10 of 2026-12-17_test-rerank-qwen3 | test | 1,451 | 60.6 [58.8, 62.4] | 65.3 [63.2, 67.4] | same | `747aa87` |
+| [2026-12-17_test-answers-refuse](../experiments/2026-12-17_test-answers-refuse/) | refuse | first 5 of 2026-12-17_test-rerank-qwen3 | test | 1,451 | 16.7 [14.6, 19.0] | 29.2 [26.6, 31.9] | same | `4723451` |
+| [2026-12-17_test-answers-top-paragraph](../experiments/2026-12-17_test-answers-top-paragraph/) | top_paragraph | first 5 of 2026-12-17_test-rerank-qwen3 | test | 1,451 | 12.3 [11.4, 13.1] | 36.8 [34.2, 39.0] | same | `4723451` |
 
 ### Paired comparisons of answers
 
-Differences in percentage points on the same questions, with 95% intervals from resampling the same papers for both runs. Higher and lower count the questions whose Answer-F1 changed. A dev experiment repeats a train experiment unchanged (`confirms` in its config), and is compared with the dev experiment that repeats the train one's baseline. Its outcome on dev follows the rule of the retrieval runs, for each metric: confirmed when the interval lies above zero, reversed when it lies below, not resolved when it includes zero. Most dev questions have two or three annotators and the best one counts, so compare runs within a split, not the splits with each other.
+Differences in percentage points on the same questions, with 95% intervals from resampling the same papers for both runs. Higher and lower count the questions whose Answer-F1 changed. A dev experiment repeats a train experiment unchanged (`confirms` in its config), and is compared with the dev experiment that repeats the train one's baseline. Its outcome on dev follows the rule of the retrieval runs, for each metric: confirmed when the interval lies above zero, reversed when it lies below, not resolved when it includes zero. A test experiment, the one final run, repeats a dev experiment in the same way. Most dev and test questions have two or more annotators and the best one counts, so compare runs within a split, not the splits with each other.
 
 | Experiment | Compared with | Answer-F1 difference | Evidence-F1 difference | Higher | Lower | Outcome on dev (Answer-F1 / Evidence-F1) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -225,6 +245,7 @@ Differences in percentage points on the same questions, with 95% intervals from 
 | 2026-12-16_answers-opus-v2-k10 | 2026-12-11_answers-opus-v1-k10 | +2.8 [+2.0, +3.7] | +0.0 [-0.7, +0.7] | 756 | 543 |  |
 | 2026-12-16_dev-answers-opus-v1-k10 | 2026-12-16_dev-answers-top-paragraph | +43.2 [+40.6, +45.8] | +31.1 [+28.2, +34.1] | 822 | 119 | confirmed / confirmed |
 | 2026-12-16_dev-answers-opus-v2-k10 | 2026-12-16_dev-answers-opus-v1-k10 | +5.6 [+4.2, +7.0] | -1.2 [-2.3, -0.0] | 367 | 197 | confirmed / reversed |
+| 2026-12-17_test-answers-opus-v1-k10 | 2026-12-17_test-answers-top-paragraph | +48.3 [+46.3, +50.4] | +28.5 [+26.0, +31.2] | 1,238 | 143 |  |
 
 ### Paired comparisons by group
 
@@ -282,10 +303,15 @@ The comparisons above within the groups of the compared run's questions, so that
 | 2026-12-16_dev-answers-opus-v2-k10 | 2026-12-16_dev-answers-opus-v1-k10 | Answerable, no text evidence | 47 | 47 | 44.0 → 51.0, +7.0 [-2.0, +16.6] | 23.4 → 17.0, -6.4 [-17.0, +4.4] | +0.3 / -0.3 |
 | 2026-12-16_dev-answers-opus-v2-k10 | 2026-12-16_dev-answers-opus-v1-k10 | Unanswerable | 60 | 60 | 61.7 → 56.7, -5.0 [-11.1, +0.0] | 61.7 → 56.7, -5.0 [-11.1, +0.0] | -0.3 / -0.3 |
 | 2026-12-16_dev-answers-opus-v2-k10 | 2026-12-16_dev-answers-opus-v1-k10 | Disputed | 75 | 75 | 71.5 → 76.7, +5.2 [+0.0, +9.9] | 61.6 → 58.6, -3.0 [-8.7, +2.2] | +0.4 / -0.2 |
+| 2026-12-17_test-answers-opus-v1-k10 | 2026-12-17_test-answers-top-paragraph | Answerable, evidence given | 978 | 0 | 15.5 → 63.4, +47.9 [+45.6, +50.4] | 50.4 → 72.9, +22.4 [+19.1, +25.7] | +32.3 / +15.1 |
+| 2026-12-17_test-answers-opus-v1-k10 | 2026-12-17_test-answers-top-paragraph | Answerable, evidence not given | 186 | 0 | 6.4 → 42.0, +35.6 [+30.4, +40.9] | 0.0 → 33.6, +33.6 [+27.7, +39.4] | +4.6 / +4.3 |
+| 2026-12-17_test-answers-opus-v1-k10 | 2026-12-17_test-answers-top-paragraph | Answerable, no text evidence | 44 | 0 | 5.3 → 41.6, +36.3 [+22.2, +51.1] | 0.0 → 22.7, +22.7 [+11.1, +36.4] | +1.1 / +0.7 |
+| 2026-12-17_test-answers-opus-v1-k10 | 2026-12-17_test-answers-top-paragraph | Unanswerable | 79 | 0 | 0.0 → 69.6, +69.6 [+60.5, +78.8] | 0.0 → 69.6, +69.6 [+60.5, +78.8] | +3.8 / +3.8 |
+| 2026-12-17_test-answers-opus-v1-k10 | 2026-12-17_test-answers-top-paragraph | Disputed | 164 | 0 | 7.6 → 65.8, +58.3 [+51.8, +64.5] | 24.6 → 65.4, +40.8 [+33.1, +48.5] | +6.6 / +4.6 |
 
 ### Refusals
 
-Shares refused in the groups fixed in [data_notes.md](data_notes.md): unanswerable if every annotator said so, answerable if none did, disputed otherwise. Answerable questions are also split by whether an annotated evidence paragraph was among those given to the answerer. Train experiments count the disputed questions and leave them out, and give the shares by context without intervals; dev experiments, where refusals are analysed, give every group's share with its 95% interval. Question counts in parentheses.
+Shares refused in the groups fixed in [data_notes.md](data_notes.md): unanswerable if every annotator said so, answerable if none did, disputed otherwise. Answerable questions are also split by whether an annotated evidence paragraph was among those given to the answerer. Train experiments count the disputed questions and leave them out, and give the shares by context without intervals; dev and test experiments give every group's share with its 95% interval. Question counts in parentheses.
 
 | Experiment | Unanswerable | Answerable | Answerable, evidence given | Answerable, evidence not given | Answerable, no text evidence | Disputed |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -303,6 +329,9 @@ Shares refused in the groups fixed in [data_notes.md](data_notes.md): unanswerab
 | 2026-12-16_dev-answers-opus-v2-k10 | 56.7 [43.3, 69.6] (60) | 7.5 [5.8, 9.2] (870) | 5.1 [3.5, 6.7] (747) | 22.4 [13.1, 31.6] (76) | 21.3 [9.5, 32.7] (47) | 26.7 [16.9, 37.0] (75) |
 | 2026-12-16_dev-answers-refuse | 100.0 [100.0, 100.0] (60) | 100.0 [100.0, 100.0] (870) | 100.0 [100.0, 100.0] (649) | 100.0 [100.0, 100.0] (174) | 100.0 [100.0, 100.0] (47) | 100.0 [100.0, 100.0] (75) |
 | 2026-12-16_dev-answers-top-paragraph | 0.0 [0.0, 0.0] (60) | 0.0 [0.0, 0.0] (870) | 0.0 [0.0, 0.0] (649) | 0.0 [0.0, 0.0] (174) | 0.0 [0.0, 0.0] (47) | 0.0 [0.0, 0.0] (75) |
+| 2026-12-17_test-answers-opus-v1-k10 | 69.6 [60.5, 78.8] (79) | 6.0 [4.8, 7.3] (1,208) | 3.9 [2.8, 5.1] (1,087) | 26.0 [16.2, 35.6] (77) | 22.7 [11.1, 36.4] (44) | 26.8 [20.5, 33.3] (164) |
+| 2026-12-17_test-answers-refuse | 100.0 [100.0, 100.0] (79) | 100.0 [100.0, 100.0] (1,208) | 100.0 [100.0, 100.0] (978) | 100.0 [100.0, 100.0] (186) | 100.0 [100.0, 100.0] (44) | 100.0 [100.0, 100.0] (164) |
+| 2026-12-17_test-answers-top-paragraph | 0.0 [0.0, 0.0] (79) | 0.0 [0.0, 0.0] (1,208) | 0.0 [0.0, 0.0] (978) | 0.0 [0.0, 0.0] (186) | 0.0 [0.0, 0.0] (44) | 0.0 [0.0, 0.0] (164) |
 
 ### Answer-F1 by type of the best reference
 
@@ -324,6 +353,9 @@ As in the official evaluator, each question counts under the type of the annotat
 | 2026-12-16_dev-answers-opus-v2-k10 | 62.7 (567) | 35.9 (235) | 87.5 (120) | 65.1 (83) |
 | 2026-12-16_dev-answers-refuse | 0.1 (517) | 0.0 (252) | 0.0 (101) | 100.0 (135) |
 | 2026-12-16_dev-answers-top-paragraph | 14.0 (563) | 12.1 (246) | 0.0 (114) | 0.0 (82) |
+| 2026-12-17_test-answers-opus-v1-k10 | 61.1 (780) | 35.7 (330) | 88.6 (210) | 75.6 (131) |
+| 2026-12-17_test-answers-refuse | 0.0 (694) | 0.0 (334) | 0.0 (180) | 100.0 (243) |
+| 2026-12-17_test-answers-top-paragraph | 16.9 (794) | 12.3 (358) | 0.1 (195) | 0.0 (104) |
 
 ### What is answered
 
@@ -345,6 +377,9 @@ Generated answers are read from stored responses, so their time per question is 
 | 2026-12-16_dev-answers-opus-v2-k10 | 88.2 | 10.0 | 1.6 | stored |
 | 2026-12-16_dev-answers-refuse | 0.0 | n/a | n/a | 0.00 |
 | 2026-12-16_dev-answers-top-paragraph | 100.0 | 82.7 | 1.0 | 0.00 |
+| 2026-12-17_test-answers-opus-v1-k10 | 88.2 | 13.8 | 1.8 | stored |
+| 2026-12-17_test-answers-refuse | 0.0 | n/a | n/a | 0.00 |
+| 2026-12-17_test-answers-top-paragraph | 100.0 | 80.8 | 1.0 | 0.00 |
 
 ### Generated answers
 
@@ -362,3 +397,4 @@ Unusable replies (cut off, declined by a safety classifier, not in the schema, c
 | 2026-12-16_answers-opus-v2-k10 | claude-opus-5-5 | medium | v2 | 2,269 | 2 | 322 | 0 (0.0%) | 3,340 | 117 (59) | $20.50 |
 | 2026-12-16_dev-answers-opus-v1-k10 | claude-opus-5-5 | medium | v1 | 893 | 0 | 112 | 0 (0.0%) | 3,195 | 119 (48) | $7.62 |
 | 2026-12-16_dev-answers-opus-v2-k10 | claude-opus-5-5 | medium | v2 | 886 | 0 | 119 | 0 (0.0%) | 3,328 | 119 (61) | $7.89 |
+| 2026-12-17_test-answers-opus-v1-k10 | claude-opus-5-5 | medium | v1 | 1,280 | 0 | 171 | 0 (0.0%) | 3,153 | 111 (44) | $10.76 |

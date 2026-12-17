@@ -230,6 +230,7 @@ The middle three rows cover questions where two or more annotators gave mapped t
 ### Change log
 
 - 2026-11-11: rules 1 to 3 decided.
+- 2026-12-17: test used, once, for the final run of the configuration confirmed on dev, with the two answer floors, which choose nothing, as reference points ([issue #51](https://github.com/XiaO0o/evidencerag/issues/51)). Test was processed only after every prediction for it was committed. The runners refuse any other run on test: a test experiment must repeat a recorded dev confirmation unchanged, and only one may repeat each.
 
 ## Corpus processing (decided 2026-11-12)
 
