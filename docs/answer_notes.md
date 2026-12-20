@@ -1,6 +1,6 @@
 # Answer notes
 
-Design decisions, checks and results of the answer step: how answers are scored, what each answerer is given, the confirmation of the chosen setting on dev, a second prompt that was tried and not adopted, and the final run on test. Then how the answers are served: the API, the database it reads, its query log and errors, the web page, and Docker.
+Design decisions, checks and results of the answer step: how answers are scored, what each answerer is given, the confirmation of the chosen setting on dev, a second prompt that was tried and not adopted, the final run on test, and its review by hand. Then how the answers are served: the API, the database it reads, its query log and errors, the web page, and Docker.
 
 ## Answer scoring and floors without a model (planned 2026-12-05, before any answer run)
 
@@ -1295,6 +1295,78 @@ With the seven predictions of the retrieval run, 22 of 24 were right; both misse
 - **How much the answers vary.** Each question was answered once.
 
 **Consequence.** These are the final figures of the project's configuration. Test has been used once for answers and once for retrieval, and no setting will be changed because of it.
+
+## Review by hand of the final run (planned 2026-12-17, before the reading)
+
+The metrics judge an answer only against the annotators. Evidence-F1 counts a cited paragraph as wrong whenever no annotator marked it, even if it states the answer, and Answer-F1 gives a right answer in other words a low score. Two readings of the final run on test check what the metrics cannot: the author's review of a sample of citations and answers, and a reading of a sample of misses. Plan and acceptance criteria: [issue #53](https://github.com/XiaO0o/evidencerag/issues/53). Records, in [`2026-12-17_test-answers-opus-v1-k10`](../experiments/2026-12-17_test-answers-opus-v1-k10/): [`citation_review.md`](../experiments/2026-12-17_test-answers-opus-v1-k10/citation_review.md) with `citation_labels.json`, and [`answer_errors.md`](../experiments/2026-12-17_test-answers-opus-v1-k10/answer_errors.md) with `answer_error_labels.json`.
+
+### Decisions
+
+1. **The author reviews 40 answered test questions**, drawn with seed 0 from the 1,280 that Claude answered (`scripts/sample_citations.py`).
+   - The reading file shows the question, Claude's answer and the text of each cited paragraph. The abstract and the annotators' answers are folded away, and no score and no mark of the annotated paragraphs is shown, so that neither steers the judgment.
+   - Each citation is labelled S if it supports the answer, P if it supports part of it or only suggests it, and N if it does not. The answer is labelled R if it is right by the paper, P if it is partly right, and W if it is wrong.
+   - The author writes one line a question. The script checks the lines against the sample and counts them.
+2. **Claude labels 30 misses of the test run, and the author reviews every label.** The misses are drawn with seed 0 and labelled with the categories of the earlier readings (`scripts/sample_answer_errors.py`). A label the author changes takes the author's category, and keeps Claude's in `claude_category`.
+3. **Intervals** resample the 40 answers, each with its citations, which were judged together, and the 30 labelled misses, as in the earlier readings. A label never given has as upper end the exact one-sided 95% bound for finding none.
+4. **Free, and nothing changes because of it.** No API call, and no setting is chosen on test.
+
+### The review of citations and answers (labelled by the author, 2026-12-18)
+
+The 40 answers cite 64 paragraphs: 22 answers cite one paragraph, 13 cite two, and 5 cite three or more.
+
+| Citations | Count | Share [95% interval] |
+| --- | --- | --- |
+| S, supports the answer | 31 | 48% [34, 64] |
+| P, supports part of it, or only suggests it | 32 | 50% [34, 64] |
+| N, does not support it | 1 | 2% [0, 5] |
+
+| Answers, judged by the paper | Count | Share [95% interval] |
+| --- | --- | --- |
+| R, right | 32 | 80% [68, 92] |
+| P, partly right | 7 | 18% [8, 30] |
+| W, wrong | 1 | 2% [0, 8] |
+
+Against the metrics:
+- 8 of the 31 citations labelled S cite a paragraph that no annotator gave as evidence. Evidence-F1 counts each of them as wrong.
+- 11 of the 32 answers labelled R score Answer-F1 below 0.5.
+
+Most P labels are parts of a whole: 29 of the 32 are in answers that cite two or more paragraphs, and the author's notes on several of these say which part of the answer each paragraph gives. The other 3 are single citations that only suggest the answer. By the author's note, the one citation labelled N describes aggregation only. Of the 7 partly right answers, the notes mostly name items the answer leaves out. The one wrong answer gives a vocabulary size where the question asks for the length of a dataset.
+
+### The misses on test (labelled by Claude 2026-12-17, reviewed by the author 2026-12-18)
+
+A miss is a question with Answer-F1 below 0.5, the 164 disputed questions left out: 519 of the 1,451 test questions, 72 declined and 447 answered. All 30 drawn are answerable questions.
+
+| Category | Claude's labels | Reviewed by the author | Share of the 519 misses [95% interval] |
+| --- | --- | --- | --- |
+| evidence not given | 10 | 14 | 47% [27, 63] |
+| right but too long | 9 | 7 | 23% [10, 37] |
+| reference questionable | 1 | 6 | 20% [7, 37] |
+| right in other words | 7 | 2 | 7% [0, 17] |
+| wrong yes/no | 3 | 1 | 3% [0, 10] |
+| answered the unanswerable; declined with evidence given; wrong with evidence given | 0 each | 0 each | 0% [0, 10] |
+
+- **The author kept 20 of Claude's labels and changed 10** (questions 7, 8, 11, 12, 19, 21, 23, 24, 25 and 30). For 7 of the 10, the author chose the category that Claude's note had named as a near alternative.
+- **Nine of the changes moved a label away from the reply**, from right in other words, right but too long or wrong yes/no, to evidence not given or reference questionable. The tenth moved from evidence not given to reference questionable.
+- **One miss is Claude's own mistake** (question 26): it answered no where the references say yes, although a paragraph it cited supports yes.
+- **One citation of an annotated paragraph scored no Evidence-F1**, because the annotator's evidence text differs from the paragraph by whitespace (question 27), as in the reading of train.
+
+In the [reading of 30 misses of the full train run](#reading-30-misses-labelled-2026-12-16), whose labels are Claude's and not reviewed, evidence not given was 30% of the misses, right but too long 33% and right in other words 13%. The readers differ, and the intervals are wide, so the comparison does not show a change between the splits.
+
+### What the numbers show
+
+1. **Claude's citations nearly always support its answers**: 63 of the 64 cited paragraphs support the answer at least in part, judged by the author against the paper. 29 of them support one part of an answer that rests on several paragraphs.
+2. **Most answers are right by the paper**: 32 of the 40, with 7 partly right and 1 wrong.
+3. **The metrics understate both.** 8 of the 31 fully supporting citations were never marked by an annotator, and 11 of the 32 right answers score Answer-F1 below 0.5.
+4. **Most misses come before the answer is written.** Of the 30 misses, 14 lack the evidence among the paragraphs given, some because it is only in a table, and 6 have questionable references. 9 are answers that the metric scores low although the reviewed label calls them right, 7 for added detail and 2 for other words, and 1 is a wrong yes/no.
+
+### What the numbers do not show
+
+- **An independent judgment.** The citations and answers were judged by the author alone, and the misses by Claude, then the author. No second reader checked either, and S against P, or R against P, can be close calls.
+- **Precise shares.** With 40 answers and 30 misses, the intervals of the larger shares are 22 to 36 points wide.
+- **The declined questions.** The review of citations draws only answered questions.
+- **The misses of dev, and the older labels.** The misses of dev were not read. The 30 labels of the [first reading](#reading-the-misses-of-the-first-experiment-planned-2026-12-06-before-reading), the 30 of the reading before prompt v2 and the 40 labels of the retrieval disagreements are still Claude's, not reviewed by the author.
+
+**Consequence.** By the author's judgment, the citations and answers of the final run are mostly right, and the metrics understate them. The final figures stay as recorded, and the README reports the review beside them.
 
 ## Serving answers: `POST /ask` (planned 2026-12-13, before the code)
 
