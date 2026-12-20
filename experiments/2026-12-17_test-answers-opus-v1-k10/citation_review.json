@@ -1,0 +1,486 @@
+{
+  "experiment": "2026-12-17_test-answers-opus-v1-k10",
+  "split": "test",
+  "answered": 1280,
+  "seed": 0,
+  "size": 40,
+  "sample": [
+    {
+      "number": 1,
+      "question_id": "9a52a33d0ae5491c07f125454aea9a41b9babb82",
+      "paper_id": "1811.04791",
+      "group": "answerable",
+      "cited": [
+        "1811.04791:s03:p007",
+        "1811.04791:s00:p004"
+      ],
+      "answer_f1": 0.41666666666666663,
+      "evidence_f1": 0.6666666666666666
+    },
+    {
+      "number": 2,
+      "question_id": "a7e1b13cc42bfe78d37b9c943de6288e5f00f01b",
+      "paper_id": "1608.01972",
+      "group": "answerable",
+      "cited": [
+        "1608.01972:s03:p000"
+      ],
+      "answer_f1": 1.0,
+      "evidence_f1": 0.0
+    },
+    {
+      "number": 3,
+      "question_id": "11a8531699952f5a2286a4311f0fe80ed1befa1e",
+      "paper_id": "1905.07562",
+      "group": "answerable",
+      "cited": [
+        "1905.07562:s02:p001",
+        "1905.07562:s05:p000"
+      ],
+      "answer_f1": 0.5217391304347826,
+      "evidence_f1": 0.6666666666666666
+    },
+    {
+      "number": 4,
+      "question_id": "6a20a3220c4edad758b912e2d3e5b99b0b295d96",
+      "paper_id": "1805.04579",
+      "group": "answerable",
+      "cited": [
+        "1805.04579:s08:p005",
+        "1805.04579:s02:p000"
+      ],
+      "answer_f1": 0.3902439024390244,
+      "evidence_f1": 0.6666666666666666
+    },
+    {
+      "number": 5,
+      "question_id": "cf0b7d8a2449d04078f69ec9717a547adfb67d17",
+      "paper_id": "1801.04433",
+      "group": "answerable",
+      "cited": [
+        "1801.04433:s00:p003",
+        "1801.04433:s02:p004"
+      ],
+      "answer_f1": 0.18181818181818182,
+      "evidence_f1": 0.0
+    },
+    {
+      "number": 6,
+      "question_id": "c463136ba9a312a096034c872b5c74b9d58cef95",
+      "paper_id": "1905.07894",
+      "group": "answerable",
+      "cited": [
+        "1905.07894:s05:p002",
+        "1905.07894:s10:p003",
+        "1905.07894:s10:p004"
+      ],
+      "answer_f1": 0.2857142857142857,
+      "evidence_f1": 0.0
+    },
+    {
+      "number": 7,
+      "question_id": "a18d74109ed55ed14c33913efa62e12f207279c0",
+      "paper_id": "1802.09059",
+      "group": "answerable",
+      "cited": [
+        "1802.09059:s04:p000"
+      ],
+      "answer_f1": 1.0,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 8,
+      "question_id": "7c2c15ea3f1b1375b8aaef1103a001069d9915bb",
+      "paper_id": "1907.10676",
+      "group": "disputed",
+      "cited": [
+        "1907.10676:s00:p002",
+        "1907.10676:s02:p002"
+      ],
+      "answer_f1": 0.675,
+      "evidence_f1": 0.6666666666666666
+    },
+    {
+      "number": 9,
+      "question_id": "c09bceea67273c10a0621da1a83b409f53342fd9",
+      "paper_id": "1809.03391",
+      "group": "answerable",
+      "cited": [
+        "1809.03391:s08:p000",
+        "1809.03391:s04:p006"
+      ],
+      "answer_f1": 0.3076923076923077,
+      "evidence_f1": 0.6666666666666666
+    },
+    {
+      "number": 10,
+      "question_id": "903ac8686ed7e6e3269a5d863f06ff11c50e49e8",
+      "paper_id": "1907.00168",
+      "group": "answerable",
+      "cited": [
+        "1907.00168:s00:p001"
+      ],
+      "answer_f1": 0.1764705882352941,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 11,
+      "question_id": "ec54ae2f4811196fcaafa45e76130239e69995f9",
+      "paper_id": "1909.07158",
+      "group": "answerable",
+      "cited": [
+        "1909.07158:s13:p000"
+      ],
+      "answer_f1": 1.0,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 12,
+      "question_id": "595fe416a100bc7247444f25b11baca6e08d9291",
+      "paper_id": "1910.01340",
+      "group": "answerable",
+      "cited": [
+        "1910.01340:s07:p002",
+        "1910.01340:s12:p000",
+        "1910.01340:s07:p003"
+      ],
+      "answer_f1": 0.6222222222222223,
+      "evidence_f1": 0.3333333333333333
+    },
+    {
+      "number": 13,
+      "question_id": "cbe42bf7c99ee248cdb2c5d6cf86b41106e66863",
+      "paper_id": "1908.02284",
+      "group": "answerable",
+      "cited": [
+        "1908.02284:s06:p000"
+      ],
+      "answer_f1": 1.0,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 14,
+      "question_id": "38363a7ed250bc729508c4c1dc975696a65c53cb",
+      "paper_id": "1911.04873",
+      "group": "answerable",
+      "cited": [
+        "1911.04873:s04:p000",
+        "1911.04873:s04:p001"
+      ],
+      "answer_f1": 0.42857142857142855,
+      "evidence_f1": 0.6666666666666666
+    },
+    {
+      "number": 15,
+      "question_id": "73a5783cad4ed468a8dbb31b5de2c618ce351ad1",
+      "paper_id": "1901.05415",
+      "group": "answerable",
+      "cited": [
+        "1901.05415:s09:p000"
+      ],
+      "answer_f1": 0.45161290322580644,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 16,
+      "question_id": "389cc454ac97609e9d0f2b2fe70bf43218dd8ba7",
+      "paper_id": "1911.03324",
+      "group": "answerable",
+      "cited": [
+        "1911.03324:s00:p001",
+        "1911.03324:s10:p001"
+      ],
+      "answer_f1": 0.42201834862385323,
+      "evidence_f1": 0.6666666666666666
+    },
+    {
+      "number": 17,
+      "question_id": "2803709fba74e6098aae145abcbf0e9a3f4c35e5",
+      "paper_id": "2004.04060",
+      "group": "answerable",
+      "cited": [
+        "2004.04060:s08:p000",
+        "2004.04060:s07:p004"
+      ],
+      "answer_f1": 0.9411764705882353,
+      "evidence_f1": 0.6666666666666666
+    },
+    {
+      "number": 18,
+      "question_id": "fd8a8eb69f07c584a76633f8802c2746f7236d64",
+      "paper_id": "1911.03642",
+      "group": "answerable",
+      "cited": [
+        "1911.03642:s00:p004"
+      ],
+      "answer_f1": 1.0,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 19,
+      "question_id": "6656a9472499331f4eda45182ea697a4d63e943c",
+      "paper_id": "1805.09960",
+      "group": "answerable",
+      "cited": [
+        "1805.09960:s07:p000"
+      ],
+      "answer_f1": 0.4,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 20,
+      "question_id": "d5e716c1386b6485e63075e980f80d44564d0aa2",
+      "paper_id": "1709.05295",
+      "group": "answerable",
+      "cited": [
+        "1709.05295:s05:p000",
+        "1709.05295:s05:p002",
+        "1709.05295:s05:p004"
+      ],
+      "answer_f1": 0.4736842105263159,
+      "evidence_f1": 0.5
+    },
+    {
+      "number": 21,
+      "question_id": "f61268905626c0b2a715282478a5e373adda516c",
+      "paper_id": "2003.07459",
+      "group": "answerable",
+      "cited": [
+        "2003.07459:s08:p005",
+        "2003.07459:s09:p000"
+      ],
+      "answer_f1": 0.8000000000000002,
+      "evidence_f1": 0.6666666666666666
+    },
+    {
+      "number": 22,
+      "question_id": "3b9da1af1550e01d2e6ba2b9edf55a289f5fa8e2",
+      "paper_id": "2002.09616",
+      "group": "answerable",
+      "cited": [
+        "2002.09616:s13:p002"
+      ],
+      "answer_f1": 0.11764705882352941,
+      "evidence_f1": 0.0
+    },
+    {
+      "number": 23,
+      "question_id": "7e9aec2bdf4256c6249cad9887c168d395b35270",
+      "paper_id": "1909.00871",
+      "group": "answerable",
+      "cited": [
+        "1909.00871:s18:p000"
+      ],
+      "answer_f1": 0.8,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 24,
+      "question_id": "290ebf0d1c49b67a6d1858366be751d89086a78b",
+      "paper_id": "1910.14589",
+      "group": "answerable",
+      "cited": [
+        "1910.14589:s22:p002",
+        "1910.14589:s22:p000",
+        "1910.14589:s28:p000"
+      ],
+      "answer_f1": 0.7333333333333334,
+      "evidence_f1": 0.8
+    },
+    {
+      "number": 25,
+      "question_id": "200c37060d037dee33f3b7c8b1a2aaa58376566e",
+      "paper_id": "1903.04329",
+      "group": "answerable",
+      "cited": [
+        "1903.04329:s05:p001"
+      ],
+      "answer_f1": 1.0,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 26,
+      "question_id": "865811dcf63a1dd3f22c62ec39ffbca4b182de31",
+      "paper_id": "1709.05295",
+      "group": "answerable",
+      "cited": [
+        "1709.05295:s05:p002",
+        "1709.05295:s05:p003"
+      ],
+      "answer_f1": 0.2777777777777778,
+      "evidence_f1": 0.6666666666666666
+    },
+    {
+      "number": 27,
+      "question_id": "bdae851d4cf1d05506cf3e8359786031ac4f756f",
+      "paper_id": "1911.12237",
+      "group": "answerable",
+      "cited": [
+        "1911.12237:s02:p005",
+        "1911.12237:s07:p004",
+        "1911.12237:s07:p006",
+        "1911.12237:s07:p003"
+      ],
+      "answer_f1": 0.45161290322580644,
+      "evidence_f1": 0.0
+    },
+    {
+      "number": 28,
+      "question_id": "e14e3e0944ec3290d1985e9a3da82a7df17575cd",
+      "paper_id": "1806.07042",
+      "group": "answerable",
+      "cited": [
+        "1806.07042:s00:p004"
+      ],
+      "answer_f1": 0.9,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 29,
+      "question_id": "2974237446d04da33b78ce6d22a477cdf80877b7",
+      "paper_id": "1611.06322",
+      "group": "answerable",
+      "cited": [
+        "1611.06322:s02:p000"
+      ],
+      "answer_f1": 1.0,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 30,
+      "question_id": "8e113fd9661bc8af97e30c75a20712f01fc4520a",
+      "paper_id": "1911.10401",
+      "group": "answerable",
+      "cited": [
+        "1911.10401:s08:p000"
+      ],
+      "answer_f1": 0.8571428571428571,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 31,
+      "question_id": "ad8411edf11d3429c9bdd08b3e07ee671464d73c",
+      "paper_id": "1603.09405",
+      "group": "answerable",
+      "cited": [
+        "1603.09405:s14:p002"
+      ],
+      "answer_f1": 1.0,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 32,
+      "question_id": "804bf5adc6dc5dd52f8079cf041ed3a710e03f8a",
+      "paper_id": "1805.04833",
+      "group": "answerable",
+      "cited": [
+        "1805.04833:s03:p000",
+        "1805.04833:s13:p002"
+      ],
+      "answer_f1": 0.7142857142857143,
+      "evidence_f1": 0.6666666666666666
+    },
+    {
+      "number": 33,
+      "question_id": "f94cea545f745994800c1fb4654d64d1384f2c26",
+      "paper_id": "2003.08769",
+      "group": "answerable",
+      "cited": [
+        "2003.08769:s11:p000"
+      ],
+      "answer_f1": 0.06451612903225806,
+      "evidence_f1": 0.6666666666666666
+    },
+    {
+      "number": 34,
+      "question_id": "539f5c27e1a2d240e52b711d0a50a3a6ddfa5cb2",
+      "paper_id": "1911.04128",
+      "group": "answerable",
+      "cited": [
+        "1911.04128:s04:p001"
+      ],
+      "answer_f1": 0.48484848484848486,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 35,
+      "question_id": "deed225dfa94120fafcc522d4bfd9ea57085ef8d",
+      "paper_id": "1605.05195",
+      "group": "answerable",
+      "cited": [
+        "1605.05195:s02:p004"
+      ],
+      "answer_f1": 1.0,
+      "evidence_f1": 0.0
+    },
+    {
+      "number": 36,
+      "question_id": "b1d255f181b18f7cf8eb3dd2369a082a2a398b7b",
+      "paper_id": "1802.09059",
+      "group": "unanswerable",
+      "cited": [
+        "1802.09059:s09:p000"
+      ],
+      "answer_f1": 0.0,
+      "evidence_f1": 0.0
+    },
+    {
+      "number": 37,
+      "question_id": "d207f78beb6cd754268881bf575c8f98000667ea",
+      "paper_id": "1705.02023",
+      "group": "answerable",
+      "cited": [
+        "1705.02023:s09:p003",
+        "1705.02023:s00:p000"
+      ],
+      "answer_f1": 1.0,
+      "evidence_f1": 0.6666666666666666
+    },
+    {
+      "number": 38,
+      "question_id": "6b302280522c350c4d1527d8c6ebc5b470f9314c",
+      "paper_id": "1809.08899",
+      "group": "disputed",
+      "cited": [
+        "1809.08899:s01:p002"
+      ],
+      "answer_f1": 0.08888888888888889,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 39,
+      "question_id": "1d047286ac63e5dca1ab811172b89d7d125679e5",
+      "paper_id": "1910.03943",
+      "group": "answerable",
+      "cited": [
+        "1910.03943:s07:p000"
+      ],
+      "answer_f1": 0.8275862068965517,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 40,
+      "question_id": "de0d135b94ba3b3a4f4a0fb03df38a84f9dc9da4",
+      "paper_id": "1909.02322",
+      "group": "answerable",
+      "cited": [
+        "1909.02322:s10:p000"
+      ],
+      "answer_f1": 0.5,
+      "evidence_f1": 1.0
+    }
+  ],
+  "labels": {
+    "citation": {
+      "S": "supports the answer",
+      "P": "supports part of the answer, or only suggests it",
+      "N": "does not support the answer"
+    },
+    "answer": {
+      "R": "right by the paper",
+      "P": "partly right: incomplete, or partly wrong",
+      "W": "wrong"
+    }
+  },
+  "review": null
+}
