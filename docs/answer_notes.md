@@ -1370,7 +1370,7 @@ In the [reading of 30 misses of the full train run](#reading-30-misses-labelled-
 
 ## Serving answers: `POST /ask` (planned 2026-12-13, before the code)
 
-The API answers a question about one paper with the setting kept on train. Plan and acceptance criteria: [issue #37](https://github.com/XiaO0o/evidencerag/issues/37). The service is `src/evidencerag/ask.py`, without a web framework; `src/evidencerag/api.py` is the FastAPI app, and `scripts/serve.py` starts it. Usage: [README](../README.md#api).
+The API answers a question about one paper with the setting kept on train. Plan and acceptance criteria: [issue #37](https://github.com/XiaO0o/evidencerag/issues/37). The service is `src/evidencerag/ask.py`, without a web framework; `src/evidencerag/api.py` is the FastAPI app, and `scripts/serve.py` starts it. Usage: [docs/usage.md](usage.md#api).
 
 ### Decisions
 
@@ -1428,7 +1428,7 @@ Both came out as expected:
 
 ## Serving from PostgreSQL with pgvector (planned 2026-12-13, before the code)
 
-The API reads the papers and their paragraph vectors from PostgreSQL with the pgvector extension, instead of files, and pgvector computes the dense scores. The results must not change. Plan and acceptance criteria: [issue #39](https://github.com/XiaO0o/evidencerag/issues/39). The database module is `src/evidencerag/database.py` and its schema `src/evidencerag/schema.sql`; `scripts/load_db.py` loads the database and `scripts/check_db.py` checks it. Usage: [README](../README.md#api).
+The API reads the papers and their paragraph vectors from PostgreSQL with the pgvector extension, instead of files, and pgvector computes the dense scores. The results must not change. Plan and acceptance criteria: [issue #39](https://github.com/XiaO0o/evidencerag/issues/39). The database module is `src/evidencerag/database.py` and its schema `src/evidencerag/schema.sql`; `scripts/load_db.py` loads the database and `scripts/check_db.py` checks it. Usage: [docs/usage.md](usage.md#api).
 
 ### Decisions
 
@@ -1498,7 +1498,7 @@ The four differences:
 
 ## Query log and error handling (planned 2026-12-14, before the code)
 
-The API logs every question in PostgreSQL, and answers every failure with a fitting status code and a JSON reason, without long waits and without stopping. The answers do not change. Plan and acceptance criteria: [issue #41](https://github.com/XiaO0o/evidencerag/issues/41). The log is the `queries` table of `src/evidencerag/schema.sql`, which `src/evidencerag/api.py` writes through `database.QueryLog`. Usage: [README](../README.md#api).
+The API logs every question in PostgreSQL, and answers every failure with a fitting status code and a JSON reason, without long waits and without stopping. The answers do not change. Plan and acceptance criteria: [issue #41](https://github.com/XiaO0o/evidencerag/issues/41). The log is the `queries` table of `src/evidencerag/schema.sql`, which `src/evidencerag/api.py` writes through `database.QueryLog`. Usage: [docs/usage.md](usage.md#api).
 
 Measured before the code (issue #41): with the database stopped under a running server, a question got a plain-text 500 at once, the next one after the pool's default wait of 30 s, and once the database was back, questions were answered again without a restart. Of the Anthropic SDK's errors, only those of the API were caught, and nothing kept the questions asked.
 
@@ -1552,7 +1552,7 @@ All are free; the Claude API is not called. Record: [`ask_check.json`](../experi
 
 ## Web page (planned 2026-12-14, before the code)
 
-A web page, served by the API at `/`, asks about one paper: find it by title or ID, read its abstract, ask a question or pick one of its QASPER questions, and see the answer with the paragraphs it cites, or the refusal. The answers do not change. Plan and acceptance criteria: [issue #43](https://github.com/XiaO0o/evidencerag/issues/43). The page is in `src/evidencerag/web/`; `src/evidencerag/api.py` serves it and the endpoints it reads. Usage: [README](../README.md#web-page).
+A web page, served by the API at `/`, asks about one paper: find it by title or ID, read its abstract, ask a question or pick one of its QASPER questions, and see the answer with the paragraphs it cites, or the refusal. The answers do not change. Plan and acceptance criteria: [issue #43](https://github.com/XiaO0o/evidencerag/issues/43). The page is in `src/evidencerag/web/`; `src/evidencerag/api.py` serves it and the endpoints it reads. Usage: [docs/usage.md](usage.md#web-page).
 
 Counted before the code: train has 888 papers, all with a title, and 2,593 QASPER questions, 1 to 12 a paper (median 3). The full train run answered all of them, so their responses are stored. Dev has 281 papers, all with a title, and 1,005 questions, none with a stored response.
 
@@ -1625,7 +1625,7 @@ All are free; the Claude API is not called. Record: [`ask_check.json`](../experi
 
 ## Docker (planned 2026-12-15, before the code)
 
-One command, `docker compose up`, starts PostgreSQL with pgvector, loads it, and serves the API and the web page on this computer, offline by default. The answers must not change. Plan and acceptance criteria: [issue #45](https://github.com/XiaO0o/evidencerag/issues/45). The services are in `compose.yaml`, and `compose.online.yaml` starts the API online; the `Dockerfile` builds the image, with the libraries' versions in `docker/constraints.txt`. `scripts/compare_contexts.py` compares retrieval with the stored contexts. Usage: [README](../README.md#docker).
+One command, `docker compose up`, starts PostgreSQL with pgvector, loads it, and serves the API and the web page on this computer, offline by default. The answers must not change. Plan and acceptance criteria: [issue #45](https://github.com/XiaO0o/evidencerag/issues/45). The services are in `compose.yaml`, and `compose.online.yaml` starts the API online; the `Dockerfile` builds the image, with the libraries' versions in `docker/constraints.txt`. `scripts/compare_contexts.py` compares retrieval with the stored contexts. Usage: [docs/usage.md](usage.md#docker).
 
 Found and measured before the code (issue #45):
 - The retrieval experiments ran their models on `mps`, the Mac's GPU, which a container does not have.
