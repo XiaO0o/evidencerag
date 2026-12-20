@@ -1,0 +1,227 @@
+{
+  "labelled_by": "Claude (AI assistant), 2026-12-17",
+  "reviewed_by_author": true,
+  "how": "Read after the final run on test (issue #53). Each of the 30 sampled misses was read in the reading file the sampling script writes (the question, every reference with its evidence, Claude's reply and citations, the paragraphs given and the annotated evidence not given) and given the one category nearest the cause, in the order of docs/answer_notes.md. borderline marks a label where another category nearly fits; its note names that category. Notes describe the paper's content without quoting it. To be reviewed by the author: a label the author changes keeps Claude's category in claude_category. Reviewed by the author on 2026-12-18, with this reading file: the author kept 20 labels and changed 10 (questions 7, 8, 11, 12, 19, 21, 23, 24, 25, 30). Each changed label keeps Claude's category in claude_category and Claude's note; its category is the author's.",
+  "labels": [
+    {
+      "number": 1,
+      "question_id": "bc05503eef25c732f1785e29d59b6022f12ba094",
+      "category": "evidence not given",
+      "borderline": false,
+      "note": "No text evidence: the other metrics are in tables only. Claude declined, the honest reply."
+    },
+    {
+      "number": 2,
+      "question_id": "cfdd583d01abaca923f5c466bb20e1d4b8c749ff",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "The paragraphs listing the models were not given; the annotated paragraph given names only the two families of models, and Claude answered with those and two examples. Could be wrong with evidence given."
+    },
+    {
+      "number": 3,
+      "question_id": "18fbfb1f88c5487f739aceffd23210a7d4057145",
+      "category": "right but too long",
+      "borderline": true,
+      "note": "The answer holds the models of the references and adds which task each was used for. Could be right in other words."
+    },
+    {
+      "number": 4,
+      "question_id": "800fcd8b08d36c5276f9e5e1013208d41b46de59",
+      "category": "reference questionable",
+      "borderline": true,
+      "note": "The question asks why; the paper says only that no improvement was observed, and the one reason a reference gives is inferred from an ablation of other features. Claude declined. Could be declined with evidence given."
+    },
+    {
+      "number": 5,
+      "question_id": "f5513f9314b9d7b41518f98c6bc6d42b8555258d",
+      "category": "evidence not given",
+      "borderline": false,
+      "note": "The paragraphs describing the ground truth were not given. Claude declined, the honest reply."
+    },
+    {
+      "number": 6,
+      "question_id": "c728fe6137f114c02e921f9be4a02a5bd83ae787",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "The six feature groups are named in section headings, not in paragraphs. Claude described them in general terms. Could be right in other words."
+    },
+    {
+      "number": 7,
+      "question_id": "903ac8686ed7e6e3269a5d863f06ff11c50e49e8",
+      "category": "reference questionable",
+      "borderline": true,
+      "note": "The answer holds the point of the reference that the organizers provided the training data, and adds a remark that the rules are not stated. Two references give the team's goal instead of the track's restrictions. Could be reference questionable.",
+      "claude_category": "right but too long"
+    },
+    {
+      "number": 8,
+      "question_id": "ed7ce13cd95f7664a5e4fc530dcf72dc3808dced",
+      "category": "reference questionable",
+      "borderline": true,
+      "note": "Claude answered no; the references say yes, from a paragraph not given on back-propagation through the dynamically built graph. Could be reference questionable: the paper changes back-propagation because the matching step is not differentiable.",
+      "claude_category": "wrong yes/no"
+    },
+    {
+      "number": 9,
+      "question_id": "ab975efc916c34f55e1144b1d28e7dfdc257e371",
+      "category": "right but too long",
+      "borderline": false,
+      "note": "The answer holds the two data sources of the references and adds their origins and a remark that no model is trained."
+    },
+    {
+      "number": 10,
+      "question_id": "6cad6f074b0486210ffa4982c8d1632f5aa91d91",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "The extension, an added entity type, is in a paragraph not given; the annotated paragraph given only describes the standard types. Claude declined. Could be reference questionable: one reference describes the software library instead."
+    },
+    {
+      "number": 11,
+      "question_id": "ff2b58c90784eda6dddd8a92028e6432442c1093",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "The answer holds the reference's statement of a significant improvement, in other words, and adds a remark that the figures are only in a table. Could be evidence not given.",
+      "claude_category": "right but too long"
+    },
+    {
+      "number": 12,
+      "question_id": "441a2b80e82266c2cc2b306c0069f2b564813fed",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "The answer names three of the four baselines in other words; the fourth is in a paragraph not given. Could be evidence not given.",
+      "claude_category": "right in other words"
+    },
+    {
+      "number": 13,
+      "question_id": "871f7661f5a3da366b0b5feaa36f54fd3dedae8e",
+      "category": "right in other words",
+      "borderline": false,
+      "note": "The answer gives the date in the words of the paragraph; the references give it as a year."
+    },
+    {
+      "number": 14,
+      "question_id": "4542b162a5be00206fd14570898a7925cb267599",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "The full list of languages is only in a table. Claude gave the three it found in a paragraph, with a remark that the list is not given. Could be right but too long."
+    },
+    {
+      "number": 15,
+      "question_id": "30870a962cf88ac8c8e6b7b795936fd62214f507",
+      "category": "right but too long",
+      "borderline": false,
+      "note": "The reference is the network type alone. The answer holds it and adds the two levels of the model and their settings."
+    },
+    {
+      "number": 16,
+      "question_id": "7d503b3d4d415cf3e91ab08bd5a1a2474dd1047b",
+      "category": "right but too long",
+      "borderline": true,
+      "note": "The reference is the vocabulary size used. The answer holds it and adds the other sizes compared. Could be evidence not given: the annotated paragraph was not given."
+    },
+    {
+      "number": 17,
+      "question_id": "477da8d997ff87400c6aad19dcc74f8998bc89c3",
+      "category": "right but too long",
+      "borderline": false,
+      "note": "The answer holds both ways of evaluating in the references and adds which systems were compared."
+    },
+    {
+      "number": 18,
+      "question_id": "91d4fd5796c13005fe306bcd895caaed7fa77030",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "The datasets and their tasks are in paragraphs not given. Claude answered with the general task. Could be right in other words."
+    },
+    {
+      "number": 19,
+      "question_id": "31e6062ba45d8956791e1b86bad7efcb6d1b191a",
+      "category": "reference questionable",
+      "borderline": true,
+      "note": "The answer names the main embedding of the references and describes the second instead of naming it, with the paper's three models added. Could be right but too long.",
+      "claude_category": "right in other words"
+    },
+    {
+      "number": 20,
+      "question_id": "27356a99290fcc01e3e5660af3405d2a6c6f6e7c",
+      "category": "right in other words",
+      "borderline": true,
+      "note": "The answer gives the first reference's comparison, through classification with graph neural networks, in other words and with the baselines added. Could be right but too long."
+    },
+    {
+      "number": 21,
+      "question_id": "9ca85242ebeeafa88a0246986aa760014f6094f2",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "The answer gives the three variants of the references in other words and adds the ratio of training to test data. Could be right but too long.",
+      "claude_category": "right in other words"
+    },
+    {
+      "number": 22,
+      "question_id": "ec62df859ad901bf0848f0a8b91eedc78dba5657",
+      "category": "right but too long",
+      "borderline": false,
+      "note": "The answer holds the dataset and the measure of the references and adds a description of the task."
+    },
+    {
+      "number": 23,
+      "question_id": "330fe3815f74037a9be93a4c16610c736a2a27b3",
+      "category": "reference questionable",
+      "borderline": false,
+      "note": "The sizes of the corpora are in a table and paragraphs not given. Claude answered with the overall size that a paragraph mentions.",
+      "claude_category": "evidence not given"
+    },
+    {
+      "number": 24,
+      "question_id": "a98ae529b47362f917a398015c8525af3646abf0",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "The answer names the datasets, where the references name their test sets; one dataset is in a paragraph not given. Could be evidence not given.",
+      "claude_category": "right in other words"
+    },
+    {
+      "number": 25,
+      "question_id": "d4cb704e93086a2246a8caa5c1035e8297b8f4c0",
+      "category": "reference questionable",
+      "borderline": true,
+      "note": "Claude answered yes, citing a paragraph that notes the balanced classes of the machine-labelled test data; the references say no. Could be reference questionable: that is a limitation of the corpus.",
+      "claude_category": "wrong yes/no"
+    },
+    {
+      "number": 26,
+      "question_id": "95af7aaea3ce9dab4cf64e2229ce9b98381dd050",
+      "category": "wrong yes/no",
+      "borderline": false,
+      "note": "The references say yes, and a paragraph Claude cited reports preliminary results from daily use; Claude answered no."
+    },
+    {
+      "number": 27,
+      "question_id": "65e30c842e4c140a6cb8b2f9498fcc6223ed49c0",
+      "category": "right but too long",
+      "borderline": false,
+      "note": "The answer holds the second reference and adds how the pruning works. Its citation of an annotated paragraph scored no Evidence-F1, because the annotator's evidence text differs from the paragraph by whitespace."
+    },
+    {
+      "number": 28,
+      "question_id": "da10e3cefbbd7ec73eabc6c93d338239ce84709e",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "The paragraphs listing the advances were not given. Claude answered from the paragraphs that motivate them, two of the advances in other words. Could be right in other words."
+    },
+    {
+      "number": 29,
+      "question_id": "806fefe0e331ddb3c17245d6a9fa7433798e367f",
+      "category": "evidence not given",
+      "borderline": false,
+      "note": "The systems compared are named in a paragraph not given or in tables. Claude declined, the honest reply."
+    },
+    {
+      "number": 30,
+      "question_id": "23cbf6ab365c1eb760b565d8ba51fb3f06257d62",
+      "category": "evidence not given",
+      "borderline": true,
+      "note": "The answer names three baselines and describes three more instead of naming them, as the paragraphs given describe them; the others are in paragraphs not given. Could be evidence not given.",
+      "claude_category": "right in other words"
+    }
+  ]
+}

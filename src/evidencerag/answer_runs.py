@@ -345,3 +345,39 @@ def load_inputs(
         annotations_path=annotations_path,
         contexts_record=record,
     )
+
+
+def recorded_predictions(experiment: Path, config: dict) -> list[dict]:
+    """The stored per-question predictions of a recorded run, checked against its record.
+
+    Raises ValueError if the run is not recorded, or if its predictions do not give its
+    recorded results again: a reading drawn from them would not be of that run.
+    """
+    from evidencerag import answer_scoring as scoring
+    from evidencerag import claude_answers as claude
+
+    experiment_id = experiment.resolve().name
+    results_path = experiment / "results.json"
+    predictions_path = Path("data/experiments") / experiment_id / "predictions.jsonl"
+    for path in (results_path, predictions_path):
+        if not path.exists():
+            raise ValueError(f"{path} not found: read the answers of a recorded run")
+    with predictions_path.open(encoding="utf-8") as f:
+        records = [json.loads(line) for line in f]
+    recomputed = {"experiment": experiment_id, "split": config["split"]}
+    bootstrap = config["bootstrap"]
+    recomputed |= scoring.summarise(
+        records, bootstrap["samples"], bootstrap["seed"], split=config["split"]
+    )
+    generated = [r["generation"] for r in records if "generation" in r]
+    if generated:
+        recomputed["generation"] = claude.summarise_generation(generated)
+    recorded = json.loads(results_path.read_text(encoding="utf-8"))
+    recorded.pop("comparison", None)
+    found = ev.differences(recorded, recomputed)
+    if found:
+        raise ValueError(
+            f"{predictions_path} does not give the recorded results:\n  "
+            + "\n  ".join(found)
+        )
+    return records

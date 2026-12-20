@@ -18,7 +18,9 @@ One folder per experiment, named `<date it was set up>_<short name>`.
 | `disagreement_labels.json` | hand | Optional. Why the method that missed did so, for each sampled disagreement |
 | `outcomes.json`, `outcomes.md` | `scripts/fusion_outcomes.py` | Optional, in a fusion experiment or a reranking of one. How many questions it gets in each outcome group of the fused components |
 | `answer_errors.json`, `answer_errors.md` | `scripts/sample_answer_errors.py` | Optional, in an answer experiment. How its misses split, a fixed sample of them for reading, and the counts of any labels in `answer_error_labels.json` |
-| `answer_error_labels.json` | hand | Optional. A category and a note for each sampled miss of an answer experiment, with who labelled them and whether the author reviewed them |
+| `answer_error_labels.json` | hand | Optional. A category and a note for each sampled miss of an answer experiment, with who labelled them and whether the author reviewed them. A label the author changed keeps Claude's category in `claude_category` |
+| `citation_review.json`, `citation_review.md` | `scripts/sample_citations.py` | Optional, in an answer experiment whose answerer is Claude. A fixed sample of its answered questions for the author to judge, what each label means, and the counts of the labels in `citation_labels.json` against the metrics. IDs and scores only |
+| `citation_labels.json` | the author, through `scripts/sample_citations.py --labels-from` | Optional. For each sampled answer, a label for each citation (S, P or N) and one for the answer (R, P or W), with an optional note |
 | `error_labels.json` | hand | Optional. A category and a note for each sampled miss, with who labelled them and whether the author reviewed them |
 | `rank_changes.json`, `rank_changes.md` | `scripts/track_ranks.py` | Optional, in an experiment with labels. Where the evidence is ranked in each later experiment, and how the labelled misses moved |
 
@@ -135,6 +137,13 @@ Draw misses of a recorded answer experiment for reading, and count their labels 
 
 ```bash
 python scripts/sample_answer_errors.py experiments/2026-12-06_answers-opus-v1-sample
+```
+
+Draw answered questions of a recorded answer experiment for the author to judge, then count the author's labels from the filled-in lines. The reading file, which quotes paper text, and the lines to fill in go to `data/experiments/<id>/`, not committed; the lines are written once and never overwritten:
+
+```bash
+python scripts/sample_citations.py experiments/2026-12-17_test-answers-opus-v1-k10
+python scripts/sample_citations.py experiments/2026-12-17_test-answers-opus-v1-k10 --labels-from data/experiments/2026-12-17_test-answers-opus-v1-k10/citation_labels.txt
 ```
 
 Analyse the misses of a recorded experiment (stops if it does not reproduce the recorded number of misses):

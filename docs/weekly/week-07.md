@@ -25,6 +25,12 @@
   - both floors, then the setting once on all 1,451 test questions, for $10.76 within a budget of $12.
 - The results summary shows the final run on test in a table of its own; it had first been listed as a dev confirmation.
 - Tests: 467 to 485, with 18 new.
+- The final run on test merged as PR #52.
+- The review by hand of the final run (issue #53):
+  - a script draws answered questions for the author to judge, with a reading file that shows no score and no mark of the annotated paragraphs, and counts the author's labels against the metrics;
+  - the author judged each citation and each answer of 40 answered test questions;
+  - Claude labelled 30 misses of the test run, and the author reviewed every label and changed 10; a changed label keeps Claude's category.
+- Tests: 485 to 509, with 24 new.
 
 ## Findings
 
@@ -48,6 +54,9 @@
 - Every score is highest on test, the floors' included, as predicted: test questions have the most annotators, and the best one counts.
 - Predictions for test: 22 of 24 right. Both misses lie less than a point above their ranges: Hit@1 47.4%, and the first paragraph's Evidence-F1 36.8%.
 - The test batch of 1,450 requests finished in about 4 minutes (measured by hand).
+- By the author's judgment of 40 answered test questions, 63 of the 64 citations support the answer at least in part, 31 of them fully, and 32 of the 40 answers are right, 7 partly right and 1 wrong.
+- The metrics understate both: 8 of the 31 fully supporting citations were marked by no annotator, and 11 of the 32 right answers score Answer-F1 below 0.5.
+- Of 30 test misses, after the author's review, 14 lack the evidence among the ten paragraphs, 7 hold the reference with added detail, 6 have questionable references, 2 are right in other words and 1 is a wrong yes/no. The author changed 10 of Claude's 30 labels, 9 of them away from the reply.
 
 ## Blockers
 
@@ -55,8 +64,8 @@
 
 ## Next
 
-- A pull request for the final run on test.
-- The review of citations by hand on a fixed sample, and the error analysis, with the misses of dev and test.
+- A pull request for the review by hand.
+- Week 8: the README in its final form, a demo video from stored answers, and material for applications.
 - About $2.18 of the API credit is left, computed from the costs of the runs: no further paid run is planned.
-- Review the French strings, the 60 answer-error labels (30 of them from this week) and the 40 disagreement labels.
+- If time allows: read the misses of dev, and review the French strings, the 60 earlier answer-error labels (30 of them from this week) and the 40 disagreement labels.
 - Perhaps make the API answer as soon as the database is back, instead of at the pool's next try.

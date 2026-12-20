@@ -104,7 +104,12 @@ def draw(pool: list[dict], size: int, seed: int) -> list[dict]:
 
 
 def label_problems(labels: dict, sample: list[dict]) -> list[str]:
-    """What is wrong with a labels file for this sample; empty if nothing is."""
+    """What is wrong with a labels file for this sample; empty if nothing is.
+
+    Claude may label the misses, and the author review them. A label the author
+    changed keeps Claude's category in `claude_category`, and its `category` is the
+    author's; the file then says `"reviewed_by_author": true`.
+    """
     if set(labels) != LABEL_FILE_KEYS:
         return [f"keys must be {sorted(LABEL_FILE_KEYS)}"]
     problems = []
@@ -128,6 +133,20 @@ def label_problems(labels: dict, sample: list[dict]) -> list[str]:
             problems.append(f"label {number}: borderline must be true or false")
         if not item.get("note"):
             problems.append(f"label {number}: a note is needed")
+        if "claude_category" in item:
+            if labels["reviewed_by_author"] is not True:
+                problems.append(
+                    f"label {number}: claude_category records a change by the author, "
+                    "so reviewed_by_author must be true"
+                )
+            if item["claude_category"] not in CATEGORIES:
+                problems.append(
+                    f"label {number}: {item['claude_category']!r} is not a category"
+                )
+            elif item["claude_category"] == item.get("category"):
+                problems.append(
+                    f"label {number}: claude_category is the same as the category"
+                )
     return problems
 
 
@@ -151,6 +170,9 @@ def count_labels(
     return {
         "labelled_by": labels["labelled_by"],
         "reviewed_by_author": labels["reviewed_by_author"],
+        "changed_by_author": sorted(
+            item["number"] for item in items if "claude_category" in item
+        ),
         "categories": {
             category: {
                 "count": sum(item["category"] == category for item in items),

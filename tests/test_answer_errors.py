@@ -167,3 +167,52 @@ def test_count_labels():
     unseen = counted["categories"]["wrong yes/no"]
     assert (unseen["count"], unseen["share"]) == (0, 0)
     assert unseen["ci95"] == [0, pytest.approx(1 - 0.05 ** (1 / 3))]
+
+
+def test_the_author_review_keeps_claudes_category_of_each_changed_label():
+    reviewed = labels(
+        (
+            2,
+            {
+                "category": "wrong with evidence given",
+                "claude_category": "evidence not given",
+            },
+        )
+    )
+    reviewed["reviewed_by_author"] = True
+    assert ae.label_problems(reviewed, SAMPLE) == []
+    counted = ae.count_labels(reviewed, pool_size=12)
+    assert counted["reviewed_by_author"] is True
+    assert counted["changed_by_author"] == [2]
+    assert counted["categories"]["wrong with evidence given"]["questions"] == [2]
+    assert counted["categories"]["evidence not given"]["count"] == 0
+    assert ae.count_labels(labels(), pool_size=12)["changed_by_author"] == []
+
+
+@pytest.mark.parametrize(
+    ("reviewed", "change", "problem"),
+    [
+        (
+            False,
+            {"category": "wrong yes/no", "claude_category": "evidence not given"},
+            (
+                "label 2: claude_category records a change by the author, so "
+                "reviewed_by_author must be true"
+            ),
+        ),
+        (
+            True,
+            {"claude_category": "retrieval"},
+            "label 2: 'retrieval' is not a category",
+        ),
+        (
+            True,
+            {"claude_category": "evidence not given"},
+            "label 2: claude_category is the same as the category",
+        ),
+    ],
+)
+def test_a_change_by_the_author_must_be_recorded_as_one(reviewed, change, problem):
+    changed = labels((2, change))
+    changed["reviewed_by_author"] = reviewed
+    assert ae.label_problems(changed, SAMPLE) == [problem]

@@ -1,0 +1,499 @@
+{
+  "experiment": "2026-12-17_test-answers-opus-v1-k10",
+  "split": "test",
+  "rule": {
+    "answer_f1_below": 0.5,
+    "disputed_left_out": 164
+  },
+  "misses": {
+    "total": 519,
+    "declined": 72,
+    "answered": 447,
+    "by_group": {
+      "answerable": 495,
+      "unanswerable": 24
+    },
+    "by_context": {
+      "evidence given": 407,
+      "evidence not given": 60,
+      "no text evidence": 52
+    }
+  },
+  "seed": 0,
+  "size": 30,
+  "sample": [
+    {
+      "number": 1,
+      "question_id": "bc05503eef25c732f1785e29d59b6022f12ba094",
+      "paper_id": "1903.10318",
+      "group": "answerable",
+      "context": "no text evidence",
+      "refused": true,
+      "answer_type": "abstractive",
+      "answer_f1": 0.0,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 2,
+      "question_id": "cfdd583d01abaca923f5c466bb20e1d4b8c749ff",
+      "paper_id": "1810.02268",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": false,
+      "answer_type": "extractive",
+      "answer_f1": 0.18181818181818182,
+      "evidence_f1": 0.1818181818181818
+    },
+    {
+      "number": 3,
+      "question_id": "18fbfb1f88c5487f739aceffd23210a7d4057145",
+      "paper_id": "1907.05338",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": false,
+      "answer_type": "extractive",
+      "answer_f1": 0.45454545454545453,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 4,
+      "question_id": "800fcd8b08d36c5276f9e5e1013208d41b46de59",
+      "paper_id": "1805.04558",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": true,
+      "answer_type": "abstractive",
+      "answer_f1": 0.0,
+      "evidence_f1": 0.0
+    },
+    {
+      "number": 5,
+      "question_id": "f5513f9314b9d7b41518f98c6bc6d42b8555258d",
+      "paper_id": "1605.05166",
+      "group": "answerable",
+      "context": "evidence not given",
+      "refused": true,
+      "answer_type": "extractive",
+      "answer_f1": 0.0,
+      "evidence_f1": 0.0
+    },
+    {
+      "number": 6,
+      "question_id": "c728fe6137f114c02e921f9be4a02a5bd83ae787",
+      "paper_id": "1809.08935",
+      "group": "answerable",
+      "context": "no text evidence",
+      "refused": false,
+      "answer_type": "abstractive",
+      "answer_f1": 0.11428571428571428,
+      "evidence_f1": 0.0
+    },
+    {
+      "number": 7,
+      "question_id": "903ac8686ed7e6e3269a5d863f06ff11c50e49e8",
+      "paper_id": "1907.00168",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": false,
+      "answer_type": "abstractive",
+      "answer_f1": 0.1764705882352941,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 8,
+      "question_id": "ed7ce13cd95f7664a5e4fc530dcf72dc3808dced",
+      "paper_id": "1712.02555",
+      "group": "answerable",
+      "context": "evidence not given",
+      "refused": false,
+      "answer_type": "boolean",
+      "answer_f1": 0.0,
+      "evidence_f1": 0.0
+    },
+    {
+      "number": 9,
+      "question_id": "ab975efc916c34f55e1144b1d28e7dfdc257e371",
+      "paper_id": "1804.03839",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": false,
+      "answer_type": "extractive",
+      "answer_f1": 0.25806451612903225,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 10,
+      "question_id": "6cad6f074b0486210ffa4982c8d1632f5aa91d91",
+      "paper_id": "1912.10162",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": true,
+      "answer_type": "abstractive",
+      "answer_f1": 0.0,
+      "evidence_f1": 0.0
+    },
+    {
+      "number": 11,
+      "question_id": "ff2b58c90784eda6dddd8a92028e6432442c1093",
+      "paper_id": "1809.03680",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": false,
+      "answer_type": "extractive",
+      "answer_f1": 0.48717948717948717,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 12,
+      "question_id": "441a2b80e82266c2cc2b306c0069f2b564813fed",
+      "paper_id": "1906.04236",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": false,
+      "answer_type": "extractive",
+      "answer_f1": 0.4545454545454546,
+      "evidence_f1": 0.3333333333333333
+    },
+    {
+      "number": 13,
+      "question_id": "871f7661f5a3da366b0b5feaa36f54fd3dedae8e",
+      "paper_id": "2003.09244",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": false,
+      "answer_type": "abstractive",
+      "answer_f1": 0.28571428571428575,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 14,
+      "question_id": "4542b162a5be00206fd14570898a7925cb267599",
+      "paper_id": "1911.12893",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": false,
+      "answer_type": "abstractive",
+      "answer_f1": 0.35000000000000003,
+      "evidence_f1": 0.6666666666666666
+    },
+    {
+      "number": 15,
+      "question_id": "30870a962cf88ac8c8e6b7b795936fd62214f507",
+      "paper_id": "1709.06136",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": false,
+      "answer_type": "extractive",
+      "answer_f1": 0.13953488372093023,
+      "evidence_f1": 0.5
+    },
+    {
+      "number": 16,
+      "question_id": "7d503b3d4d415cf3e91ab08bd5a1a2474dd1047b",
+      "paper_id": "1909.08357",
+      "group": "answerable",
+      "context": "evidence not given",
+      "refused": false,
+      "answer_type": "extractive",
+      "answer_f1": 0.2222222222222222,
+      "evidence_f1": 0.0
+    },
+    {
+      "number": 17,
+      "question_id": "477da8d997ff87400c6aad19dcc74f8998bc89c3",
+      "paper_id": "1805.11850",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": false,
+      "answer_type": "abstractive",
+      "answer_f1": 0.3137254901960784,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 18,
+      "question_id": "91d4fd5796c13005fe306bcd895caaed7fa77030",
+      "paper_id": "1707.02892",
+      "group": "answerable",
+      "context": "evidence not given",
+      "refused": false,
+      "answer_type": "abstractive",
+      "answer_f1": 0.25,
+      "evidence_f1": 0.0
+    },
+    {
+      "number": 19,
+      "question_id": "31e6062ba45d8956791e1b86bad7efcb6d1b191a",
+      "paper_id": "1703.10152",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": false,
+      "answer_type": "extractive",
+      "answer_f1": 0.2857142857142857,
+      "evidence_f1": 0.5714285714285715
+    },
+    {
+      "number": 20,
+      "question_id": "27356a99290fcc01e3e5660af3405d2a6c6f6e7c",
+      "paper_id": "1912.02866",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": false,
+      "answer_type": "abstractive",
+      "answer_f1": 0.24390243902439027,
+      "evidence_f1": 0.25
+    },
+    {
+      "number": 21,
+      "question_id": "9ca85242ebeeafa88a0246986aa760014f6094f2",
+      "paper_id": "1803.05160",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": false,
+      "answer_type": "extractive",
+      "answer_f1": 0.41379310344827586,
+      "evidence_f1": 0.3333333333333333
+    },
+    {
+      "number": 22,
+      "question_id": "ec62df859ad901bf0848f0a8b91eedc78dba5657",
+      "paper_id": "1909.05190",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": false,
+      "answer_type": "abstractive",
+      "answer_f1": 0.25806451612903225,
+      "evidence_f1": 0.6666666666666666
+    },
+    {
+      "number": 23,
+      "question_id": "330fe3815f74037a9be93a4c16610c736a2a27b3",
+      "paper_id": "2003.00864",
+      "group": "answerable",
+      "context": "evidence not given",
+      "refused": false,
+      "answer_type": "abstractive",
+      "answer_f1": 0.0,
+      "evidence_f1": 0.0
+    },
+    {
+      "number": 24,
+      "question_id": "a98ae529b47362f917a398015c8525af3646abf0",
+      "paper_id": "1912.11637",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": false,
+      "answer_type": "abstractive",
+      "answer_f1": 0.4878048780487806,
+      "evidence_f1": 0.75
+    },
+    {
+      "number": 25,
+      "question_id": "d4cb704e93086a2246a8caa5c1035e8297b8f4c0",
+      "paper_id": "1901.10619",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": false,
+      "answer_type": "boolean",
+      "answer_f1": 0.0,
+      "evidence_f1": 0.0
+    },
+    {
+      "number": 26,
+      "question_id": "95af7aaea3ce9dab4cf64e2229ce9b98381dd050",
+      "paper_id": "1612.03762",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": false,
+      "answer_type": "boolean",
+      "answer_f1": 0.0,
+      "evidence_f1": 0.6666666666666666
+    },
+    {
+      "number": 27,
+      "question_id": "65e30c842e4c140a6cb8b2f9498fcc6223ed49c0",
+      "paper_id": "1803.04579",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": false,
+      "answer_type": "extractive",
+      "answer_f1": 0.36000000000000004,
+      "evidence_f1": 0.0
+    },
+    {
+      "number": 28,
+      "question_id": "da10e3cefbbd7ec73eabc6c93d338239ce84709e",
+      "paper_id": "1612.00866",
+      "group": "answerable",
+      "context": "evidence not given",
+      "refused": false,
+      "answer_type": "extractive",
+      "answer_f1": 0.2777777777777778,
+      "evidence_f1": 0.0
+    },
+    {
+      "number": 29,
+      "question_id": "806fefe0e331ddb3c17245d6a9fa7433798e367f",
+      "paper_id": "1910.14589",
+      "group": "answerable",
+      "context": "evidence not given",
+      "refused": true,
+      "answer_type": "abstractive",
+      "answer_f1": 0.0,
+      "evidence_f1": 1.0
+    },
+    {
+      "number": 30,
+      "question_id": "23cbf6ab365c1eb760b565d8ba51fb3f06257d62",
+      "paper_id": "1910.02677",
+      "group": "answerable",
+      "context": "evidence given",
+      "refused": false,
+      "answer_type": "abstractive",
+      "answer_f1": 0.16666666666666666,
+      "evidence_f1": 0.4444444444444444
+    }
+  ],
+  "categories": {
+    "reference questionable": "The references disagree with the paper or with each other, or the question is unclear.",
+    "evidence not given": "No annotated evidence paragraph was given, and the paragraphs given do not hold the answer: retrieval missed it, or it is only in a figure or table.",
+    "answered the unanswerable": "Every annotator said unanswerable, but Claude answered.",
+    "declined with evidence given": "The evidence was given, but Claude declined.",
+    "wrong yes/no": "A yes/no question answered with the opposite of the reference.",
+    "wrong with evidence given": "The evidence was given, but the answer is wrong or incomplete: misread, or taken from another paragraph.",
+    "right but too long": "The answer holds the reference answer but adds explanation or detail.",
+    "right in other words": "A reader would accept the answer, but its words differ from every reference."
+  },
+  "labels": {
+    "labelled_by": "Claude (AI assistant), 2026-12-17",
+    "reviewed_by_author": true,
+    "changed_by_author": [
+      7,
+      8,
+      11,
+      12,
+      19,
+      21,
+      23,
+      24,
+      25,
+      30
+    ],
+    "categories": {
+      "reference questionable": {
+        "count": 6,
+        "borderline": 5,
+        "questions": [
+          4,
+          7,
+          8,
+          19,
+          23,
+          25
+        ],
+        "share": 0.2,
+        "ci95": [
+          0.06666666666666667,
+          0.36666666666666664
+        ]
+      },
+      "evidence not given": {
+        "count": 14,
+        "borderline": 11,
+        "questions": [
+          1,
+          2,
+          5,
+          6,
+          10,
+          11,
+          12,
+          14,
+          18,
+          21,
+          24,
+          28,
+          29,
+          30
+        ],
+        "share": 0.4666666666666667,
+        "ci95": [
+          0.26666666666666666,
+          0.6333333333333333
+        ]
+      },
+      "answered the unanswerable": {
+        "count": 0,
+        "borderline": 0,
+        "questions": [],
+        "share": 0.0,
+        "ci95": [
+          0.0,
+          0.09503385285530419
+        ]
+      },
+      "declined with evidence given": {
+        "count": 0,
+        "borderline": 0,
+        "questions": [],
+        "share": 0.0,
+        "ci95": [
+          0.0,
+          0.09503385285530419
+        ]
+      },
+      "wrong yes/no": {
+        "count": 1,
+        "borderline": 0,
+        "questions": [
+          26
+        ],
+        "share": 0.03333333333333333,
+        "ci95": [
+          0.0,
+          0.1
+        ]
+      },
+      "wrong with evidence given": {
+        "count": 0,
+        "borderline": 0,
+        "questions": [],
+        "share": 0.0,
+        "ci95": [
+          0.0,
+          0.09503385285530419
+        ]
+      },
+      "right but too long": {
+        "count": 7,
+        "borderline": 2,
+        "questions": [
+          3,
+          9,
+          15,
+          16,
+          17,
+          22,
+          27
+        ],
+        "share": 0.23333333333333334,
+        "ci95": [
+          0.1,
+          0.36666666666666664
+        ]
+      },
+      "right in other words": {
+        "count": 2,
+        "borderline": 1,
+        "questions": [
+          13,
+          20
+        ],
+        "share": 0.06666666666666667,
+        "ci95": [
+          0.0,
+          0.16666666666666666
+        ]
+      }
+    }
+  }
+}
