@@ -70,17 +70,19 @@ Fixed before reading; one per miss, the one nearest the cause.
 
 ## Labels
 
-Labelled by: Claude (AI assistant), 2026-12-17. Reviewed by the project author: not yet.
+Labelled by: Claude (AI assistant), 2026-12-17. Reviewed by the project author: yes.
+
+The author changed 10 of the labels: questions 7, 8, 11, 12, 19, 21, 23, 24, 25, 30. The counts below are the reviewed labels.
 
 | Category | Labelled | Of which borderline | Share of the 519 misses [95% interval] | Questions |
 | --- | --- | --- | --- | --- |
-| reference questionable | 1 | 1 | 3% [0, 10] | 4 |
-| evidence not given | 10 | 6 | 33% [17, 50] | 1, 2, 5, 6, 10, 14, 18, 23, 28, 29 |
+| reference questionable | 6 | 5 | 20% [7, 37] | 4, 7, 8, 19, 23, 25 |
+| evidence not given | 14 | 11 | 47% [27, 63] | 1, 2, 5, 6, 10, 11, 12, 14, 18, 21, 24, 28, 29, 30 |
 | answered the unanswerable | 0 | 0 | 0% [0, 10] |  |
 | declined with evidence given | 0 | 0 | 0% [0, 10] |  |
-| wrong yes/no | 3 | 2 | 10% [0, 23] | 8, 25, 26 |
+| wrong yes/no | 1 | 0 | 3% [0, 10] | 26 |
 | wrong with evidence given | 0 | 0 | 0% [0, 10] |  |
-| right but too long | 9 | 4 | 30% [13, 47] | 3, 7, 9, 11, 15, 16, 17, 22, 27 |
-| right in other words | 7 | 6 | 23% [10, 37] | 12, 13, 19, 20, 21, 24, 30 |
+| right but too long | 7 | 2 | 23% [10, 37] | 3, 9, 15, 16, 17, 22, 27 |
+| right in other words | 2 | 1 | 7% [0, 17] | 13, 20 |
 
 The interval resamples the labels (1,000 resamples, seed 0) and reflects sampling only. A category with no labels would always resample to zero, so its upper end is the exact one-sided 95% bound instead: the share at which reading 30 questions finds none 5% of the time.

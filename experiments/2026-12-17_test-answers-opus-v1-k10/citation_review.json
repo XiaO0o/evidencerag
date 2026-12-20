@@ -482,5 +482,67 @@
       "W": "wrong"
     }
   },
-  "review": null
+  "review": {
+    "labelled_by": "The author, 2026-12-18",
+    "answers": 40,
+    "citations": 64,
+    "citation_labels": {
+      "S": {
+        "count": 31,
+        "share": 0.484375,
+        "ci95": [
+          0.34371789383561646,
+          0.6428571428571429
+        ]
+      },
+      "P": {
+        "count": 32,
+        "share": 0.5,
+        "ci95": [
+          0.3442622950819672,
+          0.6377547554347824
+        ]
+      },
+      "N": {
+        "count": 1,
+        "share": 0.015625,
+        "ci95": [
+          0.0,
+          0.04838709677419355
+        ]
+      }
+    },
+    "answer_labels": {
+      "R": {
+        "count": 32,
+        "share": 0.8,
+        "ci95": [
+          0.675,
+          0.925
+        ]
+      },
+      "P": {
+        "count": 7,
+        "share": 0.175,
+        "ci95": [
+          0.075,
+          0.3
+        ]
+      },
+      "W": {
+        "count": 1,
+        "share": 0.025,
+        "ci95": [
+          0.0,
+          0.075
+        ]
+      }
+    },
+    "against_the_metrics": {
+      "supporting_citations": 31,
+      "supporting_citations_no_annotator_marked": 8,
+      "right_answers": 32,
+      "right_answers_with_answer_f1_below_half": 11
+    }
+  }
 }

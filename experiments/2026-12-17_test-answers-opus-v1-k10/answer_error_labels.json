@@ -1,7 +1,7 @@
 {
   "labelled_by": "Claude (AI assistant), 2026-12-17",
-  "reviewed_by_author": false,
-  "how": "Read after the final run on test (issue #53). Each of the 30 sampled misses was read in the reading file the sampling script writes (the question, every reference with its evidence, Claude's reply and citations, the paragraphs given and the annotated evidence not given) and given the one category nearest the cause, in the order of docs/answer_notes.md. borderline marks a label where another category nearly fits; its note names that category. Notes describe the paper's content without quoting it. To be reviewed by the author: a label the author changes keeps Claude's category in claude_category.",
+  "reviewed_by_author": true,
+  "how": "Read after the final run on test (issue #53). Each of the 30 sampled misses was read in the reading file the sampling script writes (the question, every reference with its evidence, Claude's reply and citations, the paragraphs given and the annotated evidence not given) and given the one category nearest the cause, in the order of docs/answer_notes.md. borderline marks a label where another category nearly fits; its note names that category. Notes describe the paper's content without quoting it. To be reviewed by the author: a label the author changes keeps Claude's category in claude_category. Reviewed by the author on 2026-12-18, with this reading file: the author kept 20 labels and changed 10 (questions 7, 8, 11, 12, 19, 21, 23, 24, 25, 30). Each changed label keeps Claude's category in claude_category and Claude's note; its category is the author's.",
   "labels": [
     {
       "number": 1,
@@ -48,16 +48,18 @@
     {
       "number": 7,
       "question_id": "903ac8686ed7e6e3269a5d863f06ff11c50e49e8",
-      "category": "right but too long",
+      "category": "reference questionable",
       "borderline": true,
-      "note": "The answer holds the point of the reference that the organizers provided the training data, and adds a remark that the rules are not stated. Two references give the team's goal instead of the track's restrictions. Could be reference questionable."
+      "note": "The answer holds the point of the reference that the organizers provided the training data, and adds a remark that the rules are not stated. Two references give the team's goal instead of the track's restrictions. Could be reference questionable.",
+      "claude_category": "right but too long"
     },
     {
       "number": 8,
       "question_id": "ed7ce13cd95f7664a5e4fc530dcf72dc3808dced",
-      "category": "wrong yes/no",
+      "category": "reference questionable",
       "borderline": true,
-      "note": "Claude answered no; the references say yes, from a paragraph not given on back-propagation through the dynamically built graph. Could be reference questionable: the paper changes back-propagation because the matching step is not differentiable."
+      "note": "Claude answered no; the references say yes, from a paragraph not given on back-propagation through the dynamically built graph. Could be reference questionable: the paper changes back-propagation because the matching step is not differentiable.",
+      "claude_category": "wrong yes/no"
     },
     {
       "number": 9,
@@ -76,16 +78,18 @@
     {
       "number": 11,
       "question_id": "ff2b58c90784eda6dddd8a92028e6432442c1093",
-      "category": "right but too long",
+      "category": "evidence not given",
       "borderline": true,
-      "note": "The answer holds the reference's statement of a significant improvement, in other words, and adds a remark that the figures are only in a table. Could be evidence not given."
+      "note": "The answer holds the reference's statement of a significant improvement, in other words, and adds a remark that the figures are only in a table. Could be evidence not given.",
+      "claude_category": "right but too long"
     },
     {
       "number": 12,
       "question_id": "441a2b80e82266c2cc2b306c0069f2b564813fed",
-      "category": "right in other words",
+      "category": "evidence not given",
       "borderline": true,
-      "note": "The answer names three of the four baselines in other words; the fourth is in a paragraph not given. Could be evidence not given."
+      "note": "The answer names three of the four baselines in other words; the fourth is in a paragraph not given. Could be evidence not given.",
+      "claude_category": "right in other words"
     },
     {
       "number": 13,
@@ -132,9 +136,10 @@
     {
       "number": 19,
       "question_id": "31e6062ba45d8956791e1b86bad7efcb6d1b191a",
-      "category": "right in other words",
+      "category": "reference questionable",
       "borderline": true,
-      "note": "The answer names the main embedding of the references and describes the second instead of naming it, with the paper's three models added. Could be right but too long."
+      "note": "The answer names the main embedding of the references and describes the second instead of naming it, with the paper's three models added. Could be right but too long.",
+      "claude_category": "right in other words"
     },
     {
       "number": 20,
@@ -146,9 +151,10 @@
     {
       "number": 21,
       "question_id": "9ca85242ebeeafa88a0246986aa760014f6094f2",
-      "category": "right in other words",
+      "category": "evidence not given",
       "borderline": true,
-      "note": "The answer gives the three variants of the references in other words and adds the ratio of training to test data. Could be right but too long."
+      "note": "The answer gives the three variants of the references in other words and adds the ratio of training to test data. Could be right but too long.",
+      "claude_category": "right in other words"
     },
     {
       "number": 22,
@@ -160,23 +166,26 @@
     {
       "number": 23,
       "question_id": "330fe3815f74037a9be93a4c16610c736a2a27b3",
-      "category": "evidence not given",
+      "category": "reference questionable",
       "borderline": false,
-      "note": "The sizes of the corpora are in a table and paragraphs not given. Claude answered with the overall size that a paragraph mentions."
+      "note": "The sizes of the corpora are in a table and paragraphs not given. Claude answered with the overall size that a paragraph mentions.",
+      "claude_category": "evidence not given"
     },
     {
       "number": 24,
       "question_id": "a98ae529b47362f917a398015c8525af3646abf0",
-      "category": "right in other words",
+      "category": "evidence not given",
       "borderline": true,
-      "note": "The answer names the datasets, where the references name their test sets; one dataset is in a paragraph not given. Could be evidence not given."
+      "note": "The answer names the datasets, where the references name their test sets; one dataset is in a paragraph not given. Could be evidence not given.",
+      "claude_category": "right in other words"
     },
     {
       "number": 25,
       "question_id": "d4cb704e93086a2246a8caa5c1035e8297b8f4c0",
-      "category": "wrong yes/no",
+      "category": "reference questionable",
       "borderline": true,
-      "note": "Claude answered yes, citing a paragraph that notes the balanced classes of the machine-labelled test data; the references say no. Could be reference questionable: that is a limitation of the corpus."
+      "note": "Claude answered yes, citing a paragraph that notes the balanced classes of the machine-labelled test data; the references say no. Could be reference questionable: that is a limitation of the corpus.",
+      "claude_category": "wrong yes/no"
     },
     {
       "number": 26,
@@ -209,9 +218,10 @@
     {
       "number": 30,
       "question_id": "23cbf6ab365c1eb760b565d8ba51fb3f06257d62",
-      "category": "right in other words",
+      "category": "evidence not given",
       "borderline": true,
-      "note": "The answer names three baselines and describes three more instead of naming them, as the paragraphs given describe them; the others are in paragraphs not given. Could be evidence not given."
+      "note": "The answer names three baselines and describes three more instead of naming them, as the paragraphs given describe them; the others are in paragraphs not given. Could be evidence not given.",
+      "claude_category": "right in other words"
     }
   ]
 }
