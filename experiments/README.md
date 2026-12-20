@@ -30,7 +30,7 @@ All experiments are summarised in [docs/results.md](../docs/results.md).
 
 The responses of the Claude API are stored with their requests under `data/responses/`, and the batches sent under `data/batches/`. Both quote paper text and are not committed. Scoring reads only the stored responses, so it is free and gives the same answers every time. The API's responses to new questions are stored apart, under `data/responses-ask/`, and are not committed either.
 
-The API reads the papers and paragraph vectors of train and dev from PostgreSQL, loaded from the processed corpus and `data/embeddings/` by `scripts/load_db.py`. The experiments still read the files, and the database is checked against them (`db_check.json`). The API also logs every question it is asked in the same database, in the `queries` table, which is not committed either; the checks of the API write rows there too, and `ask_check.json` gives the IDs of its own. For the web page, the database also holds the papers' titles and the QASPER questions of train, without their answers or evidence; the annotations stay in the files. In Docker, the same database runs in a container, loaded from this computer's `data/` by the `load` service ([README](../README.md#docker)).
+The API reads the papers and paragraph vectors of train and dev from PostgreSQL, loaded from the processed corpus and `data/embeddings/` by `scripts/load_db.py`. The experiments still read the files, and the database is checked against them (`db_check.json`). The API also logs every question it is asked in the same database, in the `queries` table, which is not committed either; the checks of the API write rows there too, and `ask_check.json` gives the IDs of its own. For the web page, the database also holds the papers' titles and the QASPER questions of train, without their answers or evidence; the annotations stay in the files. In Docker, the same database runs in a container, loaded from this computer's `data/` by the `load` service ([docs/usage.md](../docs/usage.md#docker)).
 
 ## Rules
 
@@ -126,7 +126,7 @@ python scripts/check_ask.py experiments/2026-12-11_answers-opus-v1-k10 --live
 python scripts/check_ask.py experiments/2026-12-11_answers-opus-v1-k10 --live --yes
 ```
 
-Compare retrieval from the database with the stored contexts, for the train questions of the fixed sample (no Claude API, no query log). `--device cpu` runs the retriever's models on the CPU, against the same recorded paragraph vectors, and names the record for it; `check_ask.py` takes `--device` too. In Docker, both run in a container of the image, with the API stopped ([README](../README.md#docker)):
+Compare retrieval from the database with the stored contexts, for the train questions of the fixed sample (no Claude API, no query log). `--device cpu` runs the retriever's models on the CPU, against the same recorded paragraph vectors, and names the record for it; `check_ask.py` takes `--device` too. In Docker, both run in a container of the image, with the API stopped ([docs/usage.md](../docs/usage.md#docker)):
 
 ```bash
 python scripts/compare_contexts.py experiments/2026-12-11_answers-opus-v1-k10

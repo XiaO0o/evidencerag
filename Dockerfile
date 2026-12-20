@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # The API and the web page, with the retriever's models on the CPU. compose.yaml builds
 # it, passes the served experiment (EXPERIMENT) and mounts data/, which never goes into
-# the image: it holds paper text and stored responses. See the README's Docker section.
+# the image: it holds paper text and stored responses. See the Docker section of docs/usage.md.
 
 ARG PYTHON=3.14.6-slim
 

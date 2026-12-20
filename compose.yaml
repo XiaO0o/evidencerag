@@ -1,7 +1,7 @@
 # docker compose up: PostgreSQL with pgvector, loaded from this computer's data/, then
 # the API and the web page at http://127.0.0.1:8000, offline, with the retriever's
 # models on the CPU. Online: docker compose -f compose.yaml -f compose.online.yaml up.
-# See the README's Docker section.
+# See the Docker section of docs/usage.md.
 
 x-experiment: &experiment experiments/2026-12-11_answers-opus-v1-k10
 

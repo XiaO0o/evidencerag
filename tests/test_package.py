@@ -1,6 +1,6 @@
 """Smoke test for the project setup.
 
-It fails if the package is not installed (see "Development setup" in the README)
+It fails if the package is not installed (see "Development setup" in docs/usage.md)
 or if the build configuration stops including it.
 """
 
