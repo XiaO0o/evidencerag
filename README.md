@@ -13,7 +13,7 @@ Built from November to December 2026. Every number on this page comes from a rec
 
 https://github.com/user-attachments/assets/eb67b9da-a115-4133-a142-52e4d39cd2c8
 
-One minute, without sound: the web page, served offline with stored answers, answers one question with the paragraph it cites, and declines one that every annotator called unanswerable. The two examples were chosen for the video; the figures below measure how well the system does. How they were chosen and the video was made: [docs/demo.md](docs/demo.md).
+The first question gets an answer and the paragraph it comes from. The second asks for something the paper doesn't say, so the system declines. Both examples were hand-picked; the results on the whole test set are below. More about the video is in [docs/demo.md](docs/demo.md).
 
 Papers shown, both under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): [Offensive Language and Hate Speech Detection for Danish](https://arxiv.org/abs/1908.04531), by Gudbjartur Ingi Sigurbergsson and Leon Derczynski, and [Is there Gender bias and stereotype in Portuguese Word Embeddings?](https://arxiv.org/abs/1810.04528), by Brenda Salenave Santana, Vinicius Woloszyn and Leandro Krug Wives.
 
