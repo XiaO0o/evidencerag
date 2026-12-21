@@ -1,6 +1,6 @@
 # The demo video
 
-A video of about 90 seconds, without voice and with English captions, shows the [web page](usage.md#web-page), served offline, answer two stored questions: one with a citation, and one it declines. The two examples were chosen to show what the system does; how well it does it is measured by the [final figures](findings.md#final-figures-on-the-held-out-test-split). Planned in [issue #57](https://github.com/XiaO0o/evidencerag/issues/57).
+The [video at the top of the README](../README.md#demo), 64 seconds without sound and with English captions, shows the [web page](usage.md#web-page), served offline, answer two stored questions: one with a citation, and one it declines. The two examples were chosen to show what the system does; how well it does it is measured by the [final figures](findings.md#final-figures-on-the-held-out-test-split). Planned in [issue #57](https://github.com/XiaO0o/evidencerag/issues/57).
 
 ## Choosing the papers and the questions (planned 2026-12-20, before the recording)
 
@@ -10,7 +10,7 @@ A video of about 90 seconds, without voice and with English captions, shows the 
    - cited: answerable, with its evidence among the ten paragraphs, answered with Answer-F1 and Evidence-F1 of 1 where its best reference is extractive or abstractive;
    - declined: called unanswerable by every annotator, and declined;
    - yes/no: its best reference is yes or no, answered with Answer-F1 and Evidence-F1 of 1.
-2. **A license that allows the video to show the paper's text**: CC BY or CC0, as arXiv gives it. Paper text has been kept out of the repository and of everything published so far; the video is the one place it appears, for these papers only, with their credits.
+2. **A license that allows the video to show the paper's text**: CC BY or CC0, as arXiv gives it. Paper text is kept out of the repository, apart from an 11-word example in [data_notes.md](data_notes.md); the video shows it for these papers only, with their credits.
 3. **Stored answers only**: the page is served offline, and nothing is sent to the Claude API.
 
 ### What was found (2026-12-20)
@@ -34,28 +34,38 @@ A video of about 90 seconds, without voice and with English captions, shows the 
 - On the page, retrieval took 1.01 s and 0.87 s (measured by hand, not recorded).
 - On the page, "Danish" finds one paper, and so does "gender bias portuguese".
 
-## Storyboard and captions
+## The video (recorded and edited 2026-12-21)
 
-| # | About | What is shown | Caption |
-| --- | --- | --- | --- |
-| 1 | 0:00–0:06 | Title card | EvidenceRAG: answers about a scientific paper that cite its paragraphs, or say it does not answer |
-| 2 | 0:06–0:18 | "Danish" typed in the search, the paper opened, its abstract | Find one of 1,169 papers |
-| 3 | 0:18–0:42 | The question "How large was the dataset of Danish comments?" clicked; the answer, the paragraph it cites and the status line | A question from QASPER: the answer cites the paragraph it rests on |
-| 4 | 0:42–1:02 | Back at the top, "gender bias portuguese" searched, the paper opened, "Does this paper target European or Brazilian Portuguese?" clicked | Every annotator called this question unanswerable: it declines |
-| 5 | 1:02–1:10 | FR, then the light appearance | English or French, light or dark |
-| 6 | 1:10–1:25 | The README on GitHub, at the final figures | Examples chosen for this video. Measured once on 1,451 held-out test questions |
-| 7 | 1:25–1:32 | End card | The credits below, and the repository's address |
+| From | What is shown | Caption |
+| --- | --- | --- |
+| 0:00 | Title card | EvidenceRAG. Ask a question about a scientific paper. The answer cites the paragraphs it rests on, or says the paper does not answer. |
+| 0:04 | "Danish" typed in the search, which finds the paper | Find one of 1,169 papers |
+| 0:10 | The paper's title and abstract; the question "How large was the dataset of Danish comments?" clicked | Ask one of its QASPER questions |
+| 0:16 | The answer, and the paragraph it cites | The answer cites the paragraph it rests on |
+| 0:22 | The end of the paragraph, and the status line | A stored answer: no API call in this video |
+| 0:26 | "gender bias por" typed in the search, which finds the second paper | Another paper (typing sped up) |
+| 0:31 | "Does this paper target European or Brazilian Portuguese?" clicked | A question every annotator called unanswerable |
+| 0:35 | "Not enough evidence in this paper", and the status line | No evidence in the paper, so it declines |
+| 0:40 | The page in French, then in its light appearance | English or French, dark or light |
+| 0:47 | The README on GitHub, down to the final figures | Examples chosen for this video. Measured once on 1,451 held-out test questions |
+| 0:55 | End card | The repository's address, and the credits below |
 
-The numbers of the captions are those of the page (1,169 papers of train and dev) and of the final run on test (1,451 questions).
+The numbers of the captions are those of the page (1,169 papers of train and dev) and of the final run on test (1,451 questions). The page's status lines show stored answers at $0.0000, with 1.06 s and 0.91 s of retrieval.
 
-## How it is recorded
+### How it was made
 
-1. Start the server as above, in a terminal of its own, and wait for `Uvicorn running on http://127.0.0.1:8001`.
-2. Open http://127.0.0.1:8001 in a browser window of about 1280 × 800, with no other tab, bookmark bar or extension in view, and turn on Do Not Disturb.
-3. Record the window with macOS's screen recording (Command-Shift-5, "Record Selected Portion"), without sound, following shots 2 to 5, with a pause of about two seconds after each answer appears. Shot 6 is recorded the same way on the repository's page.
-4. In iMovie: trim the clips, add the title and end cards, and the captions as titles over the clips.
-5. Export as H.264 at 720p, under GitHub's 10 MB limit for videos on a free plan; if larger, compress with `avconvert --preset Preset1280x720`.
-6. Upload the video to GitHub by dragging it into a comment, which gives it an address, and show it at the top of the README. The video is not committed.
+1. The page was served as above and recorded by the author with macOS's screen recording, in one take of 82 seconds without sound. The README was recorded apart, on GitHub, in 13 seconds.
+2. A script that uses macOS's own frameworks, and is not committed, cut the two recordings, enlarged the middle of the window, and added the captions and the two cards. Three edits change what the page itself shows:
+   - in the cited paragraph, the sentence that states the answer is highlighted; the page does not do this;
+   - the typing of the second search is 2.6 times faster, as its caption says;
+   - the shots of the answer and of the refusal, where the page stands still, are slowed to give time to read.
+3. The video, H.264 at 1920 × 1080 and 7.7 MB, was uploaded to GitHub in a comment on [issue #57](https://github.com/XiaO0o/evidencerag/issues/57#issuecomment-7926766778). It is not committed.
+
+### Changes from the plan
+
+- 64 seconds instead of about 90: the pauses were cut.
+- Edited by a script instead of iMovie: the window recorded was wide and its text small, so each shot needed its own framing.
+- 1080p instead of 720p: the text is sharper, and the file still fits GitHub's limit of 10 MB for a video on a free plan.
 
 ## Credits
 

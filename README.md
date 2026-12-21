@@ -9,6 +9,14 @@ A user picks one paper from a fixed corpus and asks a question about it. The sys
 
 Built from November to December 2026. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/). The results in full are in [docs/findings.md](docs/findings.md), and every command is in [docs/usage.md](docs/usage.md).
 
+## Demo
+
+https://github.com/user-attachments/assets/eb67b9da-a115-4133-a142-52e4d39cd2c8
+
+One minute, without sound: the web page, served offline with stored answers, answers one question with the paragraph it cites, and declines one that every annotator called unanswerable. The two examples were chosen for the video; the figures below measure how well the system does. How they were chosen and the video was made: [docs/demo.md](docs/demo.md).
+
+Papers shown, both under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): [Offensive Language and Hate Speech Detection for Danish](https://arxiv.org/abs/1908.04531), by Gudbjartur Ingi Sigurbergsson and Leon Derczynski, and [Is there Gender bias and stereotype in Portuguese Word Embeddings?](https://arxiv.org/abs/1810.04528), by Brenda Salenave Santana, Vinicius Woloszyn and Leandro Krug Wives.
+
 ## Final figures, on the held-out test split
 
 The configuration chosen on train and confirmed on dev, run once on the 1,451 test questions, which influenced no decision: the reranked fusion of BM25 and dense retrieval, then Claude Opus 5.5 answering from its first ten paragraphs. Every prediction was committed before test was processed.
@@ -93,6 +101,7 @@ Retrieval, the database, the API and the web page run on one computer, and answe
 | `docker/constraints.txt` | The versions of the libraries the image installs |
 | `docs/usage.md` | Every command: setup, data, search, the API, the web page, Docker and the experiments |
 | `docs/findings.md` | The results in full: test, train and dev, and what was built week by week |
+| `docs/demo.md` | The demo video: how its papers and questions were chosen, its captions, how it was made, and its credits |
 | `docs/data_notes.md` | Where the data comes from, what it looks like, and what the statistics imply |
 | `docs/qasper_stats.md` | Generated statistics tables |
 | `docs/qasper_processing.md` | Generated counts of the processed corpus and annotations |
