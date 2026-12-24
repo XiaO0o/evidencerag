@@ -1,8 +1,8 @@
-"""Fixtures for the tests that need PostgreSQL with pgvector.
+"""Fixtures for the tests that need PostgreSQL with pgvector, and for the agent's.
 
 Set EVIDENCERAG_TEST_DATABASE_URL to a database for tests, whose name ends in _test:
-its tables are dropped and made again. Without it these tests are skipped, except in CI
-(where CI is set), where they fail.
+its tables are dropped and made again. Without it the database tests are skipped, except
+in CI (where CI is set), where they fail.
 
 The corpus is made up, and so are its vectors, with the 1,024 dimensions of the schema
 and the store name of the served setting. Nothing here needs PyTorch or the network.
@@ -152,6 +152,43 @@ def database_url(db):
             "loads"
         )
     return TEST_URL
+
+
+@pytest.fixture
+def scripted_model():
+    """Makes a chat model that gives prepared replies in order, for the agent's tests.
+
+    It notes the messages of each call (`calls`) and the names of its tools and the
+    other options it was given with them (`tool_names`, `options`). It needs the agent
+    extra, which those tests check for.
+    """
+    from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+    from pydantic import Field
+
+    class ScriptedModel(GenericFakeChatModel):
+        calls: list = Field(default_factory=list)
+        tool_names: list = Field(default_factory=list)
+        options: dict = Field(default_factory=dict)
+
+        def bind_tools(self, tools, **options):
+            self.tool_names = [tool.name for tool in tools]
+            self.options = options
+            return self
+
+        def _generate(self, messages, *args, **kwargs):
+            self.calls.append(messages)
+            return super()._generate(messages, *args, **kwargs)
+
+    return lambda *replies: ScriptedModel(messages=iter(replies))
+
+
+@pytest.fixture
+def made_up_papers() -> dict[str, list[dict]]:
+    """The units of the made-up papers of train, a and b, by paper."""
+    papers: dict[str, list[dict]] = {}
+    for unit in CORPUS["train"]:
+        papers.setdefault(unit["paper_id"], []).append(unit)
+    return papers
 
 
 @pytest.fixture

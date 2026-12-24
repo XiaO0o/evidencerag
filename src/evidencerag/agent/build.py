@@ -1,0 +1,100 @@
+"""The agent: a model, its search tool, what it is told, and the form of its answer.
+
+The system prompt says how to behave. PaperAnswer says what the last reply looks like, so
+that code can read it: once the model asks for no more searches, its reply is parsed into
+a PaperAnswer. The citations are then checked against what the tool returned, not taken
+on trust. The rules for answering are those of the baseline's prompt v1
+(evidencerag.claude_answers), so that the two can be compared.
+"""
+
+from collections.abc import Callable, Mapping
+
+from langchain.agents import create_agent
+from langchain.agents.structured_output import ProviderStrategy
+from langchain_core.language_models import BaseChatModel
+from pydantic import BaseModel, Field
+
+from evidencerag.agent.tools import TOP_K, Context, make_search_tool
+from evidencerag.answerers import REFUSED, Answer
+
+SYSTEM_PROMPT = """You answer questions about a scientific paper, using paragraphs from the paper as evidence.
+
+You are given the paper's abstract and a question. Find the evidence with the search_paper tool. Only the paragraphs it returns are evidence. The abstract helps you understand the paper, but it cannot be cited and an answer cannot rest on it alone.
+
+How to search:
+- Search before you answer, even if the abstract seems to answer the question.
+- If the paragraphs do not state what is needed, search again with other words. After a few searches without success, reply that the evidence is insufficient.
+
+Your last reply has three fields:
+- "insufficient_evidence": true if no paragraph states what is needed to answer the question. Then leave "evidence" and "answer" empty.
+- "evidence": the IDs of the paragraphs that state what your answer rests on, copied exactly. Cite only those, usually one or two, and not paragraphs that merely mention the topic.
+- "answer": your answer.
+
+How to answer:
+- If the question can be answered with yes or no, answer only "Yes" or "No".
+- Otherwise be as brief as possible: a short phrase rather than a sentence, in the paper's own words where you can. If the question asks for several things, list them, separated by commas.
+- Use only what the paragraphs state. Do not use outside knowledge, and do not guess."""
+
+
+class PaperAnswer(BaseModel):
+    """The answer to a question about the paper, and the paragraphs it rests on."""
+
+    insufficient_evidence: bool = Field(
+        description="True if no paragraph states what is needed to answer the question."
+    )
+    # The IDs of the paragraphs that the answer rests on.
+    evidence: list[str] = Field(
+        description="The exact IDs of the retrieved paragraphs that support the answer."
+    )
+    # The answer itself.
+    answer: str = Field(
+        description="A brief answer, or an empty string if the evidence is insufficient."
+    )
+
+
+def build_agent(
+    model: BaseChatModel,
+    papers: Mapping[str, list[dict]],
+    retriever: Callable[..., list[dict]],
+    top_k: int = TOP_K,
+):
+    """The agent over these papers; `papers` and `retriever` are those of the search tool.
+
+    Run it with agent.invoke({"messages": [...]}, context=Context(paper_id=...)).
+    """
+    return create_agent(
+        model,
+        tools=[make_search_tool(papers, retriever, top_k)],
+        # How the model is told to behave.
+        system_prompt=SYSTEM_PROMPT,
+        # The form of its last reply, held to it by Claude itself. Given PaperAnswer
+        # alone, LangChain 1.7 would make it a second tool: its data on Haiku 5.5 says
+        # that the model has no structured outputs, but the baseline uses them.
+        response_format=ProviderStrategy(PaperAnswer),
+        context_schema=Context,
+    )
+
+
+def read_answer(result: dict) -> tuple[Answer, str]:
+    """The answer in what the agent returned, and its outcome (claude_answers.OUTCOMES).
+
+    As in the baseline, an answer that cites a paragraph the model was not given is a
+    refusal, and one that cites nothing is kept and counted apart.
+    """
+    reply = result["structured_response"]
+    if reply.insufficient_evidence:
+        return REFUSED, "declined"
+    text = reply.answer.strip()
+    if not text:
+        return REFUSED, "empty_answer"
+    # The IDs of all paragraphs the tool returned in this run (the messages' artifacts).
+    returned = {
+        paragraph_id
+        for message in result["messages"]
+        if message.type == "tool" and message.artifact is not None
+        for paragraph_id in message.artifact
+    }
+    cited = tuple(dict.fromkeys(reply.evidence))
+    if not returned.issuperset(cited):
+        return REFUSED, "invalid_label"
+    return Answer(text, cited), ("answered" if cited else "answered_uncited")
