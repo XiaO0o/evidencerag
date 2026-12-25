@@ -197,9 +197,18 @@ Ask a question about a paper of the train split:
 python scripts/ask_agent.py 1908.04531 "How large was the dataset of Danish comments?"
 ```
 
-This only says how many requests the question can take and about what they cost. Add `--yes` to send it. The script then prints the searches, the paragraphs found, the answer with its citations, and the cost. This question took three requests and cost $0.0013 (one run on 2026-12-24, not recorded).
+Every request costs money, so the script asks you before it sends a question. Type `y` to send it. If you add `--yes` to the command, it does not ask. The script then prints the searches, the paragraphs found, the answer with its citations, and the cost. This question took three requests and cost $0.0013 (one run on 2026-12-24, not recorded).
 
-- **Limits.** The agent is stopped after five rounds of searching, without an answer, and one reply can have at most 4,000 tokens.
+Several questions in one command are one conversation, so a later question can refer to an earlier one:
+
+```bash
+python scripts/ask_agent.py 1908.04531 "How large was the dataset of Danish comments?" "Which source gave the fewest of them?"
+```
+
+The agent answered the second question from what it had found for the first, without another search. The two took three requests and cost $0.0012 (one run on 2026-12-25, not recorded).
+
+- **Memory.** The agent remembers the conversation until the script ends. Every request holds the conversation so far, so later questions cost more.
+- **Limits.** A question is stopped after five rounds of searching, without an answer. A conversation is stopped once it has cost $0.01, or what you set with `--budget`; the last request can go over that. One reply can have at most 4,000 tokens.
 - **Citations.** An answer that cites a paragraph the agent did not find is refused, as in the API.
 - **What leaves this computer.** The question, the paper's abstract and the paragraphs found go to the Claude API. Nothing goes to LangSmith, even with `LANGSMITH_TRACING=true`.
 - **What is kept.** The whole conversation, under `data/agent-runs/`, which Git ignores.

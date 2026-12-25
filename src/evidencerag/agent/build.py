@@ -10,10 +10,15 @@ on trust. The rules for answering are those of the baseline's prompt v1
 from collections.abc import Callable, Mapping
 
 from langchain.agents import create_agent
+from langchain.agents.middleware import ModelCallLimitMiddleware
 from langchain.agents.structured_output import ProviderStrategy
 from langchain_core.language_models import BaseChatModel
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from pydantic import BaseModel, Field
 
+from evidencerag.agent.middleware import BUDGET_USD, MAX_REQUESTS, AskFirst, Budget
 from evidencerag.agent.tools import TOP_K, Context, make_search_tool
 from evidencerag.answerers import REFUSED, Answer
 
@@ -57,11 +62,26 @@ def build_agent(
     papers: Mapping[str, list[dict]],
     retriever: Callable[..., list[dict]],
     top_k: int = TOP_K,
+    budget_usd: float = BUDGET_USD,
+    ask_first: bool = False,
+    checkpointer: BaseCheckpointSaver | None = None,
 ):
     """The agent over these papers; `papers` and `retriever` are those of the search tool.
 
-    Run it with agent.invoke({"messages": [...]}, context=Context(paper_id=...)).
+    Run it with agent.invoke({"messages": [...]}, context=Context(paper_id=...)). With a
+    `checkpointer` (new_memory) it remembers a conversation from one run to the next: the
+    runs whose config has the same thread_id. `budget_usd` is for one conversation. With
+    `ask_first`, every question waits for a yes, and the agent needs a checkpointer.
     """
+    # What stops it. The limits are part of the agent, so that they hold wherever it runs.
+    # The first is for one question, the second for the conversation.
+    middleware = [
+        ModelCallLimitMiddleware(run_limit=MAX_REQUESTS, exit_behavior="error"),
+        Budget(budget_usd),
+    ]
+    if ask_first:
+        # They run in this order: once the budget is spent, there is nothing to ask.
+        middleware.append(AskFirst())
     return create_agent(
         model,
         tools=[make_search_tool(papers, retriever, top_k)],
@@ -72,22 +92,42 @@ def build_agent(
         # that the model has no structured outputs, but the baseline uses them.
         response_format=ProviderStrategy(PaperAnswer),
         context_schema=Context,
+        middleware=middleware,
+        # Where conversations are kept. Without one, every run starts from nothing.
+        checkpointer=checkpointer,
+    )
+
+
+def new_memory() -> InMemorySaver:
+    """A checkpointer that keeps conversations until the program ends.
+
+    It keeps the last PaperAnswer with each of them, and LangGraph has to be told that it
+    may read this type back.
+    """
+    return InMemorySaver(
+        serde=JsonPlusSerializer(allowed_msgpack_modules=[PaperAnswer])
     )
 
 
 def read_answer(result: dict) -> tuple[Answer, str]:
-    """The answer in what the agent returned, and its outcome (claude_answers.OUTCOMES).
+    """The answer in what the agent returned, and its outcome.
+
+    The outcome is one of claude_answers.OUTCOMES, or "over_budget".
 
     As in the baseline, an answer that cites a paragraph the model was not given is a
-    refusal, and one that cites nothing is kept and counted apart.
+    refusal, and one that cites nothing is kept and counted apart. In a conversation, what
+    the tool returned for an earlier question can be cited too: the model still has it.
     """
     reply = result["structured_response"]
+    if reply is None:
+        # Budget ended the run. (The limit on requests is an error instead.)
+        return REFUSED, "over_budget"
     if reply.insufficient_evidence:
         return REFUSED, "declined"
     text = reply.answer.strip()
     if not text:
         return REFUSED, "empty_answer"
-    # The IDs of all paragraphs the tool returned in this run (the messages' artifacts).
+    # The IDs of all paragraphs the tool returned (the messages' artifacts).
     returned = {
         paragraph_id
         for message in result["messages"]

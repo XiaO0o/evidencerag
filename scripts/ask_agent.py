@@ -1,16 +1,20 @@
-"""Ask the LangChain agent one question about a paper of the train split.
+"""Ask the LangChain agent one or more questions about a paper of the train split.
 
 Usage:
     python scripts/ask_agent.py 1908.04531 "How large was the dataset of Danish comments?"
-    python scripts/ask_agent.py 1908.04531 "How large was the dataset of Danish comments?" --yes
+    python scripts/ask_agent.py 1908.04531 "How large ...?" "And which sites are they from?"
 
 The agent (evidencerag.agent) searches the paper with BM25, as often as it needs, and
-then answers. Every search means one more paid request to the Claude API. Without --yes
-the script only says how many requests that can be, and sends nothing.
+then answers. Every search means one more paid request to the Claude API, so it asks
+you before it sends a question. With --yes it does not ask.
+
+Several questions are one conversation: the agent remembers the earlier ones, so a later
+question can refer to them. The conversation is forgotten when the script ends. Once it
+has cost --budget dollars, no more requests are sent.
 
 It prints what the agent searched for and what it found, the tokens of each request, the
 answer with the IDs of the paragraphs it cites, and the cost. The whole conversation is
-kept under data/agent-runs/, so that a paid run can be read again.
+written to data/agent-runs/, so that a paid run can be read again.
 
 The key, ANTHROPIC_API_KEY, is read from .env (see .env.example), or from the shell if it
 is set there. Run from the repository root, with the agent extra installed.
@@ -28,23 +32,22 @@ from dotenv import load_dotenv
 from langchain_core.messages import messages_to_dict
 
 from evidencerag.agent import run as runs
-from evidencerag.agent.build import build_agent
-from evidencerag.ask import AskError
+from evidencerag.agent.build import build_agent, new_memory
+from evidencerag.agent.middleware import BUDGET_USD, MAX_REQUESTS
+from evidencerag.ask import AskError, check_budget
 from evidencerag.qasper_source import VERSION
 from evidencerag.retrieval import load_corpus, make_retriever
 
 # The recorded experiment whose BM25 the agent searches with.
 RETRIEVAL = Path("experiments/2026-11-17_bm25-combined")
 RUNS_DIR = Path("data/agent-runs")
-# One request of the baseline to the same model, on average and at standard prices
-# (experiments/2026-12-11_answers-haiku-v1-k10-sample).
-REQUEST_USD = 0.0004
 
 
 def show(run: runs.Run) -> None:
     """Print a run: its requests and searches, the answer, and the cost."""
     for message in run.messages:
-        if message.type == "ai":
+        # A message without tokens is not Claude's: the agent's budget was spent.
+        if message.type == "ai" and message.usage_metadata:
             tokens = message.usage_metadata
             print(
                 f"request: {tokens['input_tokens']:,} tokens in, "
@@ -60,33 +63,50 @@ def show(run: runs.Run) -> None:
     print(f"cost: ${run.cost_usd:.6f}")
 
 
-def keep(run: runs.Run, paper_id: str, question: str) -> Path:
-    """Write a run to RUNS_DIR, which Git ignores: it holds text of the paper."""
-    asked_at = datetime.now(UTC)
+def approve(asked: dict) -> bool:
+    """Ask in the terminal. Only y is a yes; no terminal to ask in is a no."""
+    try:
+        answer = input(f"{asked['question']} Spent: ${asked['spent_usd']:.4f}. [y/N] ")
+    except EOFError:
+        print()
+        return False
+    return answer.strip().lower() == "y"
+
+
+def keep(path: Path, paper_id: str, asked: list[tuple[str, runs.Run]]) -> None:
+    """Write the conversation so far. Git ignores the file: it holds text of the paper."""
     record = {
-        "asked_at": asked_at.isoformat(timespec="seconds"),
         "paper_id": paper_id,
-        "question": question,
-        "outcome": run.outcome,
-        "answer": run.answer.text,
-        "evidence": run.answer.evidence,
-        "usage": run.usage,
-        "cost_usd": run.cost_usd,
-        "messages": messages_to_dict(run.messages),
+        "runs": [
+            {
+                "question": question,
+                "outcome": run.outcome,
+                "answer": run.answer.text,
+                "evidence": run.answer.evidence,
+                "usage": run.usage,
+                "cost_usd": run.cost_usd,
+                "messages": messages_to_dict(run.messages),
+            }
+            for question, run in asked
+        ],
     }
-    RUNS_DIR.mkdir(parents=True, exist_ok=True)
-    path = RUNS_DIR / f"{asked_at:%Y%m%dT%H%M%S}_{paper_id}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(record, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
     )
-    return path
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("paper_id")
-    parser.add_argument("question")
-    parser.add_argument("--yes", action="store_true", help="send the question")
+    parser.add_argument("questions", nargs="+", metavar="question")
+    parser.add_argument("--yes", action="store_true", help="send without asking")
+    parser.add_argument(
+        "--budget",
+        type=float,
+        default=BUDGET_USD,
+        help="dollars for the conversation (default: %(default)s)",
+    )
     parser.add_argument(
         "--processed", type=Path, default=Path("data/processed") / f"qasper-v{VERSION}"
     )
@@ -97,17 +117,15 @@ def main() -> None:
         sys.exit(f"{corpus_path} not found; run scripts/process_qasper.py first")
     papers = load_corpus(corpus_path)
     try:
-        runs.first_message(papers, args.paper_id, args.question)
-    except AskError as error:
+        for question in args.questions:
+            runs.check(papers, args.paper_id, question)
+        check_budget(args.budget)
+    except (AskError, ValueError) as error:
         sys.exit(str(error))
-    requests = runs.MAX_ROUNDS + 1
     print(
-        f"At most {requests} requests to {runs.MODEL}, about ${REQUEST_USD} each: "
-        f"${requests * REQUEST_USD:.4f}."
+        f"At most {len(args.questions) * MAX_REQUESTS} requests to {runs.MODEL}, and none "
+        f"once the conversation has cost ${args.budget}."
     )
-    if not args.yes:
-        print("Nothing sent. Add --yes to ask.")
-        return
 
     # What the shell already sets is kept.
     load_dotenv(".env")
@@ -115,13 +133,33 @@ def main() -> None:
         sys.exit("ANTHROPIC_API_KEY is not set: put it in .env (see .env.example)")
     config = json.loads((RETRIEVAL / "config.json").read_text(encoding="utf-8"))
     retriever = make_retriever(config["retriever"])
-    agent = build_agent(runs.claude_model(), papers, retriever)
-    try:
-        run = runs.ask_agent(agent, papers, args.paper_id, args.question)
-    except anthropic.AnthropicError as error:
-        sys.exit(f"the Claude API failed: {error}")
-    show(run)
-    print(f"kept in {keep(run, args.paper_id, args.question)}")
+    agent = build_agent(
+        runs.claude_model(),
+        papers,
+        retriever,
+        budget_usd=args.budget,
+        ask_first=not args.yes,
+        checkpointer=new_memory(),
+    )
+    path = RUNS_DIR / f"{datetime.now(UTC):%Y%m%dT%H%M%S}_{args.paper_id}.json"
+    asked = []
+    for question in args.questions:
+        print(f"\n{question}")
+        try:
+            run = runs.ask_agent(
+                agent, papers, args.paper_id, question, approve=approve
+            )
+        except anthropic.AnthropicError as error:
+            sys.exit(f"the Claude API failed: {error}")
+        if run.outcome == "not_approved":
+            print("Not sent.")
+            continue
+        show(run)
+        asked.append((question, run))
+        keep(path, args.paper_id, asked)
+    if asked:
+        total = sum(run.cost_usd for _, run in asked)
+        print(f"\n${total:.6f} in all. Kept in {path}")
 
 
 if __name__ == "__main__":

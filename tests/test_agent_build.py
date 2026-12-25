@@ -13,11 +13,21 @@ from evidencerag.answerers import REFUSED, Answer
 from evidencerag.claude_answers import PROMPTS
 from evidencerag.retrieval import search_bm25
 
+# What Claude's replies say of their requests; the agent's budget is counted from it.
+PAID = {
+    "response_metadata": {"model_name": "claude-haiku-5-5"},
+    "usage_metadata": {
+        "input_tokens": 1000,
+        "output_tokens": 100,
+        "total_tokens": 1100,
+    },
+}
+
 
 def search(query: str, argument: str = "query") -> AIMessage:
     """A reply that asks for a search."""
     call = ToolCall(name="search_paper", args={argument: query}, id=f"call: {query}")
-    return AIMessage("", tool_calls=[call])
+    return AIMessage("", tool_calls=[call], **PAID)
 
 
 def last(answer: str = "", evidence: tuple = (), insufficient: bool = False):
@@ -27,7 +37,7 @@ def last(answer: str = "", evidence: tuple = (), insufficient: bool = False):
         "evidence": list(evidence),
         "answer": answer,
     }
-    return AIMessage(json.dumps(fields))
+    return AIMessage(json.dumps(fields), **PAID)
 
 
 @pytest.fixture

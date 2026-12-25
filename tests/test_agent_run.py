@@ -7,15 +7,16 @@ pytest.importorskip("langchain")
 
 from langchain.messages import AIMessage, ToolCall
 
-from evidencerag.agent.build import build_agent
-from evidencerag.agent.run import (
+from evidencerag.agent.build import build_agent, new_memory
+from evidencerag.agent.middleware import (
+    BUDGET_USD,
     MAX_ROUNDS,
-    MODEL,
-    ask_agent,
-    claude_model,
+    Budget,
     cost_usd,
-    first_message,
+    reply_cost,
 )
+from evidencerag.agent.run import MODEL, ask_agent, check, claude_model
+from evidencerag.agent.tools import Context
 from evidencerag.answerers import REFUSED, Answer
 from evidencerag.ask import InvalidQuestion, UnknownPaper
 from evidencerag.retrieval import search_bm25
@@ -29,6 +30,7 @@ FIFTEEN = json.dumps(
     }
 )
 ANSWERED = (Answer("fifteen words", ("a:s00:p000",)), "answered")
+FOLLOW_UP = "And what are they for?"
 
 
 def reply(content="", search=None, tokens=(1000, 100), stop="end_turn") -> AIMessage:
@@ -45,6 +47,10 @@ def reply(content="", search=None, tokens=(1000, 100), stop="end_turn") -> AIMes
             "total_tokens": read + written,
         },
     )
+
+
+# What such a request costs.
+REQUEST_USD = reply_cost(reply())
 
 
 @pytest.fixture
@@ -112,9 +118,9 @@ def test_the_agent_is_given_the_abstract_and_the_question(ask):
 
 def test_a_question_that_cannot_be_asked_is_refused_first(made_up_papers):
     with pytest.raises(UnknownPaper, match="'z' is not one of the 2 papers"):
-        first_message(made_up_papers, "z", QUESTION)
+        check(made_up_papers, "z", QUESTION)
     with pytest.raises(InvalidQuestion, match="empty"):
-        first_message(made_up_papers, "a", " ")
+        check(made_up_papers, "a", " ")
 
 
 def test_nothing_is_traced_even_when_tracing_is_on(ask, monkeypatch):
@@ -150,3 +156,219 @@ def test_cached_tokens_are_refused_and_not_priced_wrongly():
     tokens = {"input_tokens": 1000, "output_tokens": 10, "total_tokens": 1010}
     with pytest.raises(ValueError, match="cached tokens"):
         cost_usd({MODEL: tokens | {"input_token_details": {"cache_read": 900}}})
+
+
+@pytest.fixture
+def talk(made_up_papers, scripted_model):
+    """An agent on a model that gives these replies, and how to ask it questions.
+
+    Returns the model and ask(question, paper_id, conversation, approve). The agent
+    remembers conversations unless `memory` is None.
+    """
+
+    def start(
+        *replies: AIMessage,
+        memory=new_memory,
+        budget_usd=BUDGET_USD,
+        ask_first=False,
+    ):
+        model = scripted_model(*replies)
+        agent = build_agent(
+            model,
+            made_up_papers,
+            search_bm25,
+            budget_usd=budget_usd,
+            ask_first=ask_first,
+            checkpointer=memory() if memory else None,
+        )
+
+        def ask(question, paper_id="a", conversation="1", **approval):
+            return ask_agent(
+                agent, made_up_papers, paper_id, question, conversation, **approval
+            )
+
+        return model, ask
+
+    return start
+
+
+def kinds(messages) -> list[str]:
+    return [message.type for message in messages]
+
+
+def test_a_follow_up_has_the_conversation_and_can_cite_it(talk):
+    # The second question is answered without a search, from what the first one found.
+    model, ask = talk(reply(search="fifteen"), reply(FIFTEEN), reply(FIFTEEN))
+    ask(QUESTION)
+    run = ask(FOLLOW_UP)
+    given = model.calls[2]
+    assert kinds(given) == ["system", "human", "ai", "tool", "ai", "human"]
+    # The abstract is not sent again.
+    assert given[-1].content == f"<question>\n{FOLLOW_UP}\n</question>"
+    assert (run.answer, run.outcome) == ANSWERED
+
+
+def test_the_run_of_a_follow_up_is_only_its_own_part(talk):
+    _, ask = talk(
+        reply(search="fifteen", tokens=(1000, 100)),
+        reply(FIFTEEN, tokens=(2000, 50)),
+        reply(FIFTEEN, tokens=(3000, 50)),
+    )
+    ask(QUESTION)
+    run = ask(FOLLOW_UP)
+    assert kinds(run.messages) == ["human", "ai"]
+    assert run.usage[MODEL]["input_tokens"] == 3000
+
+
+@pytest.mark.parametrize("other", [{"conversation": "2"}, {"paper_id": "b"}])
+def test_another_conversation_or_paper_starts_from_nothing(talk, other):
+    model, ask = talk(reply(search="fifteen"), reply(FIFTEEN), reply(FIFTEEN))
+    ask(QUESTION)
+    run = ask(FOLLOW_UP, **other)
+    given = model.calls[2]
+    assert kinds(given) == ["system", "human"]
+    assert "<abstract>" in given[-1].content
+    # What the first conversation found was not found in this one.
+    assert (run.answer, run.outcome) == (REFUSED, "invalid_label")
+
+
+def test_without_a_memory_there_are_no_follow_ups(talk):
+    model, ask = talk(
+        reply(search="fifteen"), reply(FIFTEEN), reply(FIFTEEN), memory=None
+    )
+    ask(QUESTION)
+    ask(FOLLOW_UP)
+    assert kinds(model.calls[2]) == ["system", "human"]
+    assert "<abstract>" in model.calls[2][-1].content
+
+
+def test_a_conversation_goes_on_after_a_run_that_failed(talk):
+    _, ask = talk(
+        reply(search="fifteen"),
+        reply(FIFTEEN),
+        reply("not JSON"),
+        reply(search="days"),
+        reply(FIFTEEN),
+    )
+    ask(QUESTION)
+    # The answer to the first question is not given again for the second.
+    failed = ask(FOLLOW_UP)
+    assert (failed.answer, failed.outcome) == (REFUSED, "invalid_reply")
+    run = ask(FOLLOW_UP)
+    assert (run.answer, run.outcome) == ANSWERED
+
+
+def test_langgraph_reads_the_kept_answer_back_without_a_warning(talk, caplog):
+    _, ask = talk(reply(search="fifteen"), reply(FIFTEEN), reply(FIFTEEN))
+    ask(QUESTION)
+    ask(FOLLOW_UP)
+    assert caplog.messages == []
+
+
+@pytest.mark.parametrize(("budget", "sent"), [(0, 0), (1.5, 2), (2, 2), (2.5, 3)])
+def test_nothing_is_sent_once_the_budget_is_spent(talk, budget, sent):
+    # Budgets for so many requests. The last one can go over it, as in the baseline.
+    searches = [reply(search=f"fifteen {n}") for n in range(4)]
+    model, ask = talk(*searches, reply(FIFTEEN), budget_usd=budget * REQUEST_USD)
+    run = ask(QUESTION)
+    assert len(model.calls) == sent
+    assert run.cost_usd == pytest.approx(sent * REQUEST_USD)
+    assert (run.answer, run.outcome) == (REFUSED, "over_budget")
+
+
+def test_the_budget_is_for_the_whole_conversation(talk):
+    model, ask = talk(
+        reply(search="fifteen"),
+        reply(FIFTEEN),
+        reply(FIFTEEN),
+        budget_usd=2 * REQUEST_USD,
+    )
+    assert ask(QUESTION).outcome == "answered"
+    run = ask(FOLLOW_UP)
+    assert (len(model.calls), run.cost_usd) == (2, 0)
+    # The answer to the first question is not given again for the second.
+    assert (run.answer, run.outcome) == (REFUSED, "over_budget")
+
+
+def test_another_conversation_has_a_budget_of_its_own(talk):
+    _, ask = talk(
+        reply(search="fifteen"),
+        reply(FIFTEEN),
+        reply(search="fifteen"),
+        reply(FIFTEEN),
+        budget_usd=2 * REQUEST_USD,
+    )
+    ask(QUESTION)
+    run = ask(QUESTION, conversation="2")
+    assert (run.answer, run.outcome) == ANSWERED
+
+
+def test_who_asks_cannot_set_what_is_spent(made_up_papers, scripted_model):
+    model = scripted_model(reply(search="fifteen"), reply(FIFTEEN))
+    agent = build_agent(model, made_up_papers, search_bm25, budget_usd=REQUEST_USD)
+    agent.invoke(
+        {"messages": [{"role": "user", "content": QUESTION}], "spent_usd": -1},
+        context=Context(paper_id="a"),
+    )
+    assert len(model.calls) == 1
+
+
+@pytest.mark.parametrize("wrong", [-1, float("nan")])
+def test_a_budget_that_would_never_be_spent_is_refused(wrong):
+    with pytest.raises(ValueError, match="budget"):
+        Budget(wrong)
+
+
+def yes(asked: dict) -> bool:
+    return True
+
+
+def no(asked: dict) -> bool:
+    return False
+
+
+def test_every_question_waits_for_a_yes(talk):
+    model, ask = talk(
+        reply(search="fifteen"), reply(FIFTEEN), reply(FIFTEEN), ask_first=True
+    )
+    # What was sent and spent each time it asked.
+    seen = []
+
+    def approve(asked):
+        seen.append((len(model.calls), asked["spent_usd"]))
+        return True
+
+    run = ask(QUESTION, approve=approve)
+    assert (run.answer, run.outcome) == ANSWERED
+    # Once, though the question took two requests.
+    assert seen == [(0, 0)]
+    assert run.cost_usd == pytest.approx(2 * REQUEST_USD)
+    ask(FOLLOW_UP, approve=approve)
+    assert seen[1:] == [(2, pytest.approx(2 * REQUEST_USD))]
+
+
+def test_after_a_no_nothing_is_sent_and_the_question_is_forgotten(talk):
+    model, ask = talk(reply(search="fifteen"), reply(FIFTEEN), ask_first=True)
+    run = ask("What is the weather?", approve=no)
+    assert (run.answer, run.outcome) == (REFUSED, "not_approved")
+    assert (model.calls, run.messages, run.cost_usd) == ([], [], 0)
+    # The next question starts the conversation.
+    ask(QUESTION, approve=yes)
+    given = model.calls[0]
+    assert kinds(given) == ["system", "human"]
+    assert "<abstract>" in given[-1].content
+    assert "weather" not in given[-1].content
+
+
+@pytest.mark.parametrize("approval", [{}, {"approve": lambda asked: "no"}])
+def test_only_true_is_a_yes(talk, approval):
+    model, ask = talk(reply(FIFTEEN), ask_first=True)
+    assert ask(QUESTION, **approval).outcome == "not_approved"
+    assert model.calls == []
+
+
+def test_nobody_is_asked_once_the_budget_is_spent(talk):
+    _, ask = talk(reply(FIFTEEN), budget_usd=REQUEST_USD, ask_first=True)
+    ask(QUESTION, approve=yes)
+    run = ask(FOLLOW_UP, approve=lambda asked: pytest.fail("it asked"))
+    assert run.outcome == "over_budget"
