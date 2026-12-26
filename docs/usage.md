@@ -197,7 +197,7 @@ Ask a question about a paper of the train split:
 python scripts/ask_agent.py 1908.04531 "How large was the dataset of Danish comments?"
 ```
 
-Every request costs money, so the script asks you before it sends a question. Type `y` to send it. If you add `--yes` to the command, it does not ask. The script then prints the searches, the paragraphs found, the answer with its citations, and the cost. This question took three requests and cost $0.0013 (one run on 2026-12-24, not recorded).
+Every request costs money, so the script asks you before it sends a question. Type `y` to send it. If you add `--yes` to the command, it does not ask. The script then prints the searches, the paragraphs found, the answer with its citations, and the cost. Five questions in one conversation cost $0.0022 ([measured by hand](agent_notes.md#what-it-saved)).
 
 Several questions in one command are one conversation, so a later question can refer to an earlier one:
 
@@ -205,12 +205,12 @@ Several questions in one command are one conversation, so a later question can r
 python scripts/ask_agent.py 1908.04531 "How large was the dataset of Danish comments?" "Which source gave the fewest of them?"
 ```
 
-The agent answered the second question from what it had found for the first, without another search. The two took three requests and cost $0.0012 (one run on 2026-12-25, not recorded).
+The agent answered the second question from what it had found for the first, without another search.
 
-- **Memory.** The agent remembers the conversation until the script ends. Every request holds the conversation so far, so later questions cost more.
+- **Memory.** The agent remembers the conversation until the script ends. Every request sends the conversation again, but each paragraph only once, and Claude reads most of it from its cache for a tenth of the price. The cache lasts five minutes. A question asked later than that costs more. Measurements, and what was left out: [agent_notes.md](agent_notes.md).
 - **Limits.** A question is stopped after five rounds of searching, without an answer. A conversation is stopped once it has cost $0.01, or what you set with `--budget`; the last request can go over that. One reply can have at most 4,000 tokens.
 - **Citations.** An answer that cites a paragraph the agent did not find is refused, as in the API.
-- **What leaves this computer.** The question, the paper's abstract and the paragraphs found go to the Claude API. Nothing goes to LangSmith, even with `LANGSMITH_TRACING=true`.
+- **What leaves this computer.** The question, the paper's abstract and the paragraphs found go to the Claude API. For its cache, the API keeps a processed form of each request in memory for five minutes or a little longer. Nothing goes to LangSmith, even with `LANGSMITH_TRACING=true`.
 - **What is kept.** The whole conversation, under `data/agent-runs/`, which Git ignores.
 
 ## Evaluation

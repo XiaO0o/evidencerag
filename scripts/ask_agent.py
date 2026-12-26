@@ -49,9 +49,10 @@ def show(run: runs.Run) -> None:
         # A message without tokens is not Claude's: the agent's budget was spent.
         if message.type == "ai" and message.usage_metadata:
             tokens = message.usage_metadata
+            cached = tokens["input_token_details"].get("cache_read", 0)
             print(
-                f"request: {tokens['input_tokens']:,} tokens in, "
-                f"{tokens['output_tokens']:,} out"
+                f"request: {tokens['input_tokens']:,} tokens in, {cached:,} of them from "
+                f"the cache, {tokens['output_tokens']:,} out"
             )
             for call in message.tool_calls:
                 print(f"  search: {call['args']}")

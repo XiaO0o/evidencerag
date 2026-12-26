@@ -8,7 +8,7 @@ pytest.importorskip("langchain")
 from langchain.messages import AIMessage, ToolCall
 
 from evidencerag.agent.build import SYSTEM_PROMPT, build_agent, read_answer
-from evidencerag.agent.tools import Context
+from evidencerag.agent.tools import NOTHING_FOUND, Context
 from evidencerag.answerers import REFUSED, Answer
 from evidencerag.claude_answers import PROMPTS
 from evidencerag.retrieval import search_bm25
@@ -24,10 +24,13 @@ PAID = {
 }
 
 
-def search(query: str, argument: str = "query") -> AIMessage:
-    """A reply that asks for a search."""
-    call = ToolCall(name="search_paper", args={argument: query}, id=f"call: {query}")
-    return AIMessage("", tool_calls=[call], **PAID)
+def search(*queries: str, argument: str = "query") -> AIMessage:
+    """A reply that asks for a search, or for several at once."""
+    calls = [
+        ToolCall(name="search_paper", args={argument: query}, id=f"call: {query}")
+        for query in queries
+    ]
+    return AIMessage("", tool_calls=calls, **PAID)
 
 
 def last(answer: str = "", evidence: tuple = (), insufficient: bool = False):
@@ -92,6 +95,43 @@ def test_a_search_that_failed_returned_nothing(ask):
     )
     assert next(m.artifact for m in result["messages"] if m.type == "tool") is None
     assert read_answer(result) == (Answer("fifteen", ("a:s00:p000",)), "answered")
+
+
+def results(messages) -> list[list[str]]:
+    """The searches' results among these messages: the text of each block."""
+    return [
+        [block["text"] for block in message.content]
+        for message in messages
+        if message.type == "tool"
+    ]
+
+
+LEXICON = (
+    '<paragraph id="a:s00:p000">\nThe seed lexicon has fifteen words.\n</paragraph>'
+)
+CORPUS = '<paragraph id="a:s00:p001">\nThe corpus is web text.\n</paragraph>'
+LEXICON_AGAIN = '<paragraph id="a:s00:p000">Already given above.</paragraph>'
+
+
+@pytest.mark.parametrize(
+    "searches",
+    [
+        # One after the other, and both at once.
+        [search("fifteen"), search("the corpus")],
+        [search("fifteen", "the corpus")],
+    ],
+)
+def test_a_paragraph_found_again_is_named_but_not_sent_again(ask, searches):
+    model, result = ask(*searches, last("fifteen words", ["a:s00:p000"]))
+    assert results(model.calls[-1]) == [[LEXICON], [CORPUS, LEXICON_AGAIN]]
+    # The conversation keeps what the tool returned.
+    assert results(result["messages"]) == [[LEXICON], [CORPUS, LEXICON]]
+    assert read_answer(result)[1] == "answered"
+
+
+def test_a_search_that_found_nothing_is_sent_as_it_is(ask):
+    model, _ = ask(search("trees"), last(insufficient=True))
+    assert model.calls[-1][-1].text == NOTHING_FOUND
 
 
 def test_declined_empty_and_uncited_answers_are_told_apart(ask):

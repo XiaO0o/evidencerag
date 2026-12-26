@@ -1,14 +1,20 @@
-"""What stops the agent: too many requests, a budget that is spent, or a person who says no.
+"""What stops the agent, and what its requests leave out.
 
 Middleware is code that LangChain runs at fixed points of the agent's loop, for example
 before each request to the model. LangChain has one that limits the number of requests
 (ModelCallLimitMiddleware; agent.build uses it), but none that limits dollars. In a
 conversation the two are not the same: every request holds the conversation so far, so a
-late one costs several times as much as an early one. Budget is that missing limit.
+late one can cost several times as much as an early one. Budget is that missing limit.
 
 AskFirst waits for a person's yes before a question is sent. LangChain's own middleware
 for that (HumanInTheLoopMiddleware) waits before a tool is used. Here the tool costs
 nothing and changes nothing; what costs is the model.
+
+LeaveOutRepeats makes the requests shorter. Searches often find the same paragraphs, and
+every later request would hold each copy. LangChain's own middleware for long
+conversations drops more than copies: SummarizationMiddleware replaces the paragraphs
+with a summary, and ContextEditingMiddleware clears old results. A later answer could
+then not be checked against them, or would need another search.
 """
 
 from collections.abc import Mapping
@@ -16,7 +22,7 @@ from typing import Annotated, NotRequired
 
 from langchain.agents.middleware import AgentMiddleware, AgentState, hook_config
 from langchain.agents.middleware.types import PrivateStateAttr
-from langchain.messages import AIMessage, RemoveMessage
+from langchain.messages import AIMessage, AnyMessage, RemoveMessage
 from langgraph.types import interrupt
 
 from evidencerag import claude_answers
@@ -25,27 +31,40 @@ from evidencerag.ask import check_budget
 # Rounds of searching for one question, and the requests they come to with the answer.
 MAX_ROUNDS = 5
 MAX_REQUESTS = MAX_ROUNDS + 1
-# Dollars for one conversation: by estimate, enough for about five questions.
+# Dollars for one conversation. Five questions cost $0.0022 (docs/agent_notes.md).
 BUDGET_USD = 0.01
+# Dollars for a million tokens of the prompt cache: to write them, kept for five minutes,
+# and to read them. From platform.claude.com/docs/en/build-with-claude/prompt-caching,
+# checked on 2026-12-26.
+CACHE_PRICES_PER_MILLION = {
+    "claude-opus-5-5": {"write": 5.00, "read": 0.20},
+    "claude-sonnet-5-5": {"write": 2.50, "read": 0.10},
+    "claude-haiku-5-5": {"write": 0.125, "read": 0.01},
+}
+# What the model reads in place of a paragraph it already has.
+GIVEN_ABOVE = '<paragraph id="{}">Already given above.</paragraph>'
 
 
 def cost_usd(usage: Mapping[str, dict]) -> float:
-    """Dollars for tokens added up by model, at the baseline's prices."""
+    """Dollars for tokens added up by model, at the baseline's prices and the cache's."""
     total = 0.0
     for model, tokens in usage.items():
-        cached = tokens.get("input_token_details") or {}
-        total += claude_answers.cost_usd(
-            model,
-            {
-                # The tokens the model read, and those it wrote.
-                "input_tokens": tokens["input_tokens"],
-                "output_tokens": tokens["output_tokens"],
-                # Cached tokens have other prices: there should be none, and the
-                # baseline's function refuses them.
-                "cache_read_input_tokens": cached.get("cache_read"),
-                "cache_creation_input_tokens": cached.get("cache_creation"),
-            },
+        details = tokens.get("input_token_details") or {}
+        if details.get("ephemeral_1h_input_tokens"):
+            raise ValueError("tokens cached for an hour have prices this code lacks")
+        # What was read from the cache, and what was written to it. LangChain gives the
+        # second under one of two names, and 0 under the other.
+        read = details.get("cache_read") or 0
+        written = (details.get("ephemeral_5m_input_tokens") or 0) + (
+            details.get("cache_creation") or 0
         )
+        # In LangChain's count, input_tokens is all the input: both of these are in it.
+        plain = tokens["input_tokens"] - read - written
+        total += claude_answers.cost_usd(
+            model, {"input_tokens": plain, "output_tokens": tokens["output_tokens"]}
+        )
+        prices = CACHE_PRICES_PER_MILLION[model]
+        total += (read * prices["read"] + written * prices["write"]) / 1_000_000
     return total
 
 
@@ -132,3 +151,38 @@ class AskFirst(AgentMiddleware):
             "messages": [RemoveMessage(id=last.id)],
             "structured_response": None,
         }
+
+
+def without_repeats(messages: list[AnyMessage]) -> list[AnyMessage]:
+    """The messages with the text of each paragraph once: later results only name it."""
+    given = set()
+    shorter = []
+    for message in messages:
+        # Only search results change. One that found nothing has no IDs, and no blocks.
+        if message.type == "tool" and message.artifact:
+            blocks = []
+            for paragraph_id, block in zip(
+                message.artifact, message.content, strict=True
+            ):
+                if paragraph_id in given:
+                    block = {"type": "text", "text": GIVEN_ABOVE.format(paragraph_id)}
+                given.add(paragraph_id)
+                blocks.append(block)
+            # A copy: the message itself is part of the conversation, which stays whole.
+            message = message.model_copy(update={"content": blocks})
+        shorter.append(message)
+    return shorter
+
+
+class LeaveOutRepeats(AgentMiddleware):
+    """Sends each paragraph once, however many searches found it.
+
+    It changes the request and not the conversation: there, every result stays as the
+    tool returned it. The tool could not do this itself, because searches asked for in
+    one reply run side by side and do not see each other's results.
+    """
+
+    def wrap_model_call(self, request, handler):
+        """Around each request: send it with the shorter messages."""
+        messages = without_repeats(request.messages)
+        return handler(request.override(messages=messages))

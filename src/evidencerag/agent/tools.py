@@ -4,9 +4,9 @@ The model sees the tool's name, its docstring and its argument `query`. Which pa
 searched is not an argument: the code that runs the agent says so in a Context, so the
 model cannot search another paper. How to search is the code's choice too.
 
-A result has two parts. The model reads the paragraphs, each with its ID and section. The
-code gets the list of those IDs (the message's artifact), to check later that the answer
-cites only paragraphs the tool returned.
+A result has two parts. The model reads the paragraphs, each with its ID and section, and
+each in a block of its own. The code gets the list of those IDs (the message's artifact),
+to check later that the answer cites only paragraphs the tool returned.
 """
 
 import html
@@ -27,19 +27,15 @@ class Context:
     paper_id: str
 
 
-def as_text(results: list[dict]) -> str:
-    """The paragraphs as the model reads them, each with its ID and section name."""
-    if not results:
-        return NOTHING_FOUND
-    paragraphs = []
-    for result in results:
-        section = result["section_name"]
-        attribute = f' section="{html.escape(section, quote=True)}"' if section else ""
-        paragraphs.append(
-            f'<paragraph id="{result["paragraph_id"]}"{attribute}>\n'
-            f"{result['text']}\n</paragraph>"
-        )
-    return "\n\n".join(paragraphs)
+def as_block(result: dict) -> dict:
+    """A paragraph as the model reads it, with its ID and section name."""
+    section = result["section_name"]
+    attribute = f' section="{html.escape(section, quote=True)}"' if section else ""
+    text = (
+        f'<paragraph id="{result["paragraph_id"]}"{attribute}>\n'
+        f"{result['text']}\n</paragraph>"
+    )
+    return {"type": "text", "text": text}
 
 
 def make_search_tool(
@@ -66,6 +62,8 @@ def make_search_tool(
         units = papers[runtime.context.paper_id]
         # Its best paragraphs for the query, at most top_k.
         results = retriever(units, query, top_k=top_k)
-        return as_text(results), [result["paragraph_id"] for result in results]
+        found = [result["paragraph_id"] for result in results]
+        # The blocks are in the order of the IDs.
+        return [as_block(result) for result in results] or NOTHING_FOUND, found
 
     return search_paper

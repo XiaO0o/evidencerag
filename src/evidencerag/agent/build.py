@@ -12,13 +12,20 @@ from collections.abc import Callable, Mapping
 from langchain.agents import create_agent
 from langchain.agents.middleware import ModelCallLimitMiddleware
 from langchain.agents.structured_output import ProviderStrategy
+from langchain_anthropic.middleware import AnthropicPromptCachingMiddleware
 from langchain_core.language_models import BaseChatModel
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from pydantic import BaseModel, Field
 
-from evidencerag.agent.middleware import BUDGET_USD, MAX_REQUESTS, AskFirst, Budget
+from evidencerag.agent.middleware import (
+    BUDGET_USD,
+    MAX_REQUESTS,
+    AskFirst,
+    Budget,
+    LeaveOutRepeats,
+)
 from evidencerag.agent.tools import TOP_K, Context, make_search_tool
 from evidencerag.answerers import REFUSED, Answer
 
@@ -73,11 +80,16 @@ def build_agent(
     runs whose config has the same thread_id. `budget_usd` is for one conversation. With
     `ask_first`, every question waits for a yes, and the agent needs a checkpointer.
     """
-    # What stops it. The limits are part of the agent, so that they hold wherever it runs.
-    # The first is for one question, the second for the conversation.
+    # What stops it, and what makes its requests cheaper. The limits are part of the agent,
+    # so that they hold wherever it runs. The first is for one question, the second for
+    # the conversation.
     middleware = [
         ModelCallLimitMiddleware(run_limit=MAX_REQUESTS, exit_behavior="error"),
         Budget(budget_usd),
+        LeaveOutRepeats(),
+        # Claude keeps each request for five minutes. The next one begins with it, and
+        # reads that part for a tenth of the price. Other models are left alone.
+        AnthropicPromptCachingMiddleware(unsupported_model_behavior="ignore"),
     ]
     if ask_first:
         # They run in this order: once the budget is spent, there is nothing to ask.

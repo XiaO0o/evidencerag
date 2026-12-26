@@ -6,7 +6,7 @@ has its own limits on that (evidencerag.agent.middleware). The tokens of the req
 are added up here as they are made, so that a run that fails is counted too.
 
 An agent with a memory can be asked a follow-up question. It is given the conversation
-so far, so every question of a long conversation costs more than the one before.
+so far, so every question of a long conversation reads more than the one before.
 
 Nothing goes to LangSmith from here, whatever LANGSMITH_TRACING says: a trace holds the
 text of the paper, and only some of the papers have a license that allows passing it on.

@@ -1,4 +1,5 @@
 import json
+from itertools import pairwise
 
 import pytest
 
@@ -6,6 +7,8 @@ import pytest
 pytest.importorskip("langchain")
 
 from langchain.messages import AIMessage, ToolCall
+from langchain_anthropic import ChatAnthropic
+from langchain_core.outputs import ChatGeneration, ChatResult
 
 from evidencerag.agent.build import build_agent, new_memory
 from evidencerag.agent.middleware import (
@@ -152,10 +155,58 @@ def test_the_model_has_the_settings_of_the_baseline_and_a_shorter_limit():
     assert model.max_tokens == 4000
 
 
-def test_cached_tokens_are_refused_and_not_priced_wrongly():
-    tokens = {"input_tokens": 1000, "output_tokens": 10, "total_tokens": 1010}
-    with pytest.raises(ValueError, match="cached tokens"):
-        cost_usd({MODEL: tokens | {"input_token_details": {"cache_read": 900}}})
+@pytest.mark.parametrize("written", ["ephemeral_5m_input_tokens", "cache_creation"])
+def test_cached_tokens_have_their_own_prices(written):
+    # Of 1,000 tokens, 700 were in the cache, 200 went into it, and 100 did neither.
+    details = {"cache_read": 700, "cache_creation": 0, written: 200}
+    tokens = {"input_tokens": 1000, "output_tokens": 10, "input_token_details": details}
+    assert cost_usd({MODEL: tokens}) == pytest.approx(
+        (100 * 0.10 + 700 * 0.01 + 200 * 0.125 + 10 * 0.50) / 1_000_000
+    )
+
+
+def test_tokens_cached_for_an_hour_are_refused_and_not_priced_wrongly():
+    details = {"ephemeral_1h_input_tokens": 200}
+    tokens = {"input_tokens": 1000, "output_tokens": 10, "input_token_details": details}
+    with pytest.raises(ValueError, match="cached for an hour"):
+        cost_usd({MODEL: tokens})
+
+
+def test_each_request_is_cached_and_begins_with_the_one_before(made_up_papers):
+    sent = []
+    replies = iter(
+        [
+            reply(search="fifteen"),
+            reply(FIFTEEN),
+            reply(search="fifteen words"),
+            reply(FIFTEEN),
+        ]
+    )
+
+    class Claude(ChatAnthropic):
+        """Claude's chat model, but it keeps its requests and sends none."""
+
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            sent.append(self._get_request_payload(messages, stop=stop, **kwargs))
+            return ChatResult(generations=[ChatGeneration(message=next(replies))])
+
+    agent = build_agent(
+        Claude(model=MODEL, api_key="none"),
+        made_up_papers,
+        search_bm25,
+        checkpointer=new_memory(),
+    )
+    ask_agent(agent, made_up_papers, "a", QUESTION)
+    ask_agent(agent, made_up_papers, "a", FOLLOW_UP)
+    assert len(sent) == 4
+    # All of a request is cached, for five minutes.
+    assert [request["cache_control"] for request in sent] == [
+        {"type": "ephemeral", "ttl": "5m"}
+    ] * 4
+    # The cache is read up to the first difference, so nothing earlier may change.
+    for before, after in pairwise(sent):
+        assert (after["tools"], after["system"]) == (before["tools"], before["system"])
+        assert after["messages"][: len(before["messages"])] == before["messages"]
 
 
 @pytest.fixture
@@ -205,6 +256,22 @@ def test_a_follow_up_has_the_conversation_and_can_cite_it(talk):
     assert kinds(given) == ["system", "human", "ai", "tool", "ai", "human"]
     # The abstract is not sent again.
     assert given[-1].content == f"<question>\n{FOLLOW_UP}\n</question>"
+    assert (run.answer, run.outcome) == ANSWERED
+
+
+def test_a_paragraph_of_an_earlier_question_is_not_sent_again(talk):
+    model, ask = talk(
+        reply(search="fifteen"),
+        reply(FIFTEEN),
+        reply(search="fifteen words"),
+        reply(FIFTEEN),
+    )
+    ask(QUESTION)
+    run = ask(FOLLOW_UP)
+    first, second = [m.text for m in model.calls[-1] if m.type == "tool"]
+    assert "The seed lexicon has fifteen words." in first
+    assert second == '<paragraph id="a:s00:p000">Already given above.</paragraph>'
+    # It can be cited all the same.
     assert (run.answer, run.outcome) == ANSWERED
 
 

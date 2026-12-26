@@ -6,7 +6,7 @@ pytest.importorskip("langchain")
 from langchain.agents import create_agent
 from langchain.messages import AIMessage, ToolCall, ToolMessage
 
-from evidencerag.agent.tools import Context, as_text, make_search_tool
+from evidencerag.agent.tools import NOTHING_FOUND, Context, make_search_tool
 from evidencerag.retrieval import search_bm25
 
 
@@ -52,17 +52,16 @@ def test_a_search_returns_at_most_top_k_paragraphs(search):
 
 
 def test_the_model_reads_each_paragraph_with_its_id_and_section(search):
-    assert search("a", "training days").content == (
+    assert search("a", "training days").text == (
         '<paragraph id="a:s01:p000" section="Experiments ::: Setup">\n'
         "Training took two days.\n"
         "</paragraph>"
     )
     # This one has no section name.
-    assert search("a", "fifteen").content == (
+    assert search("a", "fifteen").text == (
         '<paragraph id="a:s00:p000">\nThe seed lexicon has fifteen words.\n</paragraph>'
     )
 
 
 def test_a_search_that_finds_nothing_says_so(search):
-    assert "Try other words" in search("a", "trees").content
-    assert as_text([]) == search("a", "trees").content
+    assert search("a", "trees").text == NOTHING_FOUND
