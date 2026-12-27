@@ -213,6 +213,21 @@ The agent answered the second question from what it had found for the first, wit
 - **What leaves this computer.** The question, the paper's abstract and the paragraphs found go to the Claude API. For its cache, the API keeps a processed form of each request in memory for five minutes or a little longer. Nothing goes to LangSmith, even with `LANGSMITH_TRACING=true`.
 - **What is kept.** The whole conversation, under `data/agent-runs/`, which Git ignores.
 
+### A brief of a paper
+
+With `--deep`, the script asks a second agent, built on LangChain's Deep Agents. It answers questions too, and it can write a brief of about one page, in which every point cites its paragraphs. It also needs the `deep` extra:
+
+```bash
+python -m pip install -e ".[dev,api,db,agent,deep]"
+python scripts/ask_agent.py 1908.04531 --deep "Write a brief of this paper."
+```
+
+In a test run the brief cost $0.0017 ([measured by hand](agent_notes.md#one-run)). A brief or a question is stopped after 12 requests. The other limits are the same as above.
+
+A point that cites nothing, or a paragraph that the agent did not find, is left out, and the brief says how many were. The script does not check whether a paragraph says what the point says. In the test run, one of nine points was partly wrong.
+
+The agent's instructions are in `agents/paper_brief/`. Why the agent for questions does not use Deep Agents: [agent_notes.md](agent_notes.md#it-is-not-needed-here).
+
 ## Evaluation
 
 Each experiment is a folder in [`experiments/`](../experiments/) with a `config.json`. Run one and record its results:

@@ -3,6 +3,7 @@
 Usage:
     python scripts/ask_agent.py 1908.04531 "How large was the dataset of Danish comments?"
     python scripts/ask_agent.py 1908.04531 "How large ...?" "And which sites are they from?"
+    python scripts/ask_agent.py 1908.04531 --deep "Write a brief of this paper."
 
 The agent (evidencerag.agent) searches the paper with BM25, as often as it needs, and
 then answers. Every search means one more paid request to the Claude API, so it asks
@@ -11,6 +12,9 @@ you before it sends a question. With --yes it does not ask.
 Several questions are one conversation: the agent remembers the earlier ones, so a later
 question can refer to them. The conversation is forgotten when the script ends. Once it
 has cost --budget dollars, no more requests are sent.
+
+With --deep the agent is the one in evidencerag.agent.deep. It answers questions too, and
+can write a one-page brief of the paper. It needs the deep extra.
 
 It prints what the agent searched for and what it found, the tokens of each request, the
 answer with the IDs of the paragraphs it cites, and the cost. The whole conversation is
@@ -32,7 +36,7 @@ from dotenv import load_dotenv
 from langchain_core.messages import messages_to_dict
 
 from evidencerag.agent import run as runs
-from evidencerag.agent.build import build_agent, new_memory
+from evidencerag.agent.build import build_agent, new_memory, read_answer
 from evidencerag.agent.middleware import BUDGET_USD, MAX_REQUESTS
 from evidencerag.ask import AskError, check_budget
 from evidencerag.qasper_source import VERSION
@@ -55,9 +59,9 @@ def show(run: runs.Run) -> None:
                 f"the cache, {tokens['output_tokens']:,} out"
             )
             for call in message.tool_calls:
-                print(f"  search: {call['args']}")
-        elif message.type == "tool":
-            print(f"  found:  {', '.join(message.artifact or []) or 'nothing'}")
+                print(f"  {call['name']}: {', '.join(map(str, call['args'].values()))}")
+        elif message.type == "tool" and message.name == "search_paper":
+            print(f"  found: {', '.join(message.artifact or []) or 'nothing'}")
     print(f"\n{run.outcome}: {run.answer.text or '(no answer)'}")
     if run.answer.evidence:
         print(f"cites: {', '.join(run.answer.evidence)}")
@@ -101,6 +105,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("paper_id")
     parser.add_argument("questions", nargs="+", metavar="question")
+    parser.add_argument(
+        "--deep", action="store_true", help="ask the agent that can also write a brief"
+    )
     parser.add_argument("--yes", action="store_true", help="send without asking")
     parser.add_argument(
         "--budget",
@@ -123,8 +130,15 @@ def main() -> None:
         check_budget(args.budget)
     except (AskError, ValueError) as error:
         sys.exit(str(error))
+    build, read, memory, most = build_agent, read_answer, new_memory(), MAX_REQUESTS
+    if args.deep:
+        # Imported only here: the other agent does not need its extra.
+        from evidencerag.agent import deep
+
+        build, read, most = deep.build_deep_agent, deep.read_points, deep.MAX_REQUESTS
+        memory = new_memory(deep.Points)
     print(
-        f"At most {len(args.questions) * MAX_REQUESTS} requests to {runs.MODEL}, and none "
+        f"At most {len(args.questions) * most} requests to {runs.MODEL}, and none "
         f"once the conversation has cost ${args.budget}."
     )
 
@@ -134,13 +148,13 @@ def main() -> None:
         sys.exit("ANTHROPIC_API_KEY is not set: put it in .env (see .env.example)")
     config = json.loads((RETRIEVAL / "config.json").read_text(encoding="utf-8"))
     retriever = make_retriever(config["retriever"])
-    agent = build_agent(
+    agent = build(
         runs.claude_model(),
         papers,
         retriever,
         budget_usd=args.budget,
         ask_first=not args.yes,
-        checkpointer=new_memory(),
+        checkpointer=memory,
     )
     path = RUNS_DIR / f"{datetime.now(UTC):%Y%m%dT%H%M%S}_{args.paper_id}.json"
     asked = []
@@ -148,7 +162,7 @@ def main() -> None:
         print(f"\n{question}")
         try:
             run = runs.ask_agent(
-                agent, papers, args.paper_id, question, approve=approve
+                agent, papers, args.paper_id, question, approve=approve, read=read
             )
         except anthropic.AnthropicError as error:
             sys.exit(f"the Claude API failed: {error}")

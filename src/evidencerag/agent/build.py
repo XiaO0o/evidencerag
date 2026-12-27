@@ -12,6 +12,7 @@ from collections.abc import Callable, Mapping
 from langchain.agents import create_agent
 from langchain.agents.middleware import ModelCallLimitMiddleware
 from langchain.agents.structured_output import ProviderStrategy
+from langchain.messages import AnyMessage
 from langchain_anthropic.middleware import AnthropicPromptCachingMiddleware
 from langchain_core.language_models import BaseChatModel
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -110,15 +111,23 @@ def build_agent(
     )
 
 
-def new_memory() -> InMemorySaver:
+def new_memory(reply: type[BaseModel] = PaperAnswer) -> InMemorySaver:
     """A checkpointer that keeps conversations until the program ends.
 
-    It keeps the last PaperAnswer with each of them, and LangGraph has to be told that it
-    may read this type back.
+    It keeps the last reply with each of them, and LangGraph has to be told that it may
+    read this type back.
     """
-    return InMemorySaver(
-        serde=JsonPlusSerializer(allowed_msgpack_modules=[PaperAnswer])
-    )
+    return InMemorySaver(serde=JsonPlusSerializer(allowed_msgpack_modules=[reply]))
+
+
+def found_ids(messages: list[AnyMessage]) -> set[str]:
+    """The IDs of all paragraphs the search tool returned (the messages' artifacts)."""
+    return {
+        paragraph_id
+        for message in messages
+        if message.type == "tool" and message.artifact is not None
+        for paragraph_id in message.artifact
+    }
 
 
 def read_answer(result: dict) -> tuple[Answer, str]:
@@ -139,14 +148,7 @@ def read_answer(result: dict) -> tuple[Answer, str]:
     text = reply.answer.strip()
     if not text:
         return REFUSED, "empty_answer"
-    # The IDs of all paragraphs the tool returned (the messages' artifacts).
-    returned = {
-        paragraph_id
-        for message in result["messages"]
-        if message.type == "tool" and message.artifact is not None
-        for paragraph_id in message.artifact
-    }
     cited = tuple(dict.fromkeys(reply.evidence))
-    if not returned.issuperset(cited):
+    if not found_ids(result["messages"]).issuperset(cited):
         return REFUSED, "invalid_label"
     return Answer(text, cited), ("answered" if cited else "answered_uncited")

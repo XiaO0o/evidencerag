@@ -19,6 +19,7 @@ from langchain.agents.middleware.model_call_limit import ModelCallLimitExceededE
 from langchain.agents.structured_output import StructuredOutputError
 from langchain_anthropic import ChatAnthropic
 from langchain_core.callbacks import get_usage_metadata_callback
+from langchain_core.exceptions import ModelRefusalError
 from langgraph.types import Command
 from langsmith import tracing_context
 
@@ -110,6 +111,7 @@ def ask_agent(
     question: str,
     conversation: str = "1",
     approve: Callable[[dict], bool] = lambda asked: False,
+    read: Callable[[dict], tuple[Answer, str]] = read_answer,
 ) -> Run:
     """Ask the agent (build.build_agent) a question about one of its papers.
 
@@ -118,6 +120,8 @@ def ask_agent(
 
     An agent built with `ask_first` stops before it sends the question. `approve` is then
     given what it asks (middleware.AskFirst), and the run goes on if it returns True.
+
+    `read` checks what the agent returned: deep.read_points for a deep agent.
     """
     check(papers, paper_id, question)
     # The thread: one conversation about one paper. An answer can cite what an earlier
@@ -153,7 +157,7 @@ def ask_agent(
             # The result has the whole conversation; the run is what came after it.
             messages = result.value["messages"][len(earlier) :]
             if messages:
-                answer, outcome = read_answer(result.value)
+                answer, outcome = read(result.value)
             else:
                 # There was no yes, and AskFirst took the question back.
                 answer, outcome = REFUSED, "not_approved"
@@ -164,5 +168,8 @@ def ask_agent(
             stop = error.ai_message.response_metadata.get("stop_reason")
             outcome = claude_answers.STOP_FAILURES.get(stop, "invalid_reply")
             answer = REFUSED
+        except ModelRefusalError:
+            # A deep agent says it this way that Claude declined.
+            answer, outcome = REFUSED, claude_answers.STOP_FAILURES["refusal"]
     usage = used.usage_metadata
     return Run(answer, outcome, messages, usage, cost_usd(usage))

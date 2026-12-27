@@ -130,6 +130,10 @@ class AskFirst(AgentMiddleware):
 
     state_schema = BudgetState
 
+    def __init__(self, max_requests: int = MAX_REQUESTS):
+        super().__init__()
+        self.max_requests = max_requests
+
     @hook_config(can_jump_to=["end"])
     def before_model(self, state: BudgetState, runtime) -> dict | None:
         """Before the first request of a question: ask, and end the run on a no."""
@@ -138,7 +142,7 @@ class AskFirst(AgentMiddleware):
         if last.type != "human":
             return None
         asked = {
-            "question": f"Send it? That is at most {MAX_REQUESTS} paid requests.",
+            "question": f"Send it? That is at most {self.max_requests} paid requests.",
             "spent_usd": state.get("spent_usd", 0),
         }
         answer = interrupt(asked)

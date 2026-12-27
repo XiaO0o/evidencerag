@@ -65,3 +65,10 @@ jobs:
         run: python -c "from langchain.agents import create_agent"
       - name: Run the agent's tests
         run: pytest tests/test_agent_*.py
+      # Only now, because the run above shows that the agent works without Deep Agents.
+      - name: Add Deep Agents
+        run: python -m pip install -e ".[agent,deep]"
+      - name: Check that Deep Agents can be imported
+        run: python -c "from deepagents import create_deep_agent"
+      - name: Run them again, with those of the deep agent
+        run: pytest tests/test_agent_*.py
