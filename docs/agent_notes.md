@@ -1,8 +1,8 @@
 # Agent notes
 
-The agent built with LangChain (`src/evidencerag/agent/`): what its requests hold, how they were made cheaper, and what was left out. After that, a second version on Deep Agents, and the agent on a server. How to run them is in [usage.md](usage.md#agent).
+The agent built with LangChain (`src/evidencerag/agent/`): what its requests hold, how they were made cheaper, and what was left out. After that, a second version on Deep Agents, the agent on a server, and what its traces show. How to run them is in [usage.md](usage.md#agent).
 
-The agents have not been evaluated. The numbers here are from single runs on two papers of the train split, measured by hand and not recorded as experiments. They cannot be compared with those in the README.
+The agents have not been evaluated. The numbers here are from single runs on papers of the train split, measured by hand and not recorded as experiments. They cannot be compared with those in the README.
 
 ## What a request holds (2026-12-26)
 
@@ -208,3 +208,54 @@ Claude compared both answers with the paragraphs they cite. The first cites two:
 - When a client hangs up in the middle of a question and asks the server to stop there, the request that Claude was working on is missing from the cost. The rules do not see that a client has asked for this.
 - The tokens do not run out. The server reads them only when it starts, so taking one away needs a new start, or a new deployment in the cloud.
 - `ask_server.py` finds the tokens of all users in one `.env`. That is enough to try the server with two users on one computer. Real users would each have only their own token, or sign in with a service made for that.
+
+## Traces (2026-12-27)
+
+With `--trace`, a question is recorded in LangSmith ([how to](usage.md#a-trace-in-langsmith)). LangChain can do this by itself, with one setting. But then a record begins with the paper's abstract and not with the question, and a question that waits for a yes leaves two records. So the code around the agent begins the trace. The question goes in. The checked answer, the paragraphs it cites, the outcome and the cost come out. The requests to Claude and the searches are inside.
+
+### 53 questions
+
+To have more than a few traces, the agent was asked the 53 QASPER questions about 14 papers, each in a conversation of its own. It answered 47 and declined 6. Half of the questions took less than 2.9 seconds, and the slowest took 9.4. Together they cost $0.036:
+
+| Requests to Claude | Questions | Median cost |
+| --- | --- | --- |
+| 2 | 29 | $0.00049 |
+| 3 | 16 | $0.00075 |
+| 4 | 4 | $0.00082 |
+| 5 | 2 | $0.00114 |
+| 6 | 2 | $0.00118 |
+
+More requests mean more searches, and what the searches find is the largest part of the bill. About half of the money went into sending those paragraphs to Claude for the first time. Claude's replies were 29 percent.
+
+All 53 traces have the status "success". This says only that nothing failed. In 10 cases the agent and QASPER's annotators do not agree on whether the paper has an answer: the agent answered 7 questions for which they had found none, and declined 3 for which they had found one. The answers themselves have not been compared yet.
+
+### The same cost, counted twice
+
+LangSmith works out the cost of each request itself, from the tokens and its own list of prices. For all 53 conversations it came to the same cost as the code here.
+
+Its list of conversations is about a minute behind. A trace could be read within seconds, but its conversation was listed only 56 to 62 seconds after its end. The first version of the script waited 35 seconds, so it reported the last conversations as missing.
+
+### What Insights made of them
+
+[Insights](https://docs.langchain.com/langsmith/insights) lets a model read traces, write a summary of each and sort them into groups. It was asked what kind of thing each question asks for, and whether the agent declined it. The groups and their names are the model's. The costs are from this project's own record:
+
+| Group | Questions | Declined, by our record | Median cost |
+| --- | --- | --- | --- |
+| Model Design | 21 | 1 | $0.0006 |
+| Quantitative Results | 12 | 0 | $0.0005 |
+| Qualitative Paper Insights | 11 | 0 | $0.0008 |
+| Comparative Claims Declined | 5 | 4 | $0.0008 |
+| Evaluation Process | 3 | 1 | $0.0005 |
+| Unexplained Design Choices | 1 | 0 | $0.0008 |
+
+**One mistake in our record.** Insights and our record agree on 52 of the 53 questions whether the agent declined. The one left is "Why is being feature-engineering free an advantage?" The agent's answer begins by saying that the paper does not state why. But it handed this in as an answer, so our record counts it as answered. Another answer begins by saying that no best score is reported. QASPER's annotators found no answer to either question. So at least 2 of the 47 answers are not really answers.
+
+**Three mistakes in its summary.** Insights also wrote a short text about what it found. Its groups do not bear out what the text says:
+
+| The text says | In its groups |
+| --- | --- |
+| All 5 questions about an improvement over a baseline were declined | The group has 5 questions, but only 2 of them ask for a comparison |
+| 44 of the 53 questions got a dataset size, a model's name or a score | The three subgroups for these have 24 questions |
+| About 30 percent of the questions about architecture were declined | 1 of the 12 in that subgroup |
+
+So the groups are useful for finding questions to read, and the text about them needs checking. Insights ran once, took a minute, and did not go on to new conversations. All 53 traces are still kept for 14 days only.
