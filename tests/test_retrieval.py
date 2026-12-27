@@ -1,8 +1,11 @@
 """Tests for single-paper retrieval."""
 
 import json
+import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+import snowballstemmer
 
 from evidencerag.retrieval import (
     NotACorpusFile,
@@ -190,6 +193,24 @@ def test_snowball_reduces_word_forms_to_one_stem():
     ]
     with pytest.raises(ValueError, match="unknown stemmer"):
         analyse("words", "porter")
+
+
+def test_searches_side_by_side_do_not_mix_up_their_words():
+    # Claude can ask for several searches in one reply. LangChain runs them at once, each
+    # in a thread of its own.
+    beginnings = [f"{a}{b}t" for a in "bcdfghlmnprst" for b in "aeiou"]
+    endings = ["s", "ed", "ing", "ization", "iveness", "fulness", "ational"]
+    words = [beginning + ending for beginning in beginnings for ending in endings]
+    text, stemmer = " ".join(words), "snowball-english"
+    interval = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)  # The threads take turns as often as they can.
+    try:
+        with ThreadPoolExecutor(4) as pool:
+            running = [pool.submit(analyse, text, stemmer) for _ in range(4)]
+    finally:
+        sys.setswitchinterval(interval)
+    expected = snowballstemmer.stemmer("english").stemWords(words)
+    assert [done.result() for done in running] == [expected] * 4
 
 
 def test_stemming_finds_a_paragraph_that_uses_another_word_form():
