@@ -1,0 +1,4 @@
+# What a build in the cloud installs: the package of this repository, as it was in one
+# commit. The commit has to be on GitHub. After a change under src/, push it and put the
+# new commit here. The files of this folder are uploaded from this computer.
+evidencerag[agent] @ https://github.com/XiaO0o/evidencerag/archive/f6d1cd7f6355fe0c9c3de628e7f0a418e836ce31.zip

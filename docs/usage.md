@@ -270,6 +270,37 @@ These two questions cost $0.0008 together ([measured by hand](agent_notes.md#a-c
 
 What the agent has to do itself on a server, and an error that only showed there: [agent_notes.md](agent_notes.md#on-a-server-2026-12-26).
 
+### In the cloud
+
+The same server also runs in [LangSmith's cloud](https://docs.langchain.com/langsmith/deploy-to-cloud). This needs an organization there on the Plus plan, which is paid by the month. It includes one small server.
+
+First make a key in LangSmith, under **Settings > API Keys**. Put it in `.env` as `LANGSMITH_API_KEY`, and leave `LANGSMITH_TRACING=false` as it is. Then deploy. The image is built in the cloud, so you need no Docker:
+
+```bash
+cd deploy/agent_server
+LANGGRAPH_CLI_NO_ANALYTICS=1 langgraph deploy --remote --name paper-agent
+```
+
+This takes about two minutes. At the end it prints the address of the server. Ask it there, from the root of the repository:
+
+```bash
+python scripts/ask_server.py 1908.04531 "How large was the dataset of Danish comments?" --url https://<address>
+```
+
+To put a newer version in its place, deploy again. The address stays the same, and so do the conversations. The cloud installs the package from GitHub, as it was in the commit named in `deploy/agent_server/requirements.txt`. So after a change under `src/`, push it and put the new commit there first.
+
+Delete the server when you no longer need it. Run these two commands in the root of the repository, because they look for the key only in the `.env` of the folder you are in:
+
+```bash
+langgraph deploy list
+langgraph deploy delete <ID>
+```
+
+- **Who can ask.** The server takes a question only with a LangSmith key it accepts, such as the one you made. Whoever has one can read every conversation and ask questions on your Claude key. `ask_server.py` sends your LangSmith key only to addresses under `langgraph.app`, which is LangSmith's cloud.
+- **What leaves this computer.** The files in `deploy/agent_server/` go to LangSmith, and with them the text of the 45 papers. Your Claude key and `LANGSMITH_TRACING` go there from `.env` too, and LangSmith keeps them as secrets. If there are other settings in your `.env`, they may go along. The conversations are stored there as well.
+- **Tracing.** With `LANGSMITH_TRACING=false`, LangSmith gets no traces. If this setting is missing, tracing is on in the cloud.
+- **Sleeping.** The server stops when nobody has used it for a week, and the next question has to wait until it runs again. When it was deployed, it needed 22 to 28 seconds to start.
+
 ## Evaluation
 
 Each experiment is a folder in [`experiments/`](../experiments/) with a `config.json`. Run one and record its results:

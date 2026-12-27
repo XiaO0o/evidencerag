@@ -129,8 +129,10 @@ def running(folder: Path, claude: StandIn):
 
 
 @pytest.fixture
-def ask(monkeypatch, capsys):
+def ask(monkeypatch, capsys, tmp_path):
     """Runs the script with these arguments, and returns what it printed."""
+    # Away from the repository, whose .env the script would read.
+    monkeypatch.chdir(tmp_path)
 
     def run(url: str, *args: str) -> str:
         monkeypatch.setattr(

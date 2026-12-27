@@ -151,10 +151,28 @@ Two questions about 1908.04531 to Claude Haiku 5.5, in one conversation. The ser
 
 The second question does not say who "they" are. The agent took that from the first question, and answered from the paragraphs it had found for it. Claude compared both answers with the paragraphs they cite, and they agree. A question to the assistant of another paper, in the same conversation, was refused and cost nothing.
 
+### In the cloud
+
+On 2026-12-27 the server was also put in [LangSmith's cloud](https://docs.langchain.com/langsmith/deploy-to-cloud). It was deployed twice with the same files, as if the second time were a newer version. The same two questions were asked in one conversation, the first before the second deployment and the other after it:
+
+| Version | Question | Searches | Paragraphs cited | Cost |
+| --- | --- | --- | --- | --- |
+| First | How large was the dataset of Danish comments? | 2, in one reply | 1 | $0.0006 |
+| Second | And which sites are they from? | 0 | 2 | $0.0001 |
+
+The second version went on with the conversation that the first one had begun, because conversations are kept in a database beside the server. Claude compared these answers with their paragraphs too, and they agree.
+
+What was different there, all of it measured by hand:
+
+- **Nothing is there already.** The cloud gets five files from this computer and installs the package from one commit on GitHub. A test checks that no key and no old conversation is among the files.
+- **It asks for a key.** A request without a LangSmith key was refused, and so was one with a wrong key.
+- **It starts slowly.** The first deployment took 1 minute 45 seconds and the second 1 minute 15 seconds. The start of the server alone took 28 and 22 seconds, and its log warns that loading the agent is slow. There is little to gain in this project's own code: on this computer, reading the 45 papers and building the agent take 0.03 seconds, and importing LangChain's packages takes 0.6.
+- **Nothing was traced.** With tracing off, LangSmith had no trace of the two questions. The server's log had times and IDs, but no question, no answer and no key.
+
 ### What is still open
 
-- The server does not check who is asking. Whoever can reach it can read every conversation and ask questions.
+- On this computer the server does not check who is asking. In the cloud it asks for a LangSmith key. Whoever gets in can read every conversation and ask questions.
 - The server lets a client change what it has stored for a conversation, for example set its cost back to zero.
 - The budget is for one conversation, and a client can start as many as it wants.
 
-So for now it is a server for one person on their own computer.
+So for now it is a server for one person.

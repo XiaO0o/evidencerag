@@ -14,13 +14,18 @@ The server has one graph, and keeps three kinds of things for it:
 
 Every question can cost up to six paid requests to the Claude API, on the key of the
 server. So this script asks you before it sends anything. With --yes it does not ask.
+
+With --url it asks a server somewhere else. One in LangSmith's cloud wants a LangSmith key,
+which comes from LANGSMITH_API_KEY in .env. Run from the repository root.
 """
 
 import argparse
+import os
 import sys
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 import httpx
+from dotenv import load_dotenv
 from langgraph_sdk import get_sync_client
 
 from evidencerag.agent.middleware import MAX_REQUESTS
@@ -33,6 +38,17 @@ GRAPH = "paper_agent"
 
 class RunFailed(Exception):
     """The server could not answer; the text is what it says about it."""
+
+
+def key_for(url: str) -> str | None:
+    """The LangSmith key, if the server is in LangSmith's cloud. No other server gets it.
+
+    The client would send the key to any server, when it finds one in the environment.
+    """
+    address = httpx.URL(url)
+    if address.scheme == "https" and address.host.endswith(".langgraph.app"):
+        return os.getenv("LANGSMITH_API_KEY")
+    return None
 
 
 def assistant_for(client, paper_id: str) -> str:
@@ -98,8 +114,10 @@ def main() -> None:
     )
     if not args.yes and input("Send? [y/N] ").strip().lower() != "y":
         sys.exit("Not sent.")
+    # What the shell already sets is kept.
+    load_dotenv(".env")
     try:
-        with get_sync_client(url=args.url) as client:
+        with get_sync_client(url=args.url, api_key=key_for(args.url)) as client:
             assistant_id = assistant_for(client, args.paper_id)
             thread_id = str(args.thread or client.threads.create()["thread_id"])
             for question in args.questions:
