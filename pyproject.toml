@@ -28,6 +28,26 @@ dense = [
 claude = [
     "anthropic>=2.17,<3",
 ]
+# The LangChain agent beside the baseline. The rest of the project does not need it, and
+# its tests run without a key. Each range is kept to one minor version, where a new
+# release could change what the agent does.
+# Install with: python -m pip install -e ".[agent]"
+agent = [
+    "langchain>=1.7,<1.8",
+    "langchain-anthropic>=1.9,<1.10",
+    "langgraph>=1.3,<1.4",
+    "langsmith>=0.18,<0.19",
+    # Reads the keys in .env.
+    "python-dotenv>=1.2,<2",
+]
+# The agent that can also write a brief of a paper, in LangChain's harness Deep Agents
+# (evidencerag.agent.deep). Apart from the agent extra, because it brings a dozen packages
+# that nothing here uses, Google's client among them. It is before 1.0, where a minor
+# release can change behaviour, so its range is kept to one minor version.
+# Install with: python -m pip install -e ".[agent,deep]"
+deep = [
+    "deepagents>=0.7.57,<0.8",
+]
 # The HTTP API (scripts/serve.py). Serving also needs the db, dense and claude extras:
 # python -m pip install -e ".[api,db,dense,claude]"
 # Both are before 1.0, where a minor release can change behaviour, so each range is

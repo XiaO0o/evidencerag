@@ -1,6 +1,6 @@
 # Using EvidenceRAG
 
-How to install EvidenceRAG, build its data, search a paper, serve the API and the web page, run it with Docker, and run and check the experiments. The [README](../README.md) gives the overview and the final figures, and [findings.md](findings.md) the detailed results.
+How to install EvidenceRAG, build its data, search a paper, serve the API and the web page, run it with Docker, ask the agent, and run and check the experiments. The [README](../README.md) gives the overview and the final figures, and [findings.md](findings.md) the detailed results.
 
 ## Development setup
 
@@ -159,7 +159,7 @@ The database stays in a Docker volume, with the query log, and when started agai
   - of the 291 questions of the fixed sample, 290 got the stored first ten paragraphs, in the same order. The other one gets another paragraph at rank 10, where the reranker scores paragraphs almost equally and the CPU orders them differently. Its request is then not the stored one, so in Docker, offline, it gets a 503.
 
   The rule, fixed before the checks, was to stop and decide with the author if any of the 20, or more than 1% of the 291, differed.
-- **Online**, new questions are sent to the Claude API within the server's budget, $1 by default, and their responses are stored under `data/responses-ask/`. The key comes only from `ANTHROPIC_API_KEY` in the shell that runs compose, and is never written to a file; the sign-in of `ant auth login` is not available in a container. Without the key, compose does not start:
+- **Online**, new questions are sent to the Claude API within the server's budget, $1 by default, and their responses are stored under `data/responses-ask/`. The key comes from `ANTHROPIC_API_KEY`, set in the shell that runs compose or in `.env`, the file of the [agent](#agent)'s key; the sign-in of `ant auth login` is not available in a container. Without the key, compose does not start:
 
   ```bash
   docker compose -f compose.yaml -f compose.online.yaml up
@@ -178,6 +178,55 @@ docker compose start api
 ```
 
 The image's size, the times to build and start it and the memory used, measured by hand, and the design, checks and limitations: [docs/answer_notes.md](answer_notes.md#docker-planned-2026-12-15-before-the-code).
+
+## Agent
+
+The API searches a paper once and then answers. The agent, built with LangChain, searches as often as it needs. Claude Haiku 5.5 writes the queries, reads what BM25 finds, searches again if that is not enough, and answers with citations. The agent is not part of the API or the web page. It has not been evaluated yet, and none of the figures in the README or in [findings.md](findings.md) come from it.
+
+It needs the `agent` extra and the corpus from [Data](#data), but no database. Without the extra its tests are skipped; CI runs them in a job of their own:
+
+```bash
+python -m pip install -e ".[dev,api,db,agent]"
+```
+
+The agent calls the Claude API with a key, and cannot use the sign-in of `ant auth login`. Copy `.env.example` to `.env`, which Git ignores, and put the key there. If `ANTHROPIC_API_KEY` is also set in the shell, that one is used.
+
+Ask a question about a paper of the train split:
+
+```bash
+python scripts/ask_agent.py 1908.04531 "How large was the dataset of Danish comments?"
+```
+
+Every request costs money, so the script asks you before it sends a question. Type `y` to send it. If you add `--yes` to the command, it does not ask. The script then prints the searches, the paragraphs found, the answer with its citations, and the cost. Five questions in one conversation cost $0.0022 ([measured by hand](agent_notes.md#what-it-saved)).
+
+Several questions in one command are one conversation, so a later question can refer to an earlier one:
+
+```bash
+python scripts/ask_agent.py 1908.04531 "How large was the dataset of Danish comments?" "Which source gave the fewest of them?"
+```
+
+The agent answered the second question from what it had found for the first, without another search.
+
+- **Memory.** The agent remembers the conversation until the script ends. Every request sends the conversation again, but each paragraph only once, and Claude reads most of it from its cache for a tenth of the price. The cache lasts five minutes. A question asked later than that costs more. Measurements, and what was left out: [agent_notes.md](agent_notes.md).
+- **Limits.** A question is stopped after five rounds of searching, without an answer. A conversation is stopped once it has cost $0.01, or what you set with `--budget`; the last request can go over that. One reply can have at most 4,000 tokens.
+- **Citations.** An answer that cites a paragraph the agent did not find is refused, as in the API.
+- **What leaves this computer.** The question, the paper's abstract and the paragraphs found go to the Claude API. For its cache, the API keeps a processed form of each request in memory for five minutes or a little longer. Nothing goes to LangSmith, even with `LANGSMITH_TRACING=true`.
+- **What is kept.** The whole conversation, under `data/agent-runs/`, which Git ignores.
+
+### A brief of a paper
+
+With `--deep`, the script asks a second agent, built on LangChain's Deep Agents. It answers questions too, and it can write a brief of about one page, in which every point cites its paragraphs. It also needs the `deep` extra:
+
+```bash
+python -m pip install -e ".[dev,api,db,agent,deep]"
+python scripts/ask_agent.py 1908.04531 --deep "Write a brief of this paper."
+```
+
+In a test run the brief cost $0.0017 ([measured by hand](agent_notes.md#one-run)). A brief or a question is stopped after 12 requests. The other limits are the same as above.
+
+A point that cites nothing, or a paragraph that the agent did not find, is left out, and the brief says how many were. The script does not check whether a paragraph says what the point says. In the test run, one of nine points was partly wrong.
+
+The agent's instructions are in `agents/paper_brief/`. Why the agent for questions does not use Deep Agents: [agent_notes.md](agent_notes.md#it-is-not-needed-here).
 
 ## Evaluation
 
