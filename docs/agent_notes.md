@@ -1,6 +1,6 @@
 # Agent notes
 
-The agent built with LangChain (`src/evidencerag/agent/`): what its requests hold, how they were made cheaper, and what was left out. At the end, a second version on Deep Agents. How to run them is in [usage.md](usage.md#agent).
+The agent built with LangChain (`src/evidencerag/agent/`): what its requests hold, how they were made cheaper, and what was left out. After that, a second version on Deep Agents, and the agent on a server. How to run them is in [usage.md](usage.md#agent).
 
 The agents have not been evaluated. The numbers here are from single runs on two papers of the train split, measured by hand and not recorded as experiments. They cannot be compared with those in the README.
 
@@ -104,3 +104,107 @@ A question and then "Write a brief of this paper.", in one conversation about 19
 The conversation cost $0.0025, of which the brief was $0.0017. The model read the skill for the brief, and did not read it for the question.
 
 The brief has nine points, and each cites only paragraphs that the searches found. The code checks that, but not whether the paragraphs say what the brief says. Claude compared the nine points with their paragraphs. Eight agree with them. One is partly wrong: it calls the logistic regression both the best and the worst model for Danish, while in the paper the worst one is another model.
+
+## On a server (2026-12-26)
+
+The agent for questions also runs on LangChain's [Agent Server](https://docs.langchain.com/langsmith/agent-server). The server's files are in `deploy/agent_server/`. The server has one graph, the agent, and three kinds of things around it:
+
+| | What it is | Here |
+| --- | --- | --- |
+| Assistant | The graph with settings of its own | One for each paper |
+| Thread | A conversation, which the server keeps | It is still there after a restart |
+| Run | The graph, run once in a thread | One question |
+
+### What the graph does itself
+
+When a script asks the agent, the code around the graph does part of the work. On a server there is no such code. What a client sends goes into the graph, and what the graph returns goes to the client. So two hooks in `src/evidencerag/agent/serve.py` do this work in the graph, one before each question and one after it:
+
+- **They check the question first.** It has to be one the script would take, about a paper the server has. A question that is refused costs nothing.
+- **They add the paper's abstract** to the first question of a conversation, as the script does.
+- **They keep a conversation to one paper.** A thread does not belong to an assistant. Without this check, the assistant of another paper could go on with the conversation, and Claude would get paragraphs of both papers.
+- **They keep only questions that were answered.** A question that failed halfway can leave a search without a result, and Claude refuses a conversation with one. What a client sends beside its question is dropped too, unless it takes the place of an earlier message ([below](#who-may-do-what)).
+- **They check the citations** of the answer. The client gets only the checked answer, not the model's reply.
+
+### An error that showed only on the server
+
+The first question to the server with the real model failed with an `IndexError`. Claude had asked for several searches in one reply. They run side by side in threads, and they shared one stemmer, which reduces words to their stems. A stemmer keeps the word it is working on in itself, so the searches could mix up each other's words.
+
+`ask_agent.py` had the same mistake, but it had not shown there. To see how often it happens, several searches in 1908.04531 were started at once, 100 times for each row, and each time as if the program had just started:
+
+| Searches at once | Failed | Did not fail, but kept a wrong stem |
+| --- | --- | --- |
+| 2 | 7 | 79 |
+| 3 | 11 | 80 |
+
+The wrong stems are worse than the failures, because nothing shows them. There was never more than one among 1,173 different words, and no ranking changed.
+
+Now each word gets a stemmer of its own. In 200 more tries nothing went wrong. The figures in the README and in [findings.md](findings.md) were not affected: the experiments search one question after the other, and the BM25 experiment, run again, gave its recorded results. The 25 searches in the stored conversations of `ask_agent.py` were also run again, one by one, and found the same paragraphs.
+
+### A conversation on the server
+
+Two questions about 1908.04531 to Claude Haiku 5.5, in one conversation. The server was stopped and started again between them:
+
+| Question | Searches | Paragraphs cited | Cost |
+| --- | --- | --- | --- |
+| How large was the dataset of Danish comments? | 2, in one reply | 3 | $0.0007 |
+| And which sites are they from? | 0 | 3 | $0.0002 |
+
+The second question does not say who "they" are. The agent took that from the first question, and answered from the paragraphs it had found for it. Claude compared both answers with the paragraphs they cite, and they agree. A question to the assistant of another paper, in the same conversation, was refused and cost nothing.
+
+### In the cloud
+
+On 2026-12-27 the server was also put in [LangSmith's cloud](https://docs.langchain.com/langsmith/deploy-to-cloud). It was deployed twice with the same files, as if the second time were a newer version. The same two questions were asked in one conversation, the first before the second deployment and the other after it:
+
+| Version | Question | Searches | Paragraphs cited | Cost |
+| --- | --- | --- | --- | --- |
+| First | How large was the dataset of Danish comments? | 2, in one reply | 1 | $0.0006 |
+| Second | And which sites are they from? | 0 | 2 | $0.0001 |
+
+The second version went on with the conversation that the first one had begun, because conversations are kept in a database beside the server. Claude compared these answers with their paragraphs too, and they agree.
+
+What was different there, all of it measured by hand:
+
+- **Nothing is there already.** The cloud gets six files from this computer and installs the package from one commit on GitHub. A test checks that no key and no old conversation is among the files.
+- **It asks for a key.** On this computer, the server let everyone in at that time. In the cloud, a request without a LangSmith key was refused, and so was one with a wrong key.
+- **It starts slowly.** The first deployment took 1 minute 45 seconds and the second 1 minute 15 seconds. The start of the server alone took 28 and 22 seconds, and its log warns that loading the agent is slow. There is little to gain in this project's own code: on this computer, reading the 45 papers and building the agent take 0.03 seconds, and importing LangChain's packages takes 0.6.
+- **Nothing was traced.** With tracing off, LangSmith had no trace of the two questions. The server's log had times and IDs, but no question, no answer and no key.
+
+### Who may do what
+
+At first, everyone who got in could read all conversations and set their cost back to zero. Now `deploy/agent_server/auth.py` decides about every request, in two steps:
+
+- **Who is asking?** Every user has a token, which goes along with each request. A request without one is refused (401).
+- **May they do this?** The server marks a new conversation with its owner and shows it to nobody else. For another user, it is as if it did not exist (404). What has no rule of its own is refused (403), for example to change or delete what is stored.
+
+That was not enough. A client can send other things along with a question, and some of them got around the budget or the checks. These were tried on the server, with a stand-in for Claude:
+
+| Sent along with a question | What happened |
+| --- | --- |
+| A command that changes the stored cost | The cost began again from zero |
+| An earlier point of the conversation, to go on from there | The cost went back to what it was then |
+| A stop right after the model's reply, or a limit of four steps | The reply was stored, but not its cost |
+| A search result with the ID of an earlier one | It took the place of the real one, and went to Claude |
+
+So a run now has to look like those of `ask_server.py`: one question, and nothing else. The rule lists what is allowed, not what is forbidden. What it does not know is refused too.
+
+The tests start the server and try such requests as two users, alice and bob. To see whether the tests would notice a mistake, the rules were weakened in 19 ways, one at a time. Each time a test failed.
+
+The third version in the cloud has these rules. Checked there by hand, on 2026-12-27:
+
+| Who | What they did | What came back |
+| --- | --- | --- |
+| Nobody, or only a LangSmith key | Asked for the list of conversations | 401 |
+| alice | Asked how large the dataset of Danish comments was | An answer, for $0.0006 |
+| bob | Asked for his list of conversations | An empty list |
+| bob | Tried to read alice's conversation, and to ask in it | 404 |
+| alice | Asked in it which sites the comments are from | An answer, for $0.0002 |
+| alice | Tried to set the cost to zero, and what is in the table above | 403 |
+
+Claude compared both answers with the paragraphs they cite. The first cites two: one has all its numbers, and the other is about a part of the dataset and does not support the answer. The second answer agrees with its three.
+
+### What is still open
+
+- The budget is for one conversation, and a user can begin as many as they want. All users together are held back only by a spend limit on the Claude key, which is set in the Claude Console.
+- When a client hangs up in the middle of a question and asks the server to stop there, the request that Claude was working on is missing from the cost. The rules do not see that a client has asked for this.
+- The tokens do not run out. The server reads them only when it starts, so taking one away needs a new start, or a new deployment in the cloud.
+- `ask_server.py` finds the tokens of all users in one `.env`. That is enough to try the server with two users on one computer. Real users would each have only their own token, or sign in with a service made for that.

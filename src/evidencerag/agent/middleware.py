@@ -190,3 +190,13 @@ class LeaveOutRepeats(AgentMiddleware):
         """Around each request: send it with the shorter messages."""
         messages = without_repeats(request.messages)
         return handler(request.override(messages=messages))
+
+    async def awrap_model_call(self, request, handler):
+        """The same when the agent runs asynchronously, as it does on a server.
+
+        Hooks before or after a request do their work and return, so one version is enough.
+        This one waits for Claude's reply in the middle. With `await`, the server can go on
+        with other conversations during that time.
+        """
+        messages = without_repeats(request.messages)
+        return await handler(request.override(messages=messages))

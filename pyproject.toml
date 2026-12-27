@@ -48,6 +48,14 @@ agent = [
 deep = [
     "deepagents>=0.7.57,<0.8",
 ]
+# LangChain's Agent Server on this computer, for the agent in deploy/agent_server. In the
+# cloud the server comes with its own image. Both are before 1.0, where a minor release
+# can change behaviour, so each range is kept to one minor version.
+# Install with: python -m pip install -e ".[agent,server]"
+server = [
+    "langgraph-api>=0.20,<0.21",
+    "langgraph-cli[inmem]>=0.5,<0.6",
+]
 # The HTTP API (scripts/serve.py). Serving also needs the db, dense and claude extras:
 # python -m pip install -e ".[api,db,dense,claude]"
 # Both are before 1.0, where a minor release can change behaviour, so each range is

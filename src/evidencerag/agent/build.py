@@ -7,10 +7,10 @@ on trust. The rules for answering are those of the baseline's prompt v1
 (evidencerag.claude_answers), so that the two can be compared.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import ModelCallLimitMiddleware
+from langchain.agents.middleware import AgentMiddleware, ModelCallLimitMiddleware
 from langchain.agents.structured_output import ProviderStrategy
 from langchain.messages import AnyMessage
 from langchain_anthropic.middleware import AnthropicPromptCachingMiddleware
@@ -73,6 +73,7 @@ def build_agent(
     budget_usd: float = BUDGET_USD,
     ask_first: bool = False,
     checkpointer: BaseCheckpointSaver | None = None,
+    extra_middleware: Sequence[AgentMiddleware] = (),
 ):
     """The agent over these papers; `papers` and `retriever` are those of the search tool.
 
@@ -80,11 +81,13 @@ def build_agent(
     `checkpointer` (new_memory) it remembers a conversation from one run to the next: the
     runs whose config has the same thread_id. `budget_usd` is for one conversation. With
     `ask_first`, every question waits for a yes, and the agent needs a checkpointer.
+    `extra_middleware` is put before the agent's own.
     """
     # What stops it, and what makes its requests cheaper. The limits are part of the agent,
     # so that they hold wherever it runs. The first is for one question, the second for
     # the conversation.
     middleware = [
+        *extra_middleware,
         ModelCallLimitMiddleware(run_limit=MAX_REQUESTS, exit_behavior="error"),
         Budget(budget_usd),
         LeaveOutRepeats(),

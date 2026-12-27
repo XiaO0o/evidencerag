@@ -1,0 +1,12 @@
+{
+  "python_version": "3.14",
+  "dependencies": ["."],
+  "graphs": {
+    "paper_agent": "./agent.py:agent"
+  },
+  "auth": {
+    "path": "./auth.py:auth",
+    "disable_studio_auth": true
+  },
+  "env": "../../.env"
+}

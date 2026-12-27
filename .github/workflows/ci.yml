@@ -72,3 +72,10 @@ jobs:
         run: python -c "from deepagents import create_deep_agent"
       - name: Run them again, with those of the deep agent
         run: pytest tests/test_agent_*.py
+      # Last, because it brings many packages, which could make up for a missing one.
+      - name: Add the Agent Server
+        run: python -m pip install -e ".[agent,server]"
+      - name: Check that the server can be imported
+        run: python -c "import langgraph_api"
+      - name: Run them again, with the one that starts the server
+        run: pytest tests/test_agent_*.py

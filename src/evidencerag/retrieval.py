@@ -61,12 +61,13 @@ def _results(units: list[dict], order: list[int], scores: list[float]) -> list[d
 
 
 STEMMERS = ("snowball-english",)
-_ENGLISH = snowballstemmer.stemmer("english")
 
 
 @cache
 def _snowball_english(word: str) -> str:
-    return _ENGLISH.stemWord(word)
+    # A new stemmer for every word. A stemmer keeps the word it works on in itself, so
+    # two threads that share one spoil each other's words, and the cache would keep them.
+    return snowballstemmer.stemmer("english").stemWord(word)
 
 
 def analyse(text: str, stemmer: str | None = None) -> list[str]:
