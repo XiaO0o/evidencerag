@@ -210,7 +210,7 @@ The agent answered the second question from what it had found for the first, wit
 - **Memory.** The agent remembers the conversation until the script ends. Every request sends the conversation again, but each paragraph only once, and Claude reads most of it from its cache for a tenth of the price. The cache lasts five minutes. A question asked later than that costs more. Measurements, and what was left out: [agent_notes.md](agent_notes.md).
 - **Limits.** A question is stopped after five rounds of searching, without an answer. A conversation is stopped once it has cost $0.01, or what you set with `--budget`; the last request can go over that. One reply can have at most 4,000 tokens.
 - **Citations.** An answer that cites a paragraph the agent did not find is refused, as in the API.
-- **What leaves this computer.** The question, the paper's abstract and the paragraphs found go to the Claude API. For its cache, the API keeps a processed form of each request in memory for five minutes or a little longer. Nothing goes to LangSmith, even with `LANGSMITH_TRACING=true`.
+- **What leaves this computer.** The question, the paper's abstract and the paragraphs found go to the Claude API. For its cache, the API keeps a processed form of each request in memory for five minutes or a little longer. Nothing goes to LangSmith unless you add `--trace` ([below](#a-trace-in-langsmith)), even with `LANGSMITH_TRACING=true`.
 - **What is kept.** The whole conversation, under `data/agent-runs/`, which Git ignores.
 
 ### A brief of a paper
@@ -227,6 +227,37 @@ In a test run the brief cost $0.0017 ([measured by hand](agent_notes.md#one-run)
 A point that cites nothing, or a paragraph that the agent did not find, is left out, and the brief says how many were. The script does not check whether a paragraph says what the point says. In the test run, one of nine points was partly wrong.
 
 The agent's instructions are in `agents/paper_brief/`. Why the agent for questions does not use Deep Agents: [agent_notes.md](agent_notes.md#it-is-not-needed-here).
+
+### A trace in LangSmith
+
+With `--trace`, each question is also recorded in LangSmith. The record is called a [trace](https://docs.langchain.com/langsmith/observability-concepts). It shows every request to Claude and every search: what went in, what came out, the tokens, the cost and the time. This helps to find out why an answer is wrong, or why it was expensive.
+
+You need an account at [smith.langchain.com](https://smith.langchain.com). The free plan is enough. Do this once:
+
+1. Make a key under **Settings > API Keys** and put it in `.env` as `LANGSMITH_API_KEY`.
+2. Click **+ New agent**, then **Connect an existing agent**. Give it any name, and `evidencerag` as its ID.
+
+Then ask with `--trace`:
+
+```bash
+python scripts/ask_agent.py 1908.04531 "How large was the dataset of Danish comments?" "And which sites are they from?" --trace
+```
+
+In LangSmith, choose the agent at the top, open **Tracing** and set the environment to **Local**. Each question is a trace of its own. Under **Threads**, the questions of one command are together as one conversation.
+
+- **Which papers.** Only the 45 papers in [open_papers.json](../src/evidencerag/agent/open_papers.json), which are under CC BY or CC0, because a trace holds text of the paper. With another paper the script stops and sends nothing.
+- **What goes to LangSmith.** The question, the abstract, the paragraphs found, the agent's instructions and Claude's replies. Also the tokens and times, the versions of Python, LangChain and the operating system, the Git commit, and the settings that begin with `LANGSMITH_` and are not keys.
+- **What does not.** No key is sent. When a question fails, its error is sent with the paths of the files it went through. They begin with your home folder, which has your user name, so that part is sent as `~`.
+- **The time.** A trace begins with the question, before the script asks whether to send it to Claude. So its time includes how long you took to type `y`. With `--yes` there is no such wait.
+- **How long it is kept.** 14 or 180 days, by the setting for data retention in your workspace.
+
+A few traces do not show which questions are the expensive ones. `trace_questions.py` asks the 53 QASPER questions about 14 of these papers, each in a conversation of its own, and sends the traces to the **Production** environment. The agent is going to be evaluated on questions about the other papers, so those are left out.
+
+```bash
+python scripts/trace_questions.py
+```
+
+The script asks you once, before the first question, and stops when $0.15 is spent. In December 2026, all the questions together cost $0.036 and took about three minutes (measured by hand). After an interruption, run the script again. Questions that were already asked are not paid for twice. At the end, it compares what each conversation cost with LangSmith's own count.
 
 ### On a server
 

@@ -46,7 +46,7 @@ jobs:
         run: pytest
 
   # The LangChain agent, apart from the job above, which runs without LangChain and skips
-  # these tests. No key is set and nothing is traced: the tests use fake models.
+  # these tests. No key is set: Claude and LangSmith are replaced by stand-ins.
   agent:
     name: Agent tests
     runs-on: ubuntu-latest
