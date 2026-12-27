@@ -1,8 +1,9 @@
-"""What a deployment in LangSmith's cloud is made from, and who gets the LangSmith key.
+"""What a deployment in LangSmith's cloud is made from, and what a server learns of its user.
 
 The tests put together what would be uploaded. They send nothing.
 """
 
+import json
 import os
 import re
 import runpy
@@ -17,7 +18,7 @@ import pytest
 # Part of the server extra: without it, this file is skipped.
 pytest.importorskip("langgraph_cli")
 
-import httpx
+from dotenv import dotenv_values
 from langgraph_cli.archive import create_archive
 from langgraph_cli.config import validate_config_file
 from packaging.requirements import Requirement
@@ -25,7 +26,6 @@ from packaging.specifiers import SpecifierSet
 
 ROOT = Path(__file__).resolve().parents[1]
 AGENT_SERVER = ROOT / "deploy" / "agent_server"
-SCRIPT = ROOT / "scripts" / "ask_server.py"
 PAPER = "1908.04531"
 with (ROOT / "pyproject.toml").open("rb") as file:
     PROJECT = tomllib.load(file)["project"]
@@ -47,8 +47,9 @@ def test_only_the_files_of_the_server_are_uploaded(server_folder):
         tarfile.open(archive) as upload,
     ):
         names = sorted(upload.getnames())
-    server = ["agent.py", "langgraph.json", "papers.jsonl", "requirements.txt"]
-    assert names == [".dockerignore", *server]
+    code, papers = ["agent.py", "auth.py"], "papers.jsonl"
+    settings = [".dockerignore", "langgraph.json", "requirements.txt"]
+    assert names == sorted([*code, *settings, papers])
 
 
 def test_the_cloud_has_a_python_that_the_package_runs_on():
@@ -68,29 +69,67 @@ def test_the_cloud_installs_the_package_from_one_commit():
     assert re.fullmatch(commit, package.url)
 
 
-@pytest.mark.parametrize(
-    ("url", "key"),
-    [
-        ("https://paper-agent-1a2b.us.langgraph.app", "not a key"),
-        ("http://127.0.0.1:2024", None),
-        # Not encrypted, and somebody else's.
-        ("http://paper-agent-1a2b.us.langgraph.app", None),
-        ("https://langgraph.app.example.com", None),
-    ],
-)
-def test_only_a_server_in_the_cloud_gets_the_key(url, key, monkeypatch, tmp_path):
-    given = {}
+# What the scripts below find in .env, all of it made up.
+ENV = "# A note.\nLANGSMITH_API_KEY='not a key'\n"
+
+
+@pytest.fixture
+def run(monkeypatch, tmp_path):
+    """Runs a script in a folder with a .env of its own."""
+    (tmp_path / ".env").write_text(ENV, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    def run(script: str, *args: str) -> None:
+        monkeypatch.setattr(sys, "argv", [script, *args])
+        # The script puts what it finds in .env into the environment.
+        with patch.dict(os.environ):
+            os.environ.pop("AGENT_TOKENS", None)
+            runpy.run_path(str(ROOT / "scripts" / script), run_name="__main__")
+
+    return run
+
+
+def test_every_user_gets_a_token_of_their_own(run, tmp_path, capsys):
+    run("add_agent_user.py", "alice")
+    run("add_agent_user.py", "bob")
+    tokens = json.loads(dotenv_values(tmp_path / ".env")["AGENT_TOKENS"])
+    assert list(tokens) == ["alice", "bob"]
+    assert tokens["alice"] != tokens["bob"]
+    # The server does not start with a shorter one.
+    assert min(map(len, tokens.values())) >= 32
+    printed = capsys.readouterr().out
+    assert not any(token in printed for token in tokens.values())
+    # The rest of the file is as it was.
+    assert (tmp_path / ".env").read_text(encoding="utf-8").startswith(ENV)
+
+    # A new token would lock out whoever uses the old one.
+    with pytest.raises(SystemExit, match="alice already has a token"):
+        run("add_agent_user.py", "alice")
+
+
+def test_a_server_gets_the_token_of_the_user_and_no_key(run, monkeypatch, tmp_path):
+    given = []
 
     def client(**settings):
-        given.update(settings)
-        raise httpx.ConnectError("there is no server")
+        given.append(settings)
+        sys.exit("no server")
 
     monkeypatch.setattr("langgraph_sdk.get_sync_client", client)
-    monkeypatch.setattr(sys, "argv", ["", PAPER, "Sure?", "--url", url, "--yes"])
-    # The script reads the .env of the current folder, here a made-up one.
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / ".env").write_text("LANGSMITH_API_KEY='not a key'\n", encoding="utf-8")
-    with patch.dict(os.environ), pytest.raises(SystemExit, match="no server at"):
-        os.environ.pop("LANGSMITH_API_KEY", None)
-        runpy.run_path(str(SCRIPT), run_name="__main__")
-    assert given == {"url": url, "api_key": key}
+    run("add_agent_user.py", "alice")
+    token = json.loads(dotenv_values(tmp_path / ".env")["AGENT_TOKENS"])["alice"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    def ask(user: str, url: str) -> None:
+        run("ask_server.py", PAPER, "Sure?", "--user", user, "--url", url, "--yes")
+
+    for url in ("https://paper-agent-1a2b.us.langgraph.app", "http://127.0.0.1:2024"):
+        with pytest.raises(SystemExit, match="no server"):
+            ask("alice", url)
+        # Without api_key=None, the client would also send the LangSmith key.
+        assert given.pop() == {"url": url, "headers": headers, "api_key": None}
+    # On the way to another computer, anyone could read it.
+    with pytest.raises(SystemExit, match="only over https"):
+        ask("alice", "http://paper-agent-1a2b.us.langgraph.app")
+    with pytest.raises(SystemExit, match="carol has no token"):
+        ask("carol", "http://127.0.0.1:2024")
+    assert given == []

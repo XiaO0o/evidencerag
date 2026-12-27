@@ -185,8 +185,7 @@ def scripted_model():
     return lambda *replies: ScriptedModel(messages=iter(replies))
 
 
-@pytest.fixture
-def made_up_papers() -> dict[str, list[dict]]:
+def papers_of_train() -> dict[str, list[dict]]:
     """The units of the made-up papers of train, a and b, by paper."""
     papers: dict[str, list[dict]] = {}
     for unit in CORPUS["train"]:
@@ -195,18 +194,23 @@ def made_up_papers() -> dict[str, list[dict]]:
 
 
 @pytest.fixture
-def server_folder(tmp_path, made_up_papers):
+def made_up_papers() -> dict[str, list[dict]]:
+    return papers_of_train()
+
+
+@pytest.fixture(scope="session")
+def server_folder(tmp_path_factory):
     """Copies the folder of the agent's server, with made-up text for these papers.
 
     The first paper gets the text of a, and a second one that of b.
     """
 
     def copy(*paper_ids: str) -> Path:
-        folder = tmp_path / "agent_server"
+        folder = tmp_path_factory.mktemp("server") / "agent_server"
         left_out = shutil.ignore_patterns("papers.jsonl", ".langgraph_api")
         shutil.copytree(AGENT_SERVER, folder, ignore=left_out)
         lines = []
-        for paper_id, units in zip(paper_ids, made_up_papers.values(), strict=False):
+        for paper_id, units in zip(paper_ids, papers_of_train().values(), strict=False):
             for unit in units:
                 place = unit["paragraph_id"].partition(":")[2]
                 named = {"paper_id": paper_id, "paragraph_id": f"{paper_id}:{place}"}

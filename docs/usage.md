@@ -241,6 +241,14 @@ python scripts/pack_agent_server.py
 
 The server has only 45 papers, all from the train split. Their licenses on arXiv, CC BY or CC0, let anyone pass the text on. `src/evidencerag/agent/open_papers.json` lists them.
 
+Every user of the server has a token, which tells it who is asking. Make a user, for example alice:
+
+```bash
+python scripts/add_agent_user.py alice
+```
+
+The token goes into `AGENT_TOKENS` in `.env` and is not shown. The server reads it only when it starts. So after you add someone, start it again.
+
 Start the server in its own folder, and leave it running:
 
 ```bash
@@ -251,20 +259,20 @@ LANGGRAPH_CLI_NO_ANALYTICS=1 langgraph dev --no-browser
 Then ask from a second terminal, in the root of the repository:
 
 ```bash
-python scripts/ask_server.py 1908.04531 "How large was the dataset of Danish comments?"
+python scripts/ask_server.py 1908.04531 --user alice "How large was the dataset of Danish comments?"
 ```
 
 This script also asks you before it sends a question. It prints the searches as they happen, then the answer, what the conversation has cost so far, and the conversation's ID. With the ID you can go on later, even if the server was started again in between:
 
 ```bash
-python scripts/ask_server.py 1908.04531 --thread <ID> "And which sites are they from?"
+python scripts/ask_server.py 1908.04531 --user alice --thread <ID> "And which sites are they from?"
 ```
 
 These two questions cost $0.0008 together ([measured by hand](agent_notes.md#a-conversation-on-the-server)).
 
 - **One paper.** A conversation is about one paper. The server refuses a question about another one.
 - **Limits.** They are the same as above, but the budget is always $0.01 for a conversation. When a question is stopped after five rounds of searching, the script prints `ModelCallLimitExceededError`. You can go on with the conversation after that.
-- **Who can ask.** The server does not check who is asking. It listens only on this computer, but it also takes requests from web pages. You pay for every question, so stop the server with `Ctrl+C` when you do not use it.
+- **Who can ask.** Only users with a token, and each only in their own conversations. A request can ask one question. It cannot change what is stored, such as the cost ([agent_notes.md](agent_notes.md#who-may-do-what)). LangSmith's page for looking into a server, Studio, is not let in without a token either. To take a user away, delete their token in `.env` and start the server again. You pay for every question, so stop the server with `Ctrl+C` when you do not use it.
 - **What leaves this computer.** The same as above goes to the Claude API. Nothing goes to LangSmith while `.env` says `LANGSMITH_TRACING=false`. With `true` and a LangSmith key, the server sends the conversations there. The `langgraph` command reports its use to LangChain: the operating system, the versions, the command and some of its options. `LANGGRAPH_CLI_NO_ANALYTICS=1` turns that off. When the server starts, it asks PyPI whether there is a newer version of it.
 - **What is kept.** The conversations, under `deploy/agent_server/.langgraph_api/`, which Git ignores. To delete them, stop the server and delete that folder.
 
@@ -274,7 +282,7 @@ What the agent has to do itself on a server, and an error that only showed there
 
 The same server also runs in [LangSmith's cloud](https://docs.langchain.com/langsmith/deploy-to-cloud). This needs an organization there on the Plus plan, which is paid by the month. It includes one small server.
 
-First make a key in LangSmith, under **Settings > API Keys**. Put it in `.env` as `LANGSMITH_API_KEY`, and leave `LANGSMITH_TRACING=false` as it is. Then deploy. The image is built in the cloud, so you need no Docker:
+First make a key in LangSmith, under **Settings > API Keys**. Put it in `.env` as `LANGSMITH_API_KEY`, and leave `LANGSMITH_TRACING=false` as it is. The users in `.env` will be the users there. Then deploy. The image is built in the cloud, so you need no Docker:
 
 ```bash
 cd deploy/agent_server
@@ -284,10 +292,10 @@ LANGGRAPH_CLI_NO_ANALYTICS=1 langgraph deploy --remote --name paper-agent
 This takes about two minutes. At the end it prints the address of the server. Ask it there, from the root of the repository:
 
 ```bash
-python scripts/ask_server.py 1908.04531 "How large was the dataset of Danish comments?" --url https://<address>
+python scripts/ask_server.py 1908.04531 --user alice "How large was the dataset of Danish comments?" --url https://<address>
 ```
 
-To put a newer version in its place, deploy again. The address stays the same, and so do the conversations. The cloud installs the package from GitHub, as it was in the commit named in `deploy/agent_server/requirements.txt`. So after a change under `src/`, push it and put the new commit there first.
+To put a newer version in its place, deploy again. The address stays the same, and so do the conversations. The cloud installs the package from GitHub, as it was in the commit named in `deploy/agent_server/requirements.txt`. So after a change under `src/`, push it and put the new commit there first. A new user can ask only after the next deployment.
 
 Delete the server when you no longer need it. Run these two commands in the root of the repository, because they look for the key only in the `.env` of the folder you are in:
 
@@ -296,8 +304,8 @@ langgraph deploy list
 langgraph deploy delete <ID>
 ```
 
-- **Who can ask.** The server takes a question only with a LangSmith key it accepts, such as the one you made. Whoever has one can read every conversation and ask questions on your Claude key. `ask_server.py` sends your LangSmith key only to addresses under `langgraph.app`, which is LangSmith's cloud.
-- **What leaves this computer.** The files in `deploy/agent_server/` go to LangSmith, and with them the text of the 45 papers. Your Claude key and `LANGSMITH_TRACING` go there from `.env` too, and LangSmith keeps them as secrets. If there are other settings in your `.env`, they may go along. The conversations are stored there as well.
+- **Who can ask.** The users whose tokens were in `.env` when you deployed, by the same rules as on this computer. A LangSmith key alone lets nobody in. Some pages open without a token: `/info`, `/docs` and `/metrics` show which version runs and how many requests there were, but nothing of a conversation. `ask_server.py` sends a token only over `https`, or to this computer.
+- **What leaves this computer.** The files in `deploy/agent_server/` go to LangSmith, and with them the text of the 45 papers. Your Claude key, the tokens of the users and `LANGSMITH_TRACING` go there from `.env` too, and LangSmith keeps them as secrets. If there are other settings in your `.env`, they may go along. The conversations are stored there as well.
 - **Tracing.** With `LANGSMITH_TRACING=false`, LangSmith gets no traces. If this setting is missing, tracing is on in the cloud.
 - **Sleeping.** The server stops when nobody has used it for a week, and the next question has to wait until it runs again. When it was deployed, it needed 22 to 28 seconds to start.
 
