@@ -8,8 +8,7 @@ are added up here as they are made, so that a run that fails is counted too.
 An agent with a memory can be asked a follow-up question. It is given the conversation
 so far, so every question of a long conversation reads more than the one before.
 
-Nothing goes to LangSmith from here, whatever LANGSMITH_TRACING says: a trace holds the
-text of the paper, and only some of the papers have a license that allows passing it on.
+Nothing goes to LangSmith unless the caller says where to (evidencerag.agent.tracing).
 """
 
 from collections.abc import Callable, Mapping
@@ -21,12 +20,12 @@ from langchain_anthropic import ChatAnthropic
 from langchain_core.callbacks import get_usage_metadata_callback
 from langchain_core.exceptions import ModelRefusalError
 from langgraph.types import Command
-from langsmith import tracing_context
 
 from evidencerag import claude_answers
 from evidencerag.agent.build import read_answer
 from evidencerag.agent.middleware import cost_usd
 from evidencerag.agent.tools import Context
+from evidencerag.agent.tracing import traced
 from evidencerag.answerers import REFUSED, Answer
 from evidencerag.ask import MAX_RETRIES, TIMEOUT_SECONDS, UnknownPaper, check_question
 from evidencerag.qasper_process import abstract_id
@@ -112,6 +111,7 @@ def ask_agent(
     conversation: str = "1",
     approve: Callable[[dict], bool] = lambda asked: False,
     read: Callable[[dict], tuple[Answer, str]] = read_answer,
+    trace_to: str | None = None,
 ) -> Run:
     """Ask the agent (build.build_agent) a question about one of its papers.
 
@@ -122,11 +122,15 @@ def ask_agent(
     given what it asks (middleware.AskFirst), and the run goes on if it returns True.
 
     `read` checks what the agent returned: deep.read_points for a deep agent.
+
+    `trace_to` is an environment in LangSmith, such as "local": the question is traced
+    there. This works only for papers that may be passed on (tracing.NotOpen).
     """
     check(papers, paper_id, question)
     # The thread: one conversation about one paper. An answer can cite what an earlier
     # question found, so two papers must never share a thread.
-    config = {"configurable": {"thread_id": f"{paper_id}/{conversation}"}}
+    thread_id = f"{paper_id}/{conversation}"
+    config = {"configurable": {"thread_id": thread_id}}
     earlier = so_far(agent, config)
     # The abstract is sent once, with the first question.
     if earlier:
@@ -135,7 +139,10 @@ def ask_agent(
         content = first_message(papers[paper_id], question)
     message = {"role": "user", "content": content}
     messages = []
-    with tracing_context(enabled=False), get_usage_metadata_callback() as used:
+    with (
+        traced(trace_to, paper_id, thread_id, question) as outputs,
+        get_usage_metadata_callback() as used,
+    ):
         try:
             # The question, which paper to search, and the thread.
             result = agent.invoke(
@@ -171,5 +178,12 @@ def ask_agent(
         except ModelRefusalError:
             # A deep agent says it this way that Claude declined.
             answer, outcome = REFUSED, claude_answers.STOP_FAILURES["refusal"]
-    usage = used.usage_metadata
-    return Run(answer, outcome, messages, usage, cost_usd(usage))
+        usage = used.usage_metadata
+        run = Run(answer, outcome, messages, usage, cost_usd(usage))
+        outputs |= {
+            "answer": answer.text,
+            "evidence": answer.evidence,
+            "outcome": outcome,
+            "cost_usd": run.cost_usd,
+        }
+    return run

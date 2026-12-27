@@ -20,8 +20,13 @@ It prints what the agent searched for and what it found, the tokens of each requ
 answer with the IDs of the paragraphs it cites, and the cost. The whole conversation is
 written to data/agent-runs/, so that a paid run can be read again.
 
+With --trace each question is also recorded in LangSmith, in the Local environment of the
+agent there. A trace holds text of the paper, so this works only for papers under CC BY or
+CC0. It begins before you are asked whether to send the question to Claude.
+
 The key, ANTHROPIC_API_KEY, is read from .env (see .env.example), or from the shell if it
-is set there. Run from the repository root, with the agent extra installed.
+is set there, and with --trace also LANGSMITH_API_KEY. Run from the repository root, with
+the agent extra installed.
 """
 
 import argparse
@@ -30,12 +35,14 @@ import os
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from uuid import uuid7
 
 import anthropic
 from dotenv import load_dotenv
 from langchain_core.messages import messages_to_dict
 
 from evidencerag.agent import run as runs
+from evidencerag.agent import tracing
 from evidencerag.agent.build import build_agent, new_memory, read_answer
 from evidencerag.agent.middleware import BUDGET_USD, MAX_REQUESTS
 from evidencerag.ask import AskError, check_budget
@@ -110,6 +117,9 @@ def main() -> None:
     )
     parser.add_argument("--yes", action="store_true", help="send without asking")
     parser.add_argument(
+        "--trace", action="store_true", help="record the questions in LangSmith"
+    )
+    parser.add_argument(
         "--budget",
         type=float,
         default=BUDGET_USD,
@@ -128,6 +138,8 @@ def main() -> None:
         for question in args.questions:
             runs.check(papers, args.paper_id, question)
         check_budget(args.budget)
+        if args.trace:
+            tracing.check_open(args.paper_id)
     except (AskError, ValueError) as error:
         sys.exit(str(error))
     build, read, memory, most = build_agent, read_answer, new_memory(), MAX_REQUESTS
@@ -146,6 +158,13 @@ def main() -> None:
     load_dotenv(".env")
     if not os.environ.get("ANTHROPIC_API_KEY"):
         sys.exit("ANTHROPIC_API_KEY is not set: put it in .env (see .env.example)")
+    if args.trace:
+        if not os.environ.get("LANGSMITH_API_KEY"):
+            sys.exit("LANGSMITH_API_KEY is not set: put it in .env (see .env.example)")
+        try:
+            tracing.check_agent()
+        except AskError as error:
+            sys.exit(str(error))
     config = json.loads((RETRIEVAL / "config.json").read_text(encoding="utf-8"))
     retriever = make_retriever(config["retriever"])
     agent = build(
@@ -157,15 +176,29 @@ def main() -> None:
         checkpointer=memory,
     )
     path = RUNS_DIR / f"{datetime.now(UTC):%Y%m%dT%H%M%S}_{args.paper_id}.json"
+    # LangSmith keeps traces from earlier days, so no two conversations may share an ID.
+    conversation = str(uuid7())
+    trace_to = "local" if args.trace else None
     asked = []
     for question in args.questions:
         print(f"\n{question}")
         try:
             run = runs.ask_agent(
-                agent, papers, args.paper_id, question, approve=approve, read=read
+                agent,
+                papers,
+                args.paper_id,
+                question,
+                conversation,
+                approve=approve,
+                read=read,
+                trace_to=trace_to,
             )
         except anthropic.AnthropicError as error:
             sys.exit(f"the Claude API failed: {error}")
+        finally:
+            # Traces are sent in the background. Without this, the last could be lost.
+            if trace_to:
+                tracing.client().flush(timeout=30)
         if run.outcome == "not_approved":
             print("Not sent.")
             continue
