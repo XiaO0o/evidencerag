@@ -1,6 +1,10 @@
 # Data: downloaded and derived files are recreated by scripts, never committed
 /data/
 
+# The agent's server: the papers it holds, and the conversations it keeps
+/deploy/agent_server/papers.jsonl
+.langgraph_api/
+
 # Secrets
 .env
 .env.*

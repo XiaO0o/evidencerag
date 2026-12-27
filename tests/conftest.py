@@ -11,6 +11,7 @@ and the store name of the served setting. Nothing here needs PyTorch or the netw
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -21,7 +22,9 @@ from evidencerag.qasper_source import sha256_of
 from evidencerag.retrieval import configs_within, dense_settings
 
 TEST_URL = os.environ.get("EVIDENCERAG_TEST_DATABASE_URL")
-EXPERIMENTS = Path(__file__).resolve().parents[1] / "experiments"
+ROOT = Path(__file__).resolve().parents[1]
+EXPERIMENTS = ROOT / "experiments"
+AGENT_SERVER = ROOT / "deploy" / "agent_server"
 SERVED = ask.load_setting(EXPERIMENTS / "2026-12-11_answers-opus-v1-k10")
 DENSE = next(p for p in configs_within(SERVED.retriever) if p["method"] == "dense")
 STORE = dense_settings(DENSE).store_name()
@@ -189,6 +192,29 @@ def made_up_papers() -> dict[str, list[dict]]:
     for unit in CORPUS["train"]:
         papers.setdefault(unit["paper_id"], []).append(unit)
     return papers
+
+
+@pytest.fixture
+def server_folder(tmp_path, made_up_papers):
+    """Copies the folder of the agent's server, with made-up text for these papers.
+
+    The first paper gets the text of a, and a second one that of b.
+    """
+
+    def copy(*paper_ids: str) -> Path:
+        folder = tmp_path / "agent_server"
+        left_out = shutil.ignore_patterns("papers.jsonl", ".langgraph_api")
+        shutil.copytree(AGENT_SERVER, folder, ignore=left_out)
+        lines = []
+        for paper_id, units in zip(paper_ids, made_up_papers.values(), strict=False):
+            for unit in units:
+                place = unit["paragraph_id"].partition(":")[2]
+                named = {"paper_id": paper_id, "paragraph_id": f"{paper_id}:{place}"}
+                lines.append(json.dumps(unit | named) + "\n")
+        (folder / "papers.jsonl").write_text("".join(lines), encoding="utf-8")
+        return folder
+
+    return copy
 
 
 @pytest.fixture

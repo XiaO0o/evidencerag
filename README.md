@@ -97,6 +97,7 @@ Retrieval, the database, the API and the web page run on one computer, and answe
 | `src/evidencerag/web/` | The web page: HTML, CSS and plain JavaScript, served as they are, without a build step |
 | `scripts/` | Command-line entry points that call the library |
 | `agents/` | Instructions for the agent that writes a brief of a paper |
+| `deploy/` | What LangChain's Agent Server needs to run the agent |
 | `tests/` | pytest tests |
 | `Dockerfile`, `compose.yaml`, `compose.online.yaml` | The image and the services that `docker compose up` starts, offline; online with the second compose file |
 | `docker/constraints.txt` | The versions of the libraries the image installs |
@@ -109,7 +110,7 @@ Retrieval, the database, the API and the web page run on one computer, and answe
 | `docs/retrieval_notes.md` | Retrieval and evaluation design decisions, verification, findings and limitations |
 | `docs/error_analysis.md` | Why the BM25 baseline misses, and what to try next |
 | `docs/answer_notes.md` | Answer scoring and answer design decisions, checks, findings and limitations; serving them through the API, from PostgreSQL, with a query log, error handling and a web page |
-| `docs/agent_notes.md` | The agent built with LangChain: what its requests hold, how they were made cheaper, what was left out, and a version on Deep Agents |
+| `docs/agent_notes.md` | The agent built with LangChain: what its requests hold, how they were made cheaper, what was left out, a version on Deep Agents, and the agent on a server |
 | `docs/results.md` | Generated summary of all recorded experiments |
 | `experiments/` | One folder per experiment: configuration, results, code and data versions. `experiments/samples/` holds fixed samples of papers |
 | `docs/weekly/` | Weekly log: what was done, what was found, what is next |

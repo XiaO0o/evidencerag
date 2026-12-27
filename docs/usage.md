@@ -228,6 +228,48 @@ A point that cites nothing, or a paragraph that the agent did not find, is left 
 
 The agent's instructions are in `agents/paper_brief/`. Why the agent for questions does not use Deep Agents: [agent_notes.md](agent_notes.md#it-is-not-needed-here).
 
+### On a server
+
+`ask_agent.py` forgets a conversation when it ends. The agent for questions can also run on LangChain's [Agent Server](https://docs.langchain.com/langsmith/agent-server), which keeps the conversations and is asked over HTTP. On this computer it needs no Docker and no LangSmith account.
+
+Install the `server` extra, and write the file with the server's papers. It is made from the corpus of [Data](#data):
+
+```bash
+python -m pip install -e ".[dev,api,db,agent,server]"
+python scripts/pack_agent_server.py
+```
+
+The server has only 45 papers, all from the train split. Their licenses on arXiv, CC BY or CC0, let anyone pass the text on. `src/evidencerag/agent/open_papers.json` lists them.
+
+Start the server in its own folder, and leave it running:
+
+```bash
+cd deploy/agent_server
+LANGGRAPH_CLI_NO_ANALYTICS=1 langgraph dev --no-browser
+```
+
+Then ask from a second terminal, in the root of the repository:
+
+```bash
+python scripts/ask_server.py 1908.04531 "How large was the dataset of Danish comments?"
+```
+
+This script also asks you before it sends a question. It prints the searches as they happen, then the answer, what the conversation has cost so far, and the conversation's ID. With the ID you can go on later, even if the server was started again in between:
+
+```bash
+python scripts/ask_server.py 1908.04531 --thread <ID> "And which sites are they from?"
+```
+
+These two questions cost $0.0008 together ([measured by hand](agent_notes.md#a-conversation-on-the-server)).
+
+- **One paper.** A conversation is about one paper. The server refuses a question about another one.
+- **Limits.** They are the same as above, but the budget is always $0.01 for a conversation. When a question is stopped after five rounds of searching, the script prints `ModelCallLimitExceededError`. You can go on with the conversation after that.
+- **Who can ask.** The server does not check who is asking. It listens only on this computer, but it also takes requests from web pages. You pay for every question, so stop the server with `Ctrl+C` when you do not use it.
+- **What leaves this computer.** The same as above goes to the Claude API. Nothing goes to LangSmith while `.env` says `LANGSMITH_TRACING=false`. With `true` and a LangSmith key, the server sends the conversations there. The `langgraph` command reports its use to LangChain: the operating system, the versions, the command and some of its options. `LANGGRAPH_CLI_NO_ANALYTICS=1` turns that off. When the server starts, it asks PyPI whether there is a newer version of it.
+- **What is kept.** The conversations, under `deploy/agent_server/.langgraph_api/`, which Git ignores. To delete them, stop the server and delete that folder.
+
+What the agent has to do itself on a server, and an error that only showed there: [agent_notes.md](agent_notes.md#on-a-server-2026-12-26).
+
 ## Evaluation
 
 Each experiment is a folder in [`experiments/`](../experiments/) with a `config.json`. Run one and record its results:

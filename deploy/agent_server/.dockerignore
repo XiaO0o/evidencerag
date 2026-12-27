@@ -1,0 +1,6 @@
+# Never in the cloud: keys, and the conversations of the server on this computer. A build
+# in the cloud uploads this folder and does not read the .gitignore of the repository.
+.env
+.env.*
+.langgraph_api/
+__pycache__/

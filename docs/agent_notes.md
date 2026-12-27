@@ -1,6 +1,6 @@
 # Agent notes
 
-The agent built with LangChain (`src/evidencerag/agent/`): what its requests hold, how they were made cheaper, and what was left out. At the end, a second version on Deep Agents. How to run them is in [usage.md](usage.md#agent).
+The agent built with LangChain (`src/evidencerag/agent/`): what its requests hold, how they were made cheaper, and what was left out. After that, a second version on Deep Agents, and the agent on a server. How to run them is in [usage.md](usage.md#agent).
 
 The agents have not been evaluated. The numbers here are from single runs on two papers of the train split, measured by hand and not recorded as experiments. They cannot be compared with those in the README.
 
@@ -104,3 +104,57 @@ A question and then "Write a brief of this paper.", in one conversation about 19
 The conversation cost $0.0025, of which the brief was $0.0017. The model read the skill for the brief, and did not read it for the question.
 
 The brief has nine points, and each cites only paragraphs that the searches found. The code checks that, but not whether the paragraphs say what the brief says. Claude compared the nine points with their paragraphs. Eight agree with them. One is partly wrong: it calls the logistic regression both the best and the worst model for Danish, while in the paper the worst one is another model.
+
+## On a server (2026-12-26)
+
+The agent for questions also runs on LangChain's [Agent Server](https://docs.langchain.com/langsmith/agent-server). The server's files are in `deploy/agent_server/`. The server has one graph, the agent, and three kinds of things around it:
+
+| | What it is | Here |
+| --- | --- | --- |
+| Assistant | The graph with settings of its own | One for each paper |
+| Thread | A conversation, which the server keeps | It is still there after a restart |
+| Run | The graph, run once in a thread | One question |
+
+### What the graph does itself
+
+When a script asks the agent, the code around the graph does part of the work. On a server there is no such code. What a client sends goes into the graph, and what the graph returns goes to the client. So two hooks in `src/evidencerag/agent/serve.py` do this work in the graph, one before each question and one after it:
+
+- **They check the question first.** It has to be one the script would take, about a paper the server has. A question that is refused costs nothing.
+- **They add the paper's abstract** to the first question of a conversation, as the script does.
+- **They keep a conversation to one paper.** A thread does not belong to an assistant. Without this check, the assistant of another paper could go on with the conversation, and Claude would get paragraphs of both papers.
+- **They keep only questions that were answered.** A question that failed halfway can leave a search without a result, and Claude refuses a conversation with one. What a client sends beside its question is dropped too, for example a search result of its own making.
+- **They check the citations** of the answer. The client gets only the checked answer, not the model's reply.
+
+### An error that showed only on the server
+
+The first question to the server with the real model failed with an `IndexError`. Claude had asked for several searches in one reply. They run side by side in threads, and they shared one stemmer, which reduces words to their stems. A stemmer keeps the word it is working on in itself, so the searches could mix up each other's words.
+
+`ask_agent.py` had the same mistake, but it had not shown there. To see how often it happens, several searches in 1908.04531 were started at once, 100 times for each row, and each time as if the program had just started:
+
+| Searches at once | Failed | Did not fail, but kept a wrong stem |
+| --- | --- | --- |
+| 2 | 7 | 79 |
+| 3 | 11 | 80 |
+
+The wrong stems are worse than the failures, because nothing shows them. There was never more than one among 1,173 different words, and no ranking changed.
+
+Now each word gets a stemmer of its own. In 200 more tries nothing went wrong. The figures in the README and in [findings.md](findings.md) were not affected: the experiments search one question after the other, and the BM25 experiment, run again, gave its recorded results. The 25 searches in the stored conversations of `ask_agent.py` were also run again, one by one, and found the same paragraphs.
+
+### A conversation on the server
+
+Two questions about 1908.04531 to Claude Haiku 5.5, in one conversation. The server was stopped and started again between them:
+
+| Question | Searches | Paragraphs cited | Cost |
+| --- | --- | --- | --- |
+| How large was the dataset of Danish comments? | 2, in one reply | 3 | $0.0007 |
+| And which sites are they from? | 0 | 3 | $0.0002 |
+
+The second question does not say who "they" are. The agent took that from the first question, and answered from the paragraphs it had found for it. Claude compared both answers with the paragraphs they cite, and they agree. A question to the assistant of another paper, in the same conversation, was refused and cost nothing.
+
+### What is still open
+
+- The server does not check who is asking. Whoever can reach it can read every conversation and ask questions.
+- The server lets a client change what it has stored for a conversation, for example set its cost back to zero.
+- The budget is for one conversation, and a client can start as many as it wants.
+
+So for now it is a server for one person on their own computer.

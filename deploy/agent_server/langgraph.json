@@ -1,0 +1,7 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "paper_agent": "./agent.py:agent"
+  },
+  "env": "../../.env"
+}
