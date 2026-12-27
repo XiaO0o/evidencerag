@@ -1,7 +1,12 @@
+import asyncio
 import json
+import runpy
+import sys
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+from urllib.parse import parse_qs
 
 import pytest
 
@@ -14,11 +19,12 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.tracers.langchain import wait_for_all_tracers
 from langsmith.utils import get_env_var
 
-from evidencerag.agent import tracing
+from evidencerag.agent import open_papers, run, tracing
 from evidencerag.agent.build import build_agent, new_memory
 from evidencerag.agent.run import MODEL, ask_agent
 from evidencerag.retrieval import search_bm25
 
+ROOT = Path(__file__).resolve().parents[1]
 QUESTION = "How many words?"
 FOLLOW_UP = "And what are they for?"
 FIFTEEN = {
@@ -44,6 +50,18 @@ def reply(content: dict | str = "", search: str | None = None) -> AIMessage:
     )
 
 
+def claude(replies: tuple[AIMessage, ...], requests: list) -> ChatAnthropic:
+    """Claude's chat model, but it gives these replies and keeps what it is asked."""
+
+    class Claude(ChatAnthropic):
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            requests.append(messages)
+            message = replies[len(requests) - 1]
+            return ChatResult(generations=[ChatGeneration(message=message)])
+
+    return Claude(model=MODEL, api_key=CLAUDE_KEY)
+
+
 # How LangSmith's library is told to send: many records in one body of JSON.
 HOW_TO_SEND = {
     "use_multipart_endpoint": False,
@@ -58,20 +76,49 @@ class StandInHandler(BaseHTTPRequestHandler):
     """Takes what LangSmith's library sends, and keeps the records by their ID."""
 
     def do_GET(self):
-        if self.path == "/info":
+        path, _, query = self.path.partition("?")
+        if path == "/info":
             self.answer({"batch_ingest_config": HOW_TO_SEND})
+        elif path == "/api/v1/sessions/resolutions":
+            # Where the traces of an environment are. Here its name is also the ID.
+            [environment] = parse_qs(query)["environment"]
+            self.answer({"session_id": environment.lower()})
         else:
-            self.answer({}, self.server.pages.get(self.path, 404))
+            self.answer({}, self.server.pages.get(path, 404))
 
     def do_POST(self):
         body = self.rfile.read(int(self.headers["content-length"]))
-        self.server.bodies.append(body.decode())
         sent = json.loads(body)
+        if self.path == "/api/v2/threads/query":
+            self.answer(self.conversation(sent))
+            return
+        self.server.bodies.append(body.decode())
         # A record is sent when it begins, and what is new in it when it ends.
         for record in sent.get("post", []) + sent.get("patch", []):
             known = self.server.records.setdefault(record["id"], {})
             known |= {k: v for k, v in record.items() if v is not None}
         self.answer({})
+
+    def conversation(self, asked: dict) -> dict:
+        """One conversation with its cost, and where to ask for the next one."""
+        if self.server.waited < self.server.lists_after:
+            return {"items": []}
+        since = datetime.fromisoformat(asked["min_start_time"])
+        costs = {}
+        for record in self.server.records.values():
+            if (
+                record.get("parent_run_id") is None
+                and record["address"].endswith("/" + asked["project_id"])
+                and datetime.fromisoformat(record["start_time"]) >= since
+            ):
+                thread_id = record["extra"]["metadata"]["thread_id"]
+                # A question that failed has no outputs.
+                cost = (record.get("outputs") or {}).get("cost_usd", 0)
+                costs[thread_id] = costs.get(thread_id, 0) + cost + self.server.wrong_by
+        place = int(asked.get("cursor", 0))
+        items = [{"thread_id": t, "total_cost": cost} for t, cost in costs.items()]
+        after = place + 1 if place + 1 < len(items) else None
+        return {"items": items[place : place + 1], "next_cursor": after and str(after)}
 
     def answer(self, value: dict, status: int = 200):
         body = json.dumps(value).encode()
@@ -117,6 +164,11 @@ def langsmith(monkeypatch):
     server.bodies, server.records = [], {}
     # The status of the other pages it has.
     server.pages = {"/api/v1/agents/evidencerag": 200}
+    # It adds this to the cost of each trace.
+    server.wrong_by = 0
+    # It lists the conversations after so many seconds. The tests do not really wait: they
+    # only count the seconds.
+    server.lists_after = server.waited = 0
     Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
     monkeypatch.setenv("LANGSMITH_ENDPOINT", f"http://127.0.0.1:{server.server_port}")
     monkeypatch.setenv("LANGSMITH_API_KEY", LANGSMITH_KEY)
@@ -143,15 +195,8 @@ def talk(made_up_papers):
 
     def start(*replies: AIMessage, ask_first: bool = False):
         requests = []
-
-        class Claude(ChatAnthropic):
-            def _generate(self, messages, stop=None, run_manager=None, **kwargs):
-                requests.append(messages)
-                message = replies[len(requests) - 1]
-                return ChatResult(generations=[ChatGeneration(message=message)])
-
         agent = build_agent(
-            Claude(model=MODEL, api_key=CLAUDE_KEY),
+            claude(replies, requests),
             made_up_papers,
             search_bm25,
             ask_first=ask_first,
@@ -275,3 +320,123 @@ def test_no_key_and_no_user_name_are_in_a_trace(langsmith, talk, monkeypatch):
     assert 'File "~/langchain/' in graph["error"]
     for private in (str(home), CLAUDE_KEY, LANGSMITH_KEY):
         assert private not in text
+
+
+def test_the_cost_of_every_conversation_is_read_from_langsmith(langsmith, talk):
+    _, ask = talk(*[reply(FIFTEEN) for _ in range(4)])
+    before = datetime.now(UTC) - timedelta(minutes=1)
+    ask(trace_to="local")
+    first, second, third = [
+        ask(conversation=conversation, trace_to="production").cost_usd
+        for conversation in ("1", "1", "2")
+    ]
+    langsmith.text()
+    assert asyncio.run(tracing.costs("production", before)) == {
+        "a/1": pytest.approx(first + second),
+        "a/2": pytest.approx(third),
+    }
+
+
+def test_conversations_from_before_are_left_out(langsmith, talk):
+    _, ask = talk(reply(FIFTEEN))
+    ask(trace_to="production")
+    langsmith.text()
+    assert asyncio.run(tracing.costs("production", datetime.now(UTC))) == {}
+
+
+@pytest.fixture
+def ask_questions(langsmith, made_up_papers, monkeypatch, tmp_path, capsys):
+    """Runs scripts/trace_questions.py where there are three questions: two about a, which
+    is one of its papers, and one about b, which is not.
+
+    Returns what Claude was asked, and what was printed.
+    """
+    lines = [unit for units in made_up_papers.values() for unit in units]
+    questions = [(QUESTION, "a"), ("What is b?", "b"), (FOLLOW_UP, "a")]
+    for name, rows in {
+        "corpus": lines,
+        "annotations": [
+            {"question_id": f"q{n}", "question": question, "paper_id": paper_id}
+            for n, (question, paper_id) in enumerate(questions)
+        ],
+    }.items():
+        text = "".join(json.dumps(row) + "\n" for row in rows)
+        (tmp_path / f"{name}-train.jsonl").write_text(text, encoding="utf-8")
+    # In a folder of its own, it finds no .env, and leaves the project's data alone.
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "experiments").symlink_to(ROOT / "experiments")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", CLAUDE_KEY)
+    monkeypatch.setattr(open_papers, "OUTSIDE_SAMPLE", {"a"})
+
+    async def wait(seconds):
+        langsmith.server.waited += seconds
+
+    monkeypatch.setattr(asyncio, "sleep", wait)
+
+    def start(*replies: AIMessage, yes: str = "y", options: tuple[str, ...] = ()):
+        requests = []
+        monkeypatch.setattr(run, "claude_model", lambda: claude(replies, requests))
+        monkeypatch.setattr("builtins.input", lambda text: yes)
+        script = ROOT / "scripts" / "trace_questions.py"
+        arguments = [script.name, "--processed", str(tmp_path), *options]
+        monkeypatch.setattr(sys, "argv", arguments)
+        try:
+            runpy.run_path(str(script), run_name="__main__")
+        except SystemExit as error:
+            return requests, str(error)
+        return requests, capsys.readouterr().out
+
+    return start
+
+
+def test_each_question_of_the_batch_is_a_conversation_of_its_own(
+    ask_questions, langsmith
+):
+    _, printed = ask_questions(reply(search="fifteen"), reply(FIFTEEN), reply(FIFTEEN))
+    first, second = langsmith.traces()
+    assert first["inputs"] == {"question": QUESTION}
+    assert second["inputs"] == {"question": FOLLOW_UP}
+    for trace in (first, second):
+        assert trace["address"].endswith("/environments/production")
+    threads = {t["extra"]["metadata"]["thread_id"] for t in (first, second)}
+    assert len(threads) == 2
+    assert "LangSmith counts the same cost for 2 of them." in printed
+
+
+def test_a_question_that_was_asked_is_not_paid_for_again(ask_questions, langsmith):
+    # The second reply is missing, as if the connection was lost.
+    with pytest.raises(IndexError):
+        ask_questions(reply(FIFTEEN))
+    requests, _ = ask_questions(reply(FIFTEEN))
+    assert len(requests) == 1
+    requests, printed = ask_questions()
+    assert requests == []
+    assert "LangSmith counts the same cost for 2 of them." in printed
+
+
+def test_the_batch_stops_when_its_budget_is_spent(ask_questions, langsmith):
+    requests, printed = ask_questions(reply(FIFTEEN), options=("--budget", "0.00001"))
+    assert len(requests) == 1
+    assert "Stopped: $0.0001 is spent." in printed
+
+
+def test_without_a_yes_no_question_is_sent(ask_questions, langsmith):
+    requests, printed = ask_questions(reply(FIFTEEN), yes="")
+    assert (requests, langsmith.text()) == ([], "")
+    assert printed == "Nothing was sent."
+
+
+def test_the_batch_waits_until_langsmith_lists_the_conversations(
+    ask_questions, langsmith
+):
+    # It took 56 to 62 seconds in the cloud (measured by hand, December 2026).
+    langsmith.server.lists_after = 90
+    _, printed = ask_questions(reply(FIFTEEN), reply(FIFTEEN))
+    assert "LangSmith counts the same cost for 2 of them." in printed
+
+
+def test_a_conversation_with_another_cost_is_shown(ask_questions, langsmith):
+    langsmith.server.wrong_by = 0.5
+    _, printed = ask_questions(reply(FIFTEEN), reply(FIFTEEN))
+    assert "LangSmith counts the same cost for 0 of them." in printed
+    assert "q0: $0.000150 here, $0.500150 there" in printed

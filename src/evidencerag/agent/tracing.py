@@ -14,6 +14,7 @@ trace with a record of its own: the question goes in, and the checked answer com
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime
 from functools import cache
 from pathlib import Path
 
@@ -109,3 +110,15 @@ def traced(
     ):
         yield outputs
         record.end(outputs=outputs)
+
+
+async def costs(environment: str, since: datetime) -> dict[str, float]:
+    """What each conversation cost by LangSmith's count, in dollars, by its thread ID.
+
+    LangSmith counts by itself: it multiplies the tokens of each request by the prices it
+    knows. Conversations that began before `since` are left out. One that has just ended
+    is missing too: LangSmith lists it about a minute later.
+    """
+    place = await client().sessions.resolve(**agent_address(AGENT_ID, environment))
+    threads = client().threads.query(project_id=place.session_id, min_start_time=since)
+    return {thread.thread_id: thread.total_cost async for thread in threads}

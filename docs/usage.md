@@ -251,6 +251,14 @@ In LangSmith, choose the agent at the top, open **Tracing** and set the environm
 - **The time.** A trace begins with the question, before the script asks whether to send it to Claude. So its time includes how long you took to type `y`. With `--yes` there is no such wait.
 - **How long it is kept.** 14 or 180 days, by the setting for data retention in your workspace.
 
+A few traces do not show which questions are the expensive ones. `trace_questions.py` asks the 53 QASPER questions about 14 of these papers, each in a conversation of its own, and sends the traces to the **Production** environment. The agent is going to be evaluated on questions about the other papers, so those are left out.
+
+```bash
+python scripts/trace_questions.py
+```
+
+The script asks you once, before the first question, and stops when $0.15 is spent. In December 2026, all the questions together cost $0.036 and took about three minutes (measured by hand). After an interruption, run the script again. Questions that were already asked are not paid for twice. At the end, it compares what each conversation cost with LangSmith's own count.
+
 ### On a server
 
 `ask_agent.py` forgets a conversation when it ends. The agent for questions can also run on LangChain's [Agent Server](https://docs.langchain.com/langsmith/agent-server), which keeps the conversations and is asked over HTTP. On this computer it needs no Docker and no LangSmith account.

@@ -103,6 +103,15 @@ def so_far(agent, config: dict) -> list:
     return agent.get_state(config).values.get("messages", [])
 
 
+def thread_of(paper_id: str, conversation: str) -> str:
+    """The ID of one conversation about one paper.
+
+    An answer can cite what an earlier question found, so two papers must never share a
+    thread.
+    """
+    return f"{paper_id}/{conversation}"
+
+
 def ask_agent(
     agent,
     papers: Mapping[str, list[dict]],
@@ -127,9 +136,7 @@ def ask_agent(
     there. This works only for papers that may be passed on (tracing.NotOpen).
     """
     check(papers, paper_id, question)
-    # The thread: one conversation about one paper. An answer can cite what an earlier
-    # question found, so two papers must never share a thread.
-    thread_id = f"{paper_id}/{conversation}"
+    thread_id = thread_of(paper_id, conversation)
     config = {"configurable": {"thread_id": thread_id}}
     earlier = so_far(agent, config)
     # The abstract is sent once, with the first question.
