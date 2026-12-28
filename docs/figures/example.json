@@ -1,0 +1,13 @@
+{
+  "paper_id": "1909.08402",
+  "question_id": "f5cf8738e8d211095bb89350ed05ee7f9997eb19",
+  "question": "By how much do they outperform standard BERT?",
+  "answer": "up to four percentage points in accuracy",
+  "evidence": "s12:p000",
+  "ranked": {
+    "2026-11-17_bm25-combined": ["s01:p001", "s11:p001", "s00:p002", "s02:p008", "s12:p000", "s10:p002"],
+    "2026-11-17_dense-qwen3": ["s11:p001", "s00:p002", "s06:p000", "s10:p002", "s07:p001", "s12:p000"],
+    "2026-11-21_fusion-rrf": ["s11:p001", "s00:p002", "s10:p002", "s01:p001", "s12:p000", "s02:p008"],
+    "2026-12-05_rerank-qwen3": ["s12:p000", "s11:p001", "s10:p002", "s01:p001", "s00:p002", "s06:p000"]
+  }
+}
