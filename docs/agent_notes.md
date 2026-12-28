@@ -1,6 +1,6 @@
 # Agent notes
 
-The agent built with LangChain (`src/evidencerag/agent/`): what its requests hold, how they were made cheaper, and what was left out. After that, a second version on Deep Agents, the agent on a server, what its traces show, and how its answers score. How to run them is in [usage.md](usage.md#agent).
+The agent built with LangChain (`src/evidencerag/agent/`): what its requests hold, how they were made cheaper, and what was left out. After that, a second version on Deep Agents, the agent on a server, what its traces show, how its answers score, and how LangSmith watches its new traces. How to run them is in [usage.md](usage.md#agent).
 
 The agent was compared with the fixed flow on 100 questions, both with Claude Haiku 5.5. Its answers are not clearly better or worse, and it cites the paragraphs that the annotators marked a little more often ([result](#result-on-the-100-questions)). This comparison is recorded as an experiment. The other numbers here are from single runs, measured by hand and not recorded. All of them are from papers of the train split, and cannot be compared with those in the README.
 
@@ -153,7 +153,7 @@ The second question does not say who "they" are. The agent took that from the fi
 
 ### In the cloud
 
-On 2026-12-27 the server was also put in [LangSmith's cloud](https://docs.langchain.com/langsmith/deploy-to-cloud). It was deployed twice with the same files, as if the second time were a newer version. The same two questions were asked in one conversation, the first before the second deployment and the other after it:
+On 2026-12-27 the server was also put in [LangSmith's cloud](https://docs.langchain.com/langsmith/deploy-to-cloud), for that day only. It was deployed twice with the same files, as if the second time were a newer version. The same two questions were asked in one conversation, the first before the second deployment and the other after it:
 
 | Version | Question | Searches | Paragraphs cited | Cost |
 | --- | --- | --- | --- | --- |
@@ -525,3 +525,32 @@ What follows from this:
 - The app and the README keep the fixed flow, as decided before.
 - With the same model, the agent is probably right more often than the fixed flow. To be sure, it takes new questions, and labels for the answers of all flows.
 - A next version of the judge should be told how much of a list may be missing, and be shown an answer that is correct although it says more. It would be a new judge, and need new labels.
+
+## New traces, watched by LangSmith (2026-12-28)
+
+The scores above need the annotators' answers. For a new question there are none, and nobody opens every trace. Now LangSmith runs a short function on each new trace, and sends a message when the results get worse ([how to](usage.md#a-message-when-answers-are-bad)).
+
+### What can be seen without the right answer
+
+Whether the person got an answer that can be used. The code around the agent knows this already, and writes it into the trace as one word. The function turns the word into a number, because an alert in LangSmith needs one. This takes no model and costs nothing.
+
+| What came of the question | Score |
+| --- | --- |
+| An answer that cites at least one paragraph | 1 |
+| Declined: the agent says that the paper does not have the answer | 1 |
+| An answer that cites nothing, so it cannot be checked | 0 |
+| No answer: it was empty, or cited a paragraph that the agent had not found, or a limit was reached | 0 |
+| An error | 0 |
+| The person was asked, and did not want to send the question | none |
+
+A 1 does not mean that the answer is right. The [53 traces](#53-questions) from the day before were scored too, and all of them got a 1. But on 10 of these questions, the agent and the annotators do not agree on whether the paper has an answer. So the score cannot replace the evaluation above. It shows when the agent stops working as it should, for example after a change to its prompt.
+
+### When a message is sent
+
+When the mean score of the last hour is below 0.9. In the comparison, 96 of the 100 answers could be used, so a mean of 0.96 is normal. If ten questions or more are asked in an hour, one bad answer sends no message. If there are fewer, it does.
+
+### A trial
+
+The four bad answers of the comparison were those that the agent gave without a search. The same four questions were asked again, each once, with a trace. This time the agent searched for three of them, and cited paragraphs for each. The fourth it answered from the abstract again, and cited nothing. So the mean score was 0.75.
+
+The scores were there 1 minute 40 seconds after the last answer, and the message was sent after 3 minutes. The four questions cost $0.0017. In a trial before that, with made-up traces, the mean stayed too low for at least seven minutes. Only one message came, although twelve minutes were watched. All of this was measured by hand.

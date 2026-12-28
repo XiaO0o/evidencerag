@@ -181,7 +181,7 @@ The image's size, the times to build and start it and the memory used, measured 
 
 ## Agent
 
-The API searches a paper once and then answers. The agent, built with LangChain, searches as often as it needs. Claude Haiku 5.5 writes the queries, reads what BM25 finds, searches again if that is not enough, and answers with citations. The agent is not part of the API or the web page. So far it has been scored only on 53 questions that it may be improved with ([below](#scores-in-langsmith)), and none of the figures in the README or in [findings.md](findings.md) come from it.
+The API searches a paper once and then answers. The agent, built with LangChain, searches as often as it needs. Claude Haiku 5.5 writes the queries, reads what BM25 finds, searches again if that is not enough, and answers with citations. The agent is not part of the API or the web page, and none of the figures in the README or in [findings.md](findings.md) come from it. How it compares with the fixed flow: [agent_notes.md](agent_notes.md#result-on-the-100-questions).
 
 It needs the `agent` extra and the corpus from [Data](#data), but no database. Without the extra its tests are skipped; CI runs them in a job of their own:
 
@@ -362,6 +362,27 @@ It judges the answers of all four flows to the same 100 questions, for about $0.
 - **What it costs.** A queue costs nothing.
 
 What came out, and what is not perfect about it: [agent_notes.md](agent_notes.md#a-model-as-judge-planned-2026-12-27).
+
+### A message when answers are bad
+
+The scores above need questions whose right answers are known. For a new question there is none to compare with. But some bad answers can be seen without it: the answer cites nothing, it is empty, or the agent was stopped before it had one. LangSmith can look for these in every new trace, and send you a message when there are too many:
+
+```bash
+python scripts/watch_agent.py local --notify https://ntfy.sh/NAME
+```
+
+It needs the same account and key as a trace. `local` is the environment with the traces of `ask_agent.py --trace`. Those of `trace_questions.py` are in `production`. Set up each of them once, and again after a change to the code of the score.
+
+- **The score.** Each new trace gets one, called `usable`. It is 1 if the question was answered with a citation or declined, and 0 if not. It does not say whether the answer is right. LangSmith computes it about two minutes after the question, so this computer does not have to be on.
+- **The message.** It is sent when the mean score of the last hour is below 0.9. If you leave out `--notify`, there are scores and no messages.
+- **Where it goes.** [ntfy.sh](https://ntfy.sh) shows messages in the browser or on a phone, and needs no account. In place of `NAME`, put a long name that nobody can guess, because whoever knows it can read the messages. Open the address in your browser and allow it to show notifications. Another service that takes webhooks works too, and gets the message as JSON.
+- **Old traces.** With `--since 2026-12-27`, the traces since that day get a score as well. This works only when an environment is set up for the first time.
+- **What goes to LangSmith.** The code of the score, which traces to score, when to send a message, and the address for it.
+- **What goes to ntfy.sh.** The names of the alert, the environment and your workspace, the mean score, the limit, and links to LangSmith, which open only for members of your workspace. There is no question, no answer and no text of a paper in it. ntfy.sh keeps a message for 12 hours.
+- **What it costs.** Nothing. The score needs no model, and a scored trace is kept no longer than the others.
+- **How to stop it.** In LangSmith, open **Evaluators** and choose `usable`. Under **Environments & Datasets**, detach it from every environment, and then delete it. The alerts are under **Monitoring > Alerts**, and the menu of each one has **Delete**.
+
+What it found, and what it cannot see: [agent_notes.md](agent_notes.md#new-traces-watched-by-langsmith-2026-12-28).
 
 ### On a server
 

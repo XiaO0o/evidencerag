@@ -110,7 +110,7 @@ Retrieval, the database, the API and the web page run on one computer, and answe
 | `docs/retrieval_notes.md` | Retrieval and evaluation design decisions, verification, findings and limitations |
 | `docs/error_analysis.md` | Why the BM25 baseline misses, and what to try next |
 | `docs/answer_notes.md` | Answer scoring and answer design decisions, checks, findings and limitations; serving them through the API, from PostgreSQL, with a query log, error handling and a web page |
-| `docs/agent_notes.md` | The agent built with LangChain: what its requests hold, how they were made cheaper, what was left out, a version on Deep Agents, the agent on a server, and how it compares with the fixed flow |
+| `docs/agent_notes.md` | The agent built with LangChain: what its requests hold, how they were made cheaper, what was left out, a version on Deep Agents, the agent on a server, how it compares with the fixed flow, and how LangSmith watches its new traces |
 | `docs/results.md` | Generated summary of all recorded experiments |
 | `experiments/` | One folder per experiment: configuration, results, code and data versions. `experiments/samples/` holds fixed samples of papers |
 | `docs/weekly/` | Weekly log: what was done, what was found, what is next |
