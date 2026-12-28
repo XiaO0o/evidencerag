@@ -2,7 +2,7 @@
 
 The agent built with LangChain (`src/evidencerag/agent/`): what its requests hold, how they were made cheaper, and what was left out. After that, a second version on Deep Agents, the agent on a server, what its traces show, and how its answers score. How to run them is in [usage.md](usage.md#agent).
 
-The agent has not been compared with the fixed flow yet. It has been scored only on 53 questions that it may be improved with ([Scores](#scores-2026-12-27)). The numbers here are from single runs on papers of the train split, measured by hand and not recorded as experiments. They cannot be compared with those in the README.
+The agent was compared with the fixed flow on 100 questions, both with Claude Haiku 5.5. Its answers are not clearly better or worse, and it cites the paragraphs that the annotators marked a little more often ([result](#result-on-the-100-questions)). This comparison is recorded as an experiment. The other numbers here are from single runs, measured by hand and not recorded. All of them are from papers of the train split, and cannot be compared with those in the README.
 
 ## What a request holds (2026-12-26)
 
@@ -384,3 +384,48 @@ On the practice questions, the three hardly differ in what they find. On the 100
 Two things are not perfect. Five of the 100 questions were asked once before, to measure the cache. And the search and the prompt of the fixed flow were chosen on train, which holds these questions too, while the agent was improved with others. That may favour the fixed flow a little.
 
 Whatever comes out, the app and the README keep the fixed flow.
+
+### Result on the 100 questions
+
+The predictions were committed first, in `5b8632b`. Then every question was asked once, on 2026-12-27. The agent's 100 answers cost $0.064. The fixed flow needed 176 new answers, for $0.032 in two batches. Nothing went to LangSmith. The record is in [`results.json`](../experiments/2026-12-27_agent-haiku-open-papers/results.json) of the agent's experiment. QASPER's official evaluator gives the same scores (for the agent, checked by hand).
+
+| | Answer-F1 | Evidence-F1 | Marked paragraph found | Declined | Cost of a question |
+| --- | --- | --- | --- | --- | --- |
+| Agent, Haiku | 45.5% | 49.9% | 73 of 81 | 13 | $0.00064 |
+| Fixed flow, Haiku | 43.9% | 41.6% | 68 of 81 | 19 | $0.00036 |
+| Fixed flow with the agent's search, Haiku | 43.8% | 44.5% | 60 of 81 | 25 | $0.00038 |
+| Fixed flow, Opus | 53.0% | 51.1% | 68 of 81 | 12 | $0.01505 |
+
+The costs are without the discount for batches. The mean differences in points, with their 95% intervals:
+
+| The agent against | Answer-F1 | Evidence-F1 |
+| --- | --- | --- |
+| Fixed flow, Haiku | +1.6 (-3.8 to +7.0), not clear | +8.3 (+0.8 to +16.1), better |
+| Fixed flow with the agent's search, Haiku | +1.7 (-6.6 to +9.4), not clear | +5.4 (-3.2 to +13.5), not clear |
+| Fixed flow, Opus | -7.5 (-12.1 to -3.0), worse | -1.2 (-7.8 to +5.7), not clear |
+
+So with the same model, the agent cites better than the fixed flow, and its answers are not clearly better or worse. Against Opus, its answers are worse.
+
+The 8.3 points are only just clear. There are six intervals here, and one of them can lie beside zero by chance. Without the five questions that had been asked before, this one goes from -1.0 to +15.7.
+
+The numbers in this list were counted by hand from the recorded answers, after the result was known:
+
+- **Searching again makes up for the weaker search.** BM25 with the question alone found a marked paragraph for 60 of the 81 questions. The agent has the same BM25, and found one for 73. It found one for 16 questions where BM25 alone had none, and missed 3 that BM25 alone had. That is 16 points more, with an interval from +6 to +27. It did not see more text for that: 9.6 paragraphs a question on average, against ten. Against the reranker it is 11 questions more and 6 fewer, which is not clear.
+- **It cites better from what it has.** For 62 questions, both the agent and the fixed flow with the reranker had a marked paragraph. There the agent has 60.2% Evidence-F1 and the fixed flow 48.2%. Most of the 8.3 points come from these questions. The agent cites 2.0 paragraphs for an answer, the fixed flow 1.5.
+- **Its answers are longer.** Half of them have 17 words or more. In the fixed flow with the reranker it is 10. Answer-F1 compares words, so longer answers can lose points. Where both gave an answer, the agent has 47.3% and the fixed flow 49.4%.
+- **It answered four questions without searching.** Its instructions say to search first, even if the abstract seems to answer the question. Three of the four answers cite nothing, and one is empty. In the three runs on the practice questions, every answer cited something. The code could force the first search.
+
+Most of the predictions were right: both scores of the agent, its differences in Answer-F1 to both fixed flows with Haiku, that its answers are worse than those of Opus, the 13 declined questions, the 2.75 requests a question, and the cost. These were wrong:
+
+- The agent's Evidence-F1 was expected between 10 points lower and 2 higher than that of the fixed flow. It is 8.3 higher, and the interval does not include zero, which was expected of all four.
+- The agent was expected to find a marked paragraph for 60 to 70 questions. It found one for 73.
+- The fixed flow was expected to lose 1 to 9 points of Evidence-F1 with BM25 in place of the reranker. It has 2.9 more, which is not clear (-5.7 to +11.8).
+- In the fixed flow, Haiku was expected to be at most 9 points below Opus in Evidence-F1. It is 9.5 below.
+
+The plan names two differences between the agent and the fixed flow. There is a third one. The rules for answering are the same, word for word, but the agent's format of the reply also describes each field, and asks for a short phrase there once more.
+
+What follows from this:
+
+- The app and the README keep the fixed flow, as decided before.
+- The agent needs no embedding model and no reranker. Where these are too heavy, it is an alternative with the same model, for 1.75 times the price.
+- Whether an agent with Opus is better than the fixed flow of the README is not known. It would take new questions. These 100 are used now, so a change to the agent cannot be tested on them again.

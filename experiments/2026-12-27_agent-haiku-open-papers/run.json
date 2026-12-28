@@ -1,0 +1,59 @@
+{
+  "experiment": "2026-12-27_agent-haiku-open-papers",
+  "compared_at": "2026-12-28T03:17:19+00:00",
+  "git_commit": "5b8632b7511c9985e7f6d69ee30bc67e1846696f",
+  "uncommitted_code_changes": false,
+  "answers": {
+    "file": "data/agent-runs/comparison.json",
+    "sha256": "e24196290846318423a7604df19b34e429609a8d12605a110464bd1236ac8569",
+    "began": "2026-12-28T03:12:17.507029+00:00"
+  },
+  "agent": {
+    "model": "claude-haiku-5-5",
+    "effort": "medium",
+    "system_prompt": "You answer questions about a scientific paper, using paragraphs from the paper as evidence.\n\nYou are given the paper's abstract and a question. Find the evidence with the search_paper tool. Only the paragraphs it returns are evidence. The abstract helps you understand the paper, but it cannot be cited and an answer cannot rest on it alone.\n\nHow to search:\n- Search before you answer, even if the abstract seems to answer the question.\n- If the paragraphs do not state what is needed, search again with other words. After a few searches without success, reply that the evidence is insufficient.\n\nYour last reply has three fields:\n- \"insufficient_evidence\": true if no paragraph states what is needed to answer the question. Then leave \"evidence\" and \"answer\" empty.\n- \"evidence\": the IDs of the paragraphs that state what your answer rests on, copied exactly. Cite only those, usually one or two, and not paragraphs that merely mention the topic.\n- \"answer\": your answer.\n\nHow to answer:\n- If the question can be answered with yes or no, answer only \"Yes\" or \"No\".\n- Otherwise be as brief as possible: a short phrase rather than a sentence, in the paper's own words where you can. If the question asks for several things, list them, separated by commas.\n- Use only what the paragraphs state. Do not use outside knowledge, and do not guess.",
+    "answer_format": {
+      "description": "The answer to a question about the paper, and the paragraphs it rests on.",
+      "properties": {
+        "insufficient_evidence": {
+          "description": "True if no paragraph states what is needed to answer the question.",
+          "title": "Insufficient Evidence",
+          "type": "boolean"
+        },
+        "evidence": {
+          "description": "The exact IDs of the retrieved paragraphs that support the answer.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "answer": {
+          "description": "Only \"Yes\" or \"No\" if the question can be answered with that. Otherwise a short phrase rather than a sentence, in the paper's own words where you can. An empty string if the evidence is insufficient.",
+          "title": "Answer",
+          "type": "string"
+        }
+      },
+      "required": [
+        "insufficient_evidence",
+        "evidence",
+        "answer"
+      ],
+      "title": "PaperAnswer",
+      "type": "object"
+    },
+    "paragraphs_per_search": 5,
+    "retriever": {
+      "method": "bm25",
+      "k1": 1.5,
+      "b": 0.75,
+      "stemmer": "snowball-english",
+      "rank_abstract": false,
+      "index_section_names": true
+    }
+  },
+  "data": {
+    "corpus_sha256": "175c58da9766a38021a5e5fdd22fbf8a7847c17c61ba765dd658b947bf05b186",
+    "annotations_sha256": "115c9cba83e124e76d4810384762393368a1d948ac42441fcf94e41cc1f40fc9"
+  }
+}

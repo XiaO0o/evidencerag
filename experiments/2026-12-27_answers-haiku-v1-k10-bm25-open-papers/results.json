@@ -1,0 +1,164 @@
+{
+  "experiment": "2026-12-27_answers-haiku-v1-k10-bm25-open-papers",
+  "split": "train",
+  "questions": {
+    "total": 100,
+    "answerable": 90,
+    "unanswerable": 10,
+    "disputed": 0
+  },
+  "papers": 31,
+  "metrics": {
+    "answer_f1": {
+      "value": 0.4381448394744593,
+      "ci95": [
+        0.3502599583033453,
+        0.5395236404263573
+      ]
+    },
+    "evidence_f1": {
+      "value": 0.4446666666666667,
+      "ci95": [
+        0.35087589022060095,
+        0.532436839012926
+      ]
+    }
+  },
+  "answer_f1_by_type": {
+    "extractive": {
+      "questions": 51,
+      "value": 0.4325849021967501
+    },
+    "abstractive": {
+      "questions": 23,
+      "value": 0.2935936493657249
+    },
+    "boolean": {
+      "questions": 16,
+      "value": 0.5
+    },
+    "none": {
+      "questions": 10,
+      "value": 0.7
+    }
+  },
+  "refusals": {
+    "all_questions": 0.25,
+    "unanswerable": {
+      "questions": 10,
+      "refused": {
+        "value": 0.7,
+        "ci95": [
+          0.3333333333333333,
+          1.0
+        ]
+      }
+    },
+    "answerable": {
+      "questions": 90,
+      "refused": {
+        "value": 0.2,
+        "ci95": [
+          0.12086919104991395,
+          0.28916455294863663
+        ]
+      },
+      "by_context": {
+        "evidence_in_context": {
+          "questions": 60,
+          "refused": 0.11666666666666667
+        },
+        "evidence_not_in_context": {
+          "questions": 21,
+          "refused": 0.2857142857142857
+        },
+        "no_text_evidence": {
+          "questions": 9,
+          "refused": 0.5555555555555556
+        }
+      }
+    },
+    "disputed": {
+      "questions": 0
+    }
+  },
+  "answered": {
+    "share": 0.75,
+    "mean_answer_words": 11.906666666666666,
+    "mean_cited_paragraphs": 1.44
+  },
+  "generation": {
+    "responses": 100,
+    "outcomes": {
+      "answered": 75,
+      "answered_uncited": 0,
+      "declined": 25,
+      "max_tokens": 0,
+      "safety_refusal": 0,
+      "context_window": 0,
+      "other_stop": 0,
+      "invalid_reply": 0,
+      "invalid_label": 0,
+      "empty_answer": 0
+    },
+    "failures": {
+      "count": 0,
+      "share": 0.0
+    },
+    "tokens": {
+      "input_tokens": 326026,
+      "output_tokens": 10211,
+      "thinking_tokens": 4537,
+      "per_question": {
+        "input_tokens": 3260.26,
+        "output_tokens": 102.11,
+        "thinking_tokens": 45.37
+      }
+    },
+    "via": {
+      "batch": 100,
+      "direct": 0
+    },
+    "cost_usd": 0.01885405,
+    "prices": {
+      "checked": "2026-12-06",
+      "per_million_tokens": {
+        "claude-haiku-5-5": {
+          "input": 0.1,
+          "output": 0.5
+        }
+      },
+      "batch_discount": 0.5
+    }
+  },
+  "comparison": {
+    "with": "2026-12-27_answers-haiku-v1-k10-open-papers",
+    "metrics": {
+      "answer_f1": {
+        "difference": -0.0006820711681401583,
+        "ci95": [
+          -0.06235530739148355,
+          0.06366433666277567
+        ]
+      },
+      "evidence_f1": {
+        "difference": 0.028666666666666667,
+        "ci95": [
+          -0.057164606227106216,
+          0.11835468841001742
+        ]
+      }
+    },
+    "answer_f1_changes": {
+      "higher": 33,
+      "lower": 21,
+      "same": 46
+    },
+    "refusal_changes": {
+      "refused_in_both": 15,
+      "refused_only_here": 10,
+      "refused_only_in_baseline": 4,
+      "answered_in_both": 71
+    }
+  }
+}

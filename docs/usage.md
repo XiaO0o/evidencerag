@@ -269,7 +269,7 @@ It needs the same account and key as a trace. First put the questions into LangS
 python scripts/upload_dataset.py
 ```
 
-The dataset is called `qasper-open-papers`. It has the 153 QASPER questions about the 45 open papers, in two parts. `practice` has the 53 questions from above, and the agent may be improved with them. `comparison` has the other 100. The agent will be compared with the fixed flow on those, so nothing is tried out on them before.
+The dataset is called `qasper-open-papers`. It has the 153 QASPER questions about the 45 open papers, in two parts. `practice` has the 53 questions from above, and the agent may be improved with them. `comparison` has the other 100. They are for the comparison with the fixed flow ([below](#against-the-fixed-flow)), so no change to the agent is tried out on them.
 
 Then score the answers that `trace_questions.py` got to the 53 questions:
 
@@ -320,6 +320,8 @@ python scripts/compare_agent.py experiments/2026-12-27_agent-haiku-open-papers
 ```
 
 It prints the scores of the agent and of each run of the fixed flow, and the mean difference on the same questions with its 95% interval. If the interval lies above zero, the agent is better. If it lies below, it is worse. If zero is in it, the result is not clear. With `--verify`, a recorded comparison is computed again and nothing is written.
+
+What came out: [agent_notes.md](agent_notes.md#result-on-the-100-questions).
 
 ### On a server
 
