@@ -17,6 +17,7 @@ from langchain.messages import AIMessage, ToolCall
 from langchain_anthropic import ChatAnthropic
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.tracers.langchain import wait_for_all_tracers
+from langsmith import tracing_context
 from langsmith.utils import get_env_var
 
 from evidencerag.agent import open_papers, run, tracing
@@ -232,6 +233,27 @@ def test_the_other_papers_can_still_be_asked_about(langsmith, talk):
     requests, ask = talk(reply(FIFTEEN))
     ask(paper_id="b")
     assert (len(requests), langsmith.text()) == (1, "")
+
+
+def test_an_uploaded_experiment_can_only_ask_about_open_papers(langsmith, talk):
+    requests, ask = talk(reply(FIFTEEN))
+    # LangSmith's library turns tracing on for each question of such an experiment.
+    with (
+        tracing_context(enabled=True),
+        pytest.raises(tracing.NotOpen, match="'b' cannot be traced"),
+    ):
+        ask(paper_id="b", trace_to=tracing.EXPERIMENT)
+    assert (requests, langsmith.text()) == ([], "")
+
+
+def test_without_an_experiment_there_is_no_trace_to_add_to(
+    langsmith, talk, monkeypatch
+):
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    get_env_var.cache_clear()
+    _, ask = talk(reply(search="fifteen"), reply(FIFTEEN))
+    assert ask(trace_to=tracing.EXPERIMENT).outcome == "answered"
+    assert langsmith.text() == ""
 
 
 @pytest.mark.parametrize("environment", ["local", "production"])

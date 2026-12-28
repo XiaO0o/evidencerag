@@ -181,7 +181,7 @@ The image's size, the times to build and start it and the memory used, measured 
 
 ## Agent
 
-The API searches a paper once and then answers. The agent, built with LangChain, searches as often as it needs. Claude Haiku 5.5 writes the queries, reads what BM25 finds, searches again if that is not enough, and answers with citations. The agent is not part of the API or the web page. It has not been evaluated yet, and none of the figures in the README or in [findings.md](findings.md) come from it.
+The API searches a paper once and then answers. The agent, built with LangChain, searches as often as it needs. Claude Haiku 5.5 writes the queries, reads what BM25 finds, searches again if that is not enough, and answers with citations. The agent is not part of the API or the web page. So far it has been scored only on 53 questions that it may be improved with ([below](#scores-in-langsmith)), and none of the figures in the README or in [findings.md](findings.md) come from it.
 
 It needs the `agent` extra and the corpus from [Data](#data), but no database. Without the extra its tests are skipped; CI runs them in a job of their own:
 
@@ -258,6 +258,110 @@ python scripts/trace_questions.py
 ```
 
 The script asks you once, before the first question, and stops when $0.15 is spent. In December 2026, all the questions together cost $0.036 and took about three minutes (measured by hand). After an interruption, run the script again. Questions that were already asked are not paid for twice. At the end, it compares what each conversation cost with LangSmith's own count.
+
+### Scores in LangSmith
+
+A trace shows what the agent did, and not whether its answer is right. For that, the answer is compared with those of QASPER's annotators, and scored as in [answer_notes.md](answer_notes.md). LangSmith has three words for this. A [dataset](https://docs.langchain.com/langsmith/evaluation-concepts) is a list of questions with their right answers. An evaluator is a function that scores an answer. An experiment answers and scores every question once.
+
+It needs the same account and key as a trace. First put the questions into LangSmith:
+
+```bash
+python scripts/upload_dataset.py
+```
+
+The dataset is called `qasper-open-papers`. It has the 153 QASPER questions about the 45 open papers, in two parts. `practice` has the 53 questions from above, and the agent may be improved with them. `comparison` has the other 100. They are for the comparison with the fixed flow ([below](#against-the-fixed-flow)), so no change to the agent is tried out on them.
+
+Then score the answers that `trace_questions.py` got to the 53 questions:
+
+```bash
+python scripts/evaluate_agent.py
+```
+
+It prints the mean scores, for all questions and for each kind of question. The agent is not asked again. The scores are computed on this computer, and nothing is sent.
+
+To see whether a change to the agent helps, ask it the same questions again:
+
+```bash
+python scripts/evaluate_agent.py --ask short-phrase
+```
+
+`short-phrase` is a name you choose for this version of the agent. The script says what the questions will cost, about $0.04, and asks you once. It stops when $0.06 is spent. The answers are kept under `data/agent-runs/`, which Git ignores. After an interruption, run the script again: questions that have an answer are not paid for twice. After another change to the prompt, take another name. If you forget, the script stops, so the answers of two versions are never mixed.
+
+With `--upload`, LangSmith also keeps the experiment. There you can sort the answers by their scores and read them next to the right ones, and later put two versions of the agent side by side.
+
+- **What goes to LangSmith.** With the dataset: the questions, the annotators' answers, and the IDs of the paragraphs they marked. Where they marked something that is not exactly a paragraph, such as the name of a section, its text goes there. With an experiment: the agent's answers and the paragraphs they cite, the scores, the cost of each answer, the name of the model, and the last Git commit with its branch and the address of the repository. With `--ask`, also what the agent did for each question, as in a trace.
+- **What does not.** LangSmith's library would also send the name and the email address of the commit's author. The code takes them out.
+- **What it costs.** The dataset is free, and LangSmith keeps it until you delete it. The traces of an experiment are kept for at least 180 days, whatever your workspace is set to, and in December 2026 LangSmith took $0.0025 for each. That is $0.13 for the 53 questions. The script says so and asks you before it uploads.
+
+What the scores show: [agent_notes.md](agent_notes.md#scores-2026-12-27).
+
+### Against the fixed flow
+
+The agent is compared with the fixed flow on the 100 questions of `comparison`, each asked once. What is compared, and what was expected before, is in the `config.json` of [`experiments/2026-12-27_agent-haiku-open-papers/`](../experiments/2026-12-27_agent-haiku-open-papers/). First ask the agent, for about $0.07:
+
+```bash
+python scripts/evaluate_agent.py --ask comparison --split comparison --budget 0.12
+```
+
+The fixed flow answers the same questions with the same model, once with the reranker's paragraphs and once with those of the agent's search. Both are answer experiments like the others ([Evaluation](#evaluation)), and cost about $0.03 together:
+
+```bash
+python scripts/build_contexts.py experiments/2026-11-17_bm25-combined
+python scripts/generate_answers.py experiments/2026-12-27_answers-haiku-v1-k10-open-papers --yes
+python scripts/evaluate_answers.py experiments/2026-12-27_answers-haiku-v1-k10-open-papers
+python scripts/generate_answers.py experiments/2026-12-27_answers-haiku-v1-k10-bm25-open-papers --yes
+python scripts/evaluate_answers.py experiments/2026-12-27_answers-haiku-v1-k10-bm25-open-papers
+```
+
+Then compare them. This is free, sends nothing, and needs no LangChain:
+
+```bash
+python scripts/compare_agent.py experiments/2026-12-27_agent-haiku-open-papers
+```
+
+It prints the scores of the agent and of each run of the fixed flow, and the mean difference on the same questions with its 95% interval. If the interval lies above zero, the agent is better. If it lies below, it is worse. If zero is in it, the result is not clear. With `--verify`, a recorded comparison is computed again and nothing is written.
+
+What came out: [agent_notes.md](agent_notes.md#result-on-the-100-questions).
+
+### A model as judge
+
+Answer-F1 counts words, so the right answer in other words gets a low score. A model can judge instead whether an answer says the same as an annotator's:
+
+```bash
+python scripts/judge_answers.py first short-phrase
+```
+
+`short-phrase` says which answers to judge: here those that `evaluate_agent.py --ask short-phrase` got. It can also be a recorded experiment, such as `2026-12-27_agent-haiku-open-papers`, or several names. `first` is a name you choose for this version of the judge. The script says what the judgments will cost, about $0.01 for the 53 questions, and asks you once. It stops when $0.02 is spent.
+
+It prints how many of the answers are correct. The judgments are kept under `data/judgments/`, which Git ignores, each with its reason. The same answer is never paid for twice.
+
+A judge can be wrong too. So a person labels some of the answers first, and then the two are compared. This is done in LangSmith, with the account and the key of a trace:
+
+```bash
+python scripts/label_answers.py short-phrase
+```
+
+The script draws 20 of the answers that take a judge. It puts them into an [annotation queue](https://docs.langchain.com/langsmith/annotation-queues), a list to go through with a form to fill in for each. In LangSmith, open **Annotation Queues** and choose `short-phrase, to label`. For each answer, say whether it is correct. The queue shows the rule, which is the one that the judge is given. When all 20 are done, save the labels and compare:
+
+```bash
+python scripts/label_answers.py short-phrase --save experiments/2026-12-27_judge/labels.json
+python scripts/judge_answers.py first short-phrase --labels experiments/2026-12-27_judge/labels.json
+```
+
+The second command prints how often the judge says the same as the labels, and the answers on which they differ, each with the judge's reason. It writes the result to `first.json`, next to the labels. These two files have IDs, labels and numbers, but no text of a paper.
+
+The judge can also compare the agent with the fixed flow once more, on the answers that `compare_agent.py` has compared by their scores:
+
+```bash
+python scripts/judge_answers.py first --experiment experiments/2026-12-27_agent-haiku-open-papers --budget 0.05
+```
+
+It judges the answers of all four flows to the same 100 questions, for about $0.03. The budget is for all judgments with the name `first`, so it has to be larger here. The script prints how many answers of each flow are correct, and how the agent does against each of the others. It writes this to `judged.json` in the folder of the experiment, again without any text of a paper.
+
+- **What goes to LangSmith.** Of each of the 20 answers: the question, the annotators' answers and the answer itself, as a short trace. It goes to the **Local** environment, with the same details of the program as other traces, and is kept as long as they are. All papers have to be among the 45 under CC BY or CC0. The judge and its judgments stay on this computer.
+- **What it costs.** A queue costs nothing.
+
+What came out, and what is not perfect about it: [agent_notes.md](agent_notes.md#a-model-as-judge-planned-2026-12-27).
 
 ### On a server
 

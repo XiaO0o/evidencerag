@@ -1,8 +1,8 @@
 # Agent notes
 
-The agent built with LangChain (`src/evidencerag/agent/`): what its requests hold, how they were made cheaper, and what was left out. After that, a second version on Deep Agents, the agent on a server, and what its traces show. How to run them is in [usage.md](usage.md#agent).
+The agent built with LangChain (`src/evidencerag/agent/`): what its requests hold, how they were made cheaper, and what was left out. After that, a second version on Deep Agents, the agent on a server, what its traces show, and how its answers score. How to run them is in [usage.md](usage.md#agent).
 
-The agents have not been evaluated. The numbers here are from single runs on papers of the train split, measured by hand and not recorded as experiments. They cannot be compared with those in the README.
+The agent was compared with the fixed flow on 100 questions, both with Claude Haiku 5.5. Its answers are not clearly better or worse, and it cites the paragraphs that the annotators marked a little more often ([result](#result-on-the-100-questions)). This comparison is recorded as an experiment. The other numbers here are from single runs, measured by hand and not recorded. All of them are from papers of the train split, and cannot be compared with those in the README.
 
 ## What a request holds (2026-12-26)
 
@@ -227,7 +227,7 @@ To have more than a few traces, the agent was asked the 53 QASPER questions abou
 
 More requests mean more searches, and what the searches find is the largest part of the bill. About half of the money went into sending those paragraphs to Claude for the first time. Claude's replies were 29 percent.
 
-All 53 traces have the status "success". This says only that nothing failed. In 10 cases the agent and QASPER's annotators do not agree on whether the paper has an answer: the agent answered 7 questions for which they had found none, and declined 3 for which they had found one. The answers themselves have not been compared yet.
+All 53 traces have the status "success". This says only that nothing failed. In 10 cases the agent and QASPER's annotators do not agree on whether the paper has an answer: the agent answered 7 questions for which they had found none, and declined 3 for which they had found one. How close the answers come to the annotators' is [below](#scores-2026-12-27).
 
 ### The same cost, counted twice
 
@@ -259,3 +259,269 @@ Its list of conversations is about a minute behind. A trace could be read within
 | About 30 percent of the questions about architecture were declined | 1 of the 12 in that subgroup |
 
 So the groups are useful for finding questions to read, and the text about them needs checking. Insights ran once, took a minute, and did not go on to new conversations. All 53 traces are still kept for 14 days only.
+
+## Scores (2026-12-27)
+
+The 53 answers were compared with those of QASPER's annotators, by the same code that scores the answers of the fixed flow ([how to](usage.md#scores-in-langsmith)). Answer-F1 compares the words of two answers, and Evidence-F1 the paragraphs they rest on:
+
+| The annotators' answer | Questions | Answer-F1 | Evidence-F1 | Words |
+| --- | --- | --- | --- | --- |
+| All questions | 53 | 31.3% | 46.5% | 29.0 |
+| Copied from the paper | 32 | 36.0% | 52.6% | 30.9 |
+| In their own words | 7 | 23.3% | 47.6% | 23.4 |
+| Yes or no | 3 | 0.0% | 33.3% | 28.3 |
+| The paper does not say | 10 | 30.0% | 30.0% | 25.3 |
+
+"Words" is the mean length of the agent's answers, and a declined question counts as 0. One question had two annotators with answers of different kinds. It is only in the first row.
+
+The numbers are there to find out what to improve. They cannot be compared with those in the README. The 14 papers were first picked for the demo, and the fixed flow had answered at least one question about each of them well. The comparison will be on the 100 questions about the other papers. Five of those were asked once before, to measure the cache.
+
+### The answers are too long
+
+An answer of the agent has 35 words (median). One of the annotators has 7, and one of the fixed flow with Claude Opus has 12, on the same questions. The agent and the fixed flow have the same two rules: answer with a short phrase, and only with "Yes" or "No" where that is enough. The agent does not keep to them.
+
+This costs points, because every word that the annotators did not use lowers Answer-F1. In the 40 answers to questions that the paper does answer, 29 percent of the words are also the annotators'. The other way round it is 58 percent. So the agent often finds the right thing, and then says too much.
+
+Cutting the answers in code would not help much. With only the first sentence of each, Answer-F1 is 32.7 percent. With the best run of words from each, it would be 49.7 percent. Which words those are is only known from the annotators' answers, so the model has to choose better words itself.
+
+### It answers where it should decline
+
+The agent declined 3 of the 10 questions whose answer is not in the paper, and 3 of the 43 others. Four of the seven answers it gave to those 10 begin by saying that the paper does not report or state it. Code that compares words does not notice this. It takes a person or a model that reads the answer.
+
+On the three yes-or-no questions it was wrong each time: it gave the opposite answer twice, and declined once.
+
+### A space can cost a paragraph
+
+The agent cites paragraphs by their IDs, and QASPER gives its evidence as text. Of the 207 paragraphs that the annotators marked, 8 have one space more or less at the beginning or the end than the paper has. QASPER's own script compares the texts exactly, so it counts these as missed even if an answer cites them. The dataset keeps the text of these 8 in place of the ID, and then they are missed here too. With that, the scores are the same as from the texts, for these 53 answers and for 153 stored ones of the fixed flow.
+
+### What an experiment takes along
+
+LangSmith's library adds the last Git commit to an experiment, with the name and the email address of its author, and has no setting against that. The code takes both out before it uploads.
+
+A trace is kept for 14 days or for longer, and longer costs more. An experiment's traces are always kept longer. Setting 14 days did not work, in two trials with one made-up question. LangSmith's docs say that they are kept for 180 days. For the two trials its API said 400.
+
+An experiment can also be run without uploading it. LangSmith's library then sends nothing itself. But if LangChain runs inside it, as the agent does, LangChain still sends every step to LangSmith, with the text of the paper. This was seen with langsmith 0.18.3 and langchain-core 1.9.7, against a stand-in for LangSmith on this computer. So in such an experiment the agent's tracing is turned off.
+
+## Shorter answers (2026-12-27)
+
+The agent is told to answer with a short phrase, and does not do it. This is worked on with the 53 practice questions only. The plan was written before the first round:
+
+1. There are at most three rounds. Each makes one change and asks the 53 questions again, for about $0.04.
+   - Round 1: the description of the field `answer` in the format of the reply. It says "A brief answer", which is less than the rule in the instructions says. The fixed flow's format has no descriptions. The new one repeats the rule.
+   - Round 2: the description of `insufficient_evidence`. An answer that only says that the paper does not state something is to become a refusal.
+   - Round 3, if the answers are still long: the rules are given once more after the search results. By then the instructions are far away. In the fixed flow, the question comes last.
+2. A change stays if the mean of Answer-F1 and Evidence-F1 rises. If not, it is taken back before the next round.
+3. The rules for answering stay those of the fixed flow. They are only repeated in other places, so that the two flows can still be compared.
+
+Expected of round 1: the mean length falls from 29 words to between 10 and 20. Answer-F1 rises by 3 to 12 points. Evidence-F1 changes by less than 5 points, because nothing about citing is changed.
+
+With 53 questions, a change of several points can be chance. The 100 other questions will show whether the agent does better than the fixed flow.
+
+### Round 1, and no more
+
+The new description of `answer` asks for only "Yes" or "No" if the question can be answered with that, for a short phrase rather than a sentence otherwise, and for an empty string if the evidence is insufficient. The 53 questions were asked again, for $0.038:
+
+| | Before | After | Difference | 95% interval |
+| --- | --- | --- | --- | --- |
+| Answer-F1 | 31.3% | 48.3% | +17.0 | +9.1 to +24.8 |
+| Evidence-F1 | 46.5% | 56.1% | +9.5 | +0.1 to +18.4 |
+| Words | 29.0 | 15.5 | -13.5 | -17.2 to -9.7 |
+| Declined, of the 10 questions that the paper does not answer | 3 | 5 | | |
+| Declined, of the 43 others | 3 | 2 | | |
+
+The differences are taken before rounding. The intervals come from drawing the 14 papers again and again, as for the fixed flow.
+
+The change stays, by the rule above. The answers are as short as expected. Both scores rose by more than expected: Answer-F1 by 17 points and not by 3 to 12, Evidence-F1 by 9.5 and not by less than 5. The answers to 27 questions got a better Answer-F1, and those to 9 a worse one.
+
+The rise of Evidence-F1 is less certain. Its interval almost reaches zero. Nothing about citing was changed, and still the agent often cited other paragraphs than before: of the 45 questions that it answered both times, it cited exactly the same ones for 15, and at least one of them for all 45. How far two runs of the same version are apart is below.
+
+Rounds 2 and 3 were left out, because what they were for is gone:
+
+- Round 2 was for answers that only say that the paper does not state something. Four of the answers to the 10 questions that the paper does not answer began like this. Now none does. The agent still answers 5 of the 10, but with something it found in the paper. To make it decline there would take a new rule, and not an old one in another place.
+- Round 3 was for answers that are still long. They now have 14 words (median). Those of the fixed flow with Claude Opus have 12.
+
+### The same version, twice
+
+The 53 questions were asked once more, with nothing changed, for another $0.038. This run was also uploaded, for $0.13, so that each step of the agent can be read in LangSmith.
+
+| | Old version | New version | New version, second time |
+| --- | --- | --- | --- |
+| Answer-F1 | 31.3% | 48.3% | 41.0% |
+| Evidence-F1 | 46.5% | 56.1% | 52.4% |
+| Words | 29.0 | 15.5 | 17.2 |
+| Declined, of the 10 questions that the paper does not answer | 3 | 5 | 5 |
+| Declined, of the 43 others | 3 | 2 | 3 |
+
+The two runs of the new version are 7.3 points apart in Answer-F1, and 3.7 in Evidence-F1. The Answer-F1 of 29 questions changed. Two of the three yes-or-no questions were right the first time and not the second: one got the opposite answer, and one was declined. These two alone are 3.8 of the 7.3 points.
+
+So part of the 17 points of round 1 was luck. The second run is better than the old version by 9.7 points in Answer-F1 (95% interval +4.3 to +15.4), and by 5.9 in Evidence-F1 (-1.3 to +13.4). The change stays, because both runs pass the rule. How much it brings is less certain than one run made it look, and the old version was asked only once, too.
+
+The fixed flow varies less. Claude Opus answered the 291 questions of a sample twice, and the two runs were 0.2 points apart in both scores ([results](results.md#paired-comparisons-of-answers)). Whether this comes from the model or from the flow is not known.
+
+For the 100 questions, a 95% interval of about 7 points to each side is to be expected if every question is asked once. If the agent were asked three times, it would be about 6. Most of the spread comes from the questions, and not from the runs. So each question is asked once, as planned.
+
+## The agent against the fixed flow (planned 2026-12-27)
+
+The 100 questions about the 31 other open papers were kept for this. The agent is asked each of them once, with the prompt as it is after round 1. The fixed flow gets the same questions with the same model, Claude Haiku 5.5:
+
+| | Search | How often |
+| --- | --- | --- |
+| Agent | BM25, five paragraphs each time | As often as the model wants, in its own words |
+| Fixed flow | The reranker, ten paragraphs | Once, with the question |
+| Fixed flow with the agent's search | BM25, ten paragraphs | Once, with the question |
+
+The agent differs from the fixed flow in two ways: its search is weaker, and it can search again. The third row has the agent's search, and is like the fixed flow in everything else. So it shows which of the two makes a difference. The stored answers of Claude Opus to the same questions are put next to these, for free.
+
+The flows are compared question by question. Each question gives the difference of two scores, and the mean of these differences gets a 95% interval by drawing whole papers. If the interval lies above zero, the agent is better, and if it lies below, it is worse. If zero is in it, the result is not clear.
+
+This was counted before any of the 100 questions was asked:
+
+- For 81 of them, an annotator marked at least one paragraph. The reranker's ten paragraphs hold a marked one for 68 of the 81, and those of BM25 for 60.
+- In the second run on the 53 practice questions, the agent's searches found a marked paragraph for 37 of 42. The reranker's ten paragraphs hold one for 37 too, and those of BM25 for 36. The agent searched 3.1 times a question, sometimes twice in one request, made 2.9 requests, and found 10 different paragraphs (counted by hand in the traces).
+
+On the practice questions, the three hardly differ in what they find. On the 100, the reranker finds more than BM25, and the comparison will show whether the agent makes up for that by searching again. It is expected to be about as good as the fixed flow with the same model: Answer-F1 between 37% and 49%, Evidence-F1 between 38% and 51%, and no clear difference in either setting. The full predictions are in the `config.json` of the three experiments: [the agent](../experiments/2026-12-27_agent-haiku-open-papers/config.json), [the fixed flow](../experiments/2026-12-27_answers-haiku-v1-k10-open-papers/config.json), and [the fixed flow with the agent's search](../experiments/2026-12-27_answers-haiku-v1-k10-bm25-open-papers/config.json).
+
+Two things are not perfect. Five of the 100 questions were asked once before, to measure the cache. And the search and the prompt of the fixed flow were chosen on train, which holds these questions too, while the agent was improved with others. That may favour the fixed flow a little.
+
+Whatever comes out, the app and the README keep the fixed flow.
+
+### Result on the 100 questions
+
+The predictions were committed first, in `5b8632b`. Then every question was asked once, on 2026-12-27. The agent's 100 answers cost $0.064. The fixed flow needed 176 new answers, for $0.032 in two batches. Nothing went to LangSmith. The record is in [`results.json`](../experiments/2026-12-27_agent-haiku-open-papers/results.json) of the agent's experiment. QASPER's official evaluator gives the same scores (for the agent, checked by hand).
+
+| | Answer-F1 | Evidence-F1 | Marked paragraph found | Declined | Cost of a question |
+| --- | --- | --- | --- | --- | --- |
+| Agent, Haiku | 45.5% | 49.9% | 73 of 81 | 13 | $0.00064 |
+| Fixed flow, Haiku | 43.9% | 41.6% | 68 of 81 | 19 | $0.00036 |
+| Fixed flow with the agent's search, Haiku | 43.8% | 44.5% | 60 of 81 | 25 | $0.00038 |
+| Fixed flow, Opus | 53.0% | 51.1% | 68 of 81 | 12 | $0.01505 |
+
+The costs are without the discount for batches. The mean differences in points, with their 95% intervals:
+
+| The agent against | Answer-F1 | Evidence-F1 |
+| --- | --- | --- |
+| Fixed flow, Haiku | +1.6 (-3.8 to +7.0), not clear | +8.3 (+0.8 to +16.1), better |
+| Fixed flow with the agent's search, Haiku | +1.7 (-6.6 to +9.4), not clear | +5.4 (-3.2 to +13.5), not clear |
+| Fixed flow, Opus | -7.5 (-12.1 to -3.0), worse | -1.2 (-7.8 to +5.7), not clear |
+
+So with the same model, the agent cites better than the fixed flow, and its answers are not clearly better or worse. Against Opus, its answers are worse.
+
+The 8.3 points are only just clear. There are six intervals here, and one of them can lie beside zero by chance. Without the five questions that had been asked before, this one goes from -1.0 to +15.7.
+
+The numbers in this list were counted by hand from the recorded answers, after the result was known:
+
+- **Searching again makes up for the weaker search.** BM25 with the question alone found a marked paragraph for 60 of the 81 questions. The agent has the same BM25, and found one for 73. It found one for 16 questions where BM25 alone had none, and missed 3 that BM25 alone had. That is 16 points more, with an interval from +6 to +27. It did not see more text for that: 9.6 paragraphs a question on average, against ten. Against the reranker it is 11 questions more and 6 fewer, which is not clear.
+- **It cites better from what it has.** For 62 questions, both the agent and the fixed flow with the reranker had a marked paragraph. There the agent has 60.2% Evidence-F1 and the fixed flow 48.2%. Most of the 8.3 points come from these questions. The agent cites 2.0 paragraphs for an answer, the fixed flow 1.5.
+- **Its answers are longer.** Half of them have 17 words or more. In the fixed flow with the reranker it is 10. Answer-F1 compares words, so longer answers can lose points. Where both gave an answer, the agent has 47.3% and the fixed flow 49.4%.
+- **It answered four questions without searching.** Its instructions say to search first, even if the abstract seems to answer the question. Three of the four answers cite nothing, and one is empty. In the three runs on the practice questions, every answer cited something. The code could force the first search.
+
+Most of the predictions were right: both scores of the agent, its differences in Answer-F1 to both fixed flows with Haiku, that its answers are worse than those of Opus, the 13 declined questions, the 2.75 requests a question, and the cost. These were wrong:
+
+- The agent's Evidence-F1 was expected between 10 points lower and 2 higher than that of the fixed flow. It is 8.3 higher, and the interval does not include zero, which was expected of all four.
+- The agent was expected to find a marked paragraph for 60 to 70 questions. It found one for 73.
+- The fixed flow was expected to lose 1 to 9 points of Evidence-F1 with BM25 in place of the reranker. It has 2.9 more, which is not clear (-5.7 to +11.8).
+- In the fixed flow, Haiku was expected to be at most 9 points below Opus in Evidence-F1. It is 9.5 below.
+
+The plan names two differences between the agent and the fixed flow. There is a third one. The rules for answering are the same, word for word, but the agent's format of the reply also describes each field, and asks for a short phrase there once more.
+
+What follows from this:
+
+- The app and the README keep the fixed flow, as decided before.
+- The agent needs no embedding model and no reranker. Where these are too heavy, it is an alternative with the same model, for 1.75 times the price.
+- Whether an agent with Opus is better than the fixed flow of the README is not known. It would take new questions. These 100 are used now, so a change to the agent cannot be tested on them again.
+
+## A model as judge (planned 2026-12-27)
+
+Answer-F1 counts shared words. In the comparison above, the agent's longer answers may have lost points for their length, even where they are right. So a model is asked whether an answer says the same as an annotator's.
+
+- **Code goes first.** To decline was right if an annotator found no answer either. To answer was wrong if no annotator found one. And an answer with the very words of an annotator is right. In the second run on the practice questions, this settles 16 of the 53 answers, for free.
+- **Claude Haiku 5.5 judges the others.** It is given the question, the annotators' answers and the answer to check, and not the paper. It writes one sentence with its reason first, and then whether the answer is correct. There are only these two values, because they can be compared with those of a person.
+- **What it costs.** About $0.0002 for a judgment. This is a guess: only the tokens that go in were counted.
+
+A judge makes mistakes too, so it is checked before it is used:
+
+1. The author labels 20 of the other 37 answers in LangSmith ([how to](usage.md#a-model-as-judge)), by the rule that the judge is given, and before the judge is asked. The 37 are sorted by Answer-F1 and cut in half. Ten are drawn from each half with seed 0, so that right and wrong answers are both among them.
+2. The judge is good enough if it agrees with at least 17 of the 20 labels. If not, the answers on which they differ are read, and its instructions are changed, twice at most. A changed judge is checked with ten new labels.
+3. Then it judges the 100 answers of each of the four flows in the comparison.
+
+Expected: the judge agrees with 16 to 19 of the 20 labels. Where it does not, it is more often too kind than too strict.
+
+Two things are not perfect. The judge is the same model as the agent, and may like answers in its own way of writing. And the labels are from one person, who does not read the papers for them.
+
+### Is the judge good enough?
+
+Yes, by the rule above. It agrees with 19 of the 20 labels. The plan was committed first, in `39f0fba`. The author labelled the answers on 2026-12-27, and only then the judge was asked. The record is in [`first.json`](../experiments/2026-12-27_judge/first.json), next to the [labels](../experiments/2026-12-27_judge/labels.json).
+
+| | Judge: correct | Judge: not correct |
+| --- | --- | --- |
+| Author: correct | 15 | 0 |
+| Author: not correct | 1 | 4 |
+
+Both expectations were right, and the judge's instructions stay as they are.
+
+- **Its one mistake.** The question is how words are merged into one vertex of a graph. The paper has a rule for a group with more than one word stem. The answer gives this rule for words that share a stem. The rest is the same, and the judge's reason does not mention the difference. So it can miss a wrong detail in a long answer.
+- **Formulas that are missing.** QASPER's text has marks such as `INLINEFORM0` in place of formulas, and so have the annotators' answers. One of the 20 had three marks and little else, and was labelled as not correct. The paper has precision, recall and F1 there, as the answer says. So the label was changed, before the judge was asked. The judge gets only the marks. It said "correct" too, because they were "most likely" these three. That was a guess. Three of the 100 questions of the comparison have such a gap.
+- **Twenty labels are few.** With 19 of 20, the real share can be anything from 76% to 99% (95% interval). A judge that always says "correct" would agree with 15 of the 20. And only five labels are "not correct", of which the judge found four.
+- **What it cost.** The 37 judgments cost $0.0050, or $0.00013 each.
+
+The judge calls 36 of the 53 practice answers correct, which is 68%. Their Answer-F1 is 41.0%. Of the 37 answers that it judged, 26 have an Answer-F1 below 50%, and 17 of these are correct. So a low Answer-F1 often means other words, and not a wrong answer. These numbers were counted by hand from the kept judgments.
+
+### The 100 questions, judged (planned 2026-12-27)
+
+The judge now reads the answers of the four flows to the 100 questions [above](#result-on-the-100-questions). The agent is again compared with each of the others, but by how many answers are correct.
+
+- **How it is counted.** An answer is correct or not. So only the questions count on which two flows differ: those that the agent got right and the other one wrong, less those where it is the other way round. LangSmith calls them improvements and regressions. The interval is made as before, by drawing whole papers.
+- **What it costs.** Code settles 38 of the agent's answers, and 46, 44 and 39 of the others. This leaves 213 different answers for the judge, for about $0.03.
+- **What it can show.** Yes or no says less than a score between 0 and 100%. With 100 questions, each interval will reach about 10 points to both sides, and only a larger difference would be clear.
+
+This was expected before the judge was asked. It was known by then what code decides, and that the judge had called 28 of the 37 practice answers correct.
+
+| | Correct | The agent against it, in points |
+| --- | --- | --- |
+| Agent, Haiku | 64% to 75% | |
+| Fixed flow, Haiku | 60% to 71% | -3 to +9 |
+| Fixed flow with the agent's search, Haiku | 57% to 69% | 0 to +12 |
+| Fixed flow, Opus | 71% to 83% | -14 to -1 |
+
+All three intervals are expected to include zero. Against Opus, this would be less than Answer-F1 has shown.
+
+One more thing is not perfect here. The author's 20 labels are all for answers of the agent. How well the judge does with the answers of the other flows was not checked.
+
+### What the judge says of the four flows
+
+The predictions were committed first, in `1e6da7c`. The judge was asked after that, on 2026-12-27. The 213 judgments cost $0.029. Nothing went to LangSmith. The record is in [`judged.json`](../experiments/2026-12-27_agent-haiku-open-papers/judged.json), in the folder of the comparison.
+
+| | Correct | Answer-F1 | The agent against it, in points correct |
+| --- | --- | --- | --- |
+| Agent, Haiku | 66% | 45.5% | |
+| Fixed flow, Haiku | 56% | 43.9% | +10.0 (+1.0 to +17.3), better |
+| Fixed flow with the agent's search, Haiku | 57% | 43.8% | +9.0 (-1.1 to +19.3), not clear |
+| Fixed flow, Opus | 73% | 53.0% | -7.0 (-14.7 to 0.0), not clear |
+
+By Answer-F1, the agent was 1.6 points ahead of the fixed flow with the same model. By the judge, it is 10 points ahead. So Answer-F1 hid a part of what the agent gets right. But this is not a firm result:
+
+- **It is only just clear.** On 15 questions only the agent is right, and on 5 only the fixed flow. If any one of the 15 had gone the other way, zero would be in the interval. Against Opus it is just not clear: the interval ends at zero.
+- **The rule favours long answers.** An answer may say more than the annotator's. Half of the agent's answers have 17 words or more, and half of the fixed flow's have 10 or more.
+- **Answers count more than refusals.** On 5 of the 15 questions, the fixed flow had declined to answer. The agent declines less often.
+
+After the result was known, Claude Opus read all judgments (an AI assistant, not reviewed by the author). It found 11 clear mistakes in the judgments of the 233 answers that needed one:
+
+- Nine are too strict. Most of these answers only say more than the annotator's, which the rule allows. Two are too kind: the answers name two models of a list of eight.
+- The judge does not always decide the same. "Open-ended task" was correct in one flow, and "open-ended task" was not correct in another.
+- The mistakes are in all four flows: three for the agent, two for the fixed flow with Haiku, two for the one with the agent's search, and four for Opus. With all of them put right, the agent has 69 correct answers and the fixed flow 58. Its lead is then 11 points (+2.5 to +18.4), so the mistakes do not explain it.
+- For five more answers of the fixed flow, the rule leaves it open. If all five were correct too, the lead would be 6 points and not clear.
+
+Of the 233 answers, 46 have an Answer-F1 below 10%, and only 3 of these are correct. Between 10% and 30% it is 44 of 68, and from 50% on 62 of 69. So an Answer-F1 near zero does mean a wrong answer, but above that, a low one says little.
+
+Most of the predictions were right: the shares of the agent, of the flow with its search and of Opus, and the differences to these two. These were wrong:
+
+- The fixed flow with Haiku was expected to be right on 60% to 71% of the questions. It is 56%. The agent was expected to be at most 9 points ahead of it, and is 10 points ahead.
+- All three intervals were expected to include zero. One does not.
+
+The numbers behind this table, other than those in the record, were counted by hand from the kept judgments.
+
+What follows from this:
+
+- The app and the README keep the fixed flow, as decided before.
+- With the same model, the agent is probably right more often than the fixed flow. To be sure, it takes new questions, and labels for the answers of all flows.
+- A next version of the judge should be told how much of a list may be missing, and be shown an answer that is correct although it says more. It would be a new judge, and need new labels.

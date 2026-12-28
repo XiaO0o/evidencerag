@@ -1,0 +1,23 @@
+{
+  "description": "The fixed flow with Claude Haiku 5.5 answers the 100 questions on which the LangChain agent is compared with it. The setting is that of 2026-12-11_answers-haiku-v1-k10-sample: the first ten paragraphs of the reranker's ranking, prompt v1, effort medium. Only the papers differ. 24 of the questions were answered there already, and their stored answers are used again. compare_with has the answers of Claude Opus 5.5 to the same questions.",
+  "prediction": "Against Opus on the same questions (53.0% and 51.1%), Answer-F1 is 4 to 14 points lower and Evidence-F1 0 to 9 points lower. On the 291 questions of the development sample the differences were 9.4 and 2.8 points, and on the 24 questions that are also here 13.7 and 13.7. The annotated evidence is among the ten paragraphs for 68 of the 81 questions that have any (counted before the run). Claude declines 10 to 25 of the 100 questions. The 76 new questions cost about $0.015 in a batch.",
+  "split": "train",
+  "sample": "train-31-open-papers",
+  "contexts": {
+    "retrieval": "2026-12-05_rerank-qwen3",
+    "k": 10
+  },
+  "answerer": {
+    "method": "claude",
+    "model": "claude-haiku-5-5",
+    "effort": "medium",
+    "prompt": "v1",
+    "max_tokens": 16000
+  },
+  "compare_with": "2026-12-11_answers-opus-v1-k10",
+  "budget_usd": 0.05,
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  }
+}

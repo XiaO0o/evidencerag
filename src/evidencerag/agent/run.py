@@ -22,9 +22,9 @@ from langchain_core.exceptions import ModelRefusalError
 from langgraph.types import Command
 
 from evidencerag import claude_answers
-from evidencerag.agent.build import read_answer
+from evidencerag.agent.build import SYSTEM_PROMPT, PaperAnswer, read_answer
 from evidencerag.agent.middleware import cost_usd
-from evidencerag.agent.tools import Context
+from evidencerag.agent.tools import TOP_K, Context
 from evidencerag.agent.tracing import traced
 from evidencerag.answerers import REFUSED, Answer
 from evidencerag.ask import MAX_RETRIES, TIMEOUT_SECONDS, UnknownPaper, check_question
@@ -67,6 +67,21 @@ def claude_model() -> ChatAnthropic:
         timeout=TIMEOUT_SECONDS,
         max_retries=MAX_RETRIES,
     )
+
+
+def version() -> dict:
+    """What the agent is at the moment: its model, and what every request tells it.
+
+    This is kept with its answers (evidencerag.agent.answers), so that those of two
+    versions are not taken for one another.
+    """
+    return {
+        "model": MODEL,
+        "effort": EFFORT,
+        "system_prompt": SYSTEM_PROMPT,
+        "answer_format": PaperAnswer.model_json_schema(),
+        "paragraphs_per_search": TOP_K,
+    }
 
 
 def check(papers: Mapping[str, list[dict]], paper_id: str, question: str) -> None:
@@ -133,7 +148,8 @@ def ask_agent(
     `read` checks what the agent returned: deep.read_points for a deep agent.
 
     `trace_to` is an environment in LangSmith, such as "local": the question is traced
-    there. This works only for papers that may be passed on (tracing.NotOpen).
+    there. This works only for papers that may be passed on (tracing.NotOpen). Inside an
+    experiment, it is tracing.EXPERIMENT.
     """
     check(papers, paper_id, question)
     thread_id = thread_of(paper_id, conversation)

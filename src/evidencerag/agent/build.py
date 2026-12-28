@@ -61,7 +61,11 @@ class PaperAnswer(BaseModel):
     )
     # The answer itself.
     answer: str = Field(
-        description="A brief answer, or an empty string if the evidence is insufficient."
+        description=(
+            'Only "Yes" or "No" if the question can be answered with that. Otherwise a '
+            "short phrase rather than a sentence, in the paper's own words where you can. "
+            "An empty string if the evidence is insufficient."
+        )
     )
 
 

@@ -1,0 +1,23 @@
+{
+  "description": "The fixed flow with Claude Haiku 5.5 and the search of the LangChain agent: Claude gets the first ten paragraphs that BM25 finds for the question (2026-11-17_bm25-combined). Everything else is as in compare_with, which has the reranker's paragraphs. The agent uses the same BM25, but chooses its own words and searches as often as it wants. So this run stands between the two. It shows what the weaker search costs, and the agent against this run shows what its own searching brings.",
+  "prediction": "Against the reranker's paragraphs (compare_with), Answer-F1 is 0 to 6 points lower and Evidence-F1 1 to 9 points lower. The annotated evidence is among the ten paragraphs for 60 of 81 questions, and not for 68 (counted before the run). On the development sample, questions without their evidence scored 29 points less in Answer-F1 and 60 less in Evidence-F1 than those with it. The 100 questions cost about $0.02 in a batch.",
+  "split": "train",
+  "sample": "train-31-open-papers",
+  "contexts": {
+    "retrieval": "2026-11-17_bm25-combined",
+    "k": 10
+  },
+  "answerer": {
+    "method": "claude",
+    "model": "claude-haiku-5-5",
+    "effort": "medium",
+    "prompt": "v1",
+    "max_tokens": 16000
+  },
+  "compare_with": "2026-12-27_answers-haiku-v1-k10-open-papers",
+  "budget_usd": 0.05,
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  }
+}

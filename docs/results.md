@@ -228,6 +228,8 @@ Every question of the split is scored, unanswerable ones included, with the offi
 | [2026-12-17_test-answers-opus-v1-k10](../experiments/2026-12-17_test-answers-opus-v1-k10/) | claude-opus-5-5, prompt v1 | first 10 of 2026-12-17_test-rerank-qwen3 | test | 1,451 | 60.6 [58.8, 62.4] | 65.3 [63.2, 67.4] | same | `747aa87` |
 | [2026-12-17_test-answers-refuse](../experiments/2026-12-17_test-answers-refuse/) | refuse | first 5 of 2026-12-17_test-rerank-qwen3 | test | 1,451 | 16.7 [14.6, 19.0] | 29.2 [26.6, 31.9] | same | `4723451` |
 | [2026-12-17_test-answers-top-paragraph](../experiments/2026-12-17_test-answers-top-paragraph/) | top_paragraph | first 5 of 2026-12-17_test-rerank-qwen3 | test | 1,451 | 12.3 [11.4, 13.1] | 36.8 [34.2, 39.0] | same | `4723451` |
+| [2026-12-27_answers-haiku-v1-k10-bm25-open-papers](../experiments/2026-12-27_answers-haiku-v1-k10-bm25-open-papers/) | claude-haiku-5-5, prompt v1 | first 10 of 2026-11-17_bm25-combined | train | 100 (sample train-31-open-papers) | 43.8 [35.0, 54.0] | 44.5 [35.1, 53.2] | same | `5b8632b` |
+| [2026-12-27_answers-haiku-v1-k10-open-papers](../experiments/2026-12-27_answers-haiku-v1-k10-open-papers/) | claude-haiku-5-5, prompt v1 | first 10 of 2026-12-05_rerank-qwen3 | train | 100 (sample train-31-open-papers) | 43.9 [35.7, 52.8] | 41.6 [33.6, 50.5] | same | `5b8632b` |
 
 ### Paired comparisons of answers
 
@@ -246,6 +248,8 @@ Differences in percentage points on the same questions, with 95% intervals from 
 | 2026-12-16_dev-answers-opus-v1-k10 | 2026-12-16_dev-answers-top-paragraph | +43.2 [+40.6, +45.8] | +31.1 [+28.2, +34.1] | 822 | 119 | confirmed / confirmed |
 | 2026-12-16_dev-answers-opus-v2-k10 | 2026-12-16_dev-answers-opus-v1-k10 | +5.6 [+4.2, +7.0] | -1.2 [-2.3, -0.0] | 367 | 197 | confirmed / reversed |
 | 2026-12-17_test-answers-opus-v1-k10 | 2026-12-17_test-answers-top-paragraph | +48.3 [+46.3, +50.4] | +28.5 [+26.0, +31.2] | 1,238 | 143 |  |
+| 2026-12-27_answers-haiku-v1-k10-bm25-open-papers | 2026-12-27_answers-haiku-v1-k10-open-papers | -0.1 [-6.2, +6.4] | +2.9 [-5.7, +11.8] | 33 | 21 |  |
+| 2026-12-27_answers-haiku-v1-k10-open-papers | 2026-12-11_answers-opus-v1-k10 | -9.1 [-14.7, -4.4] | -9.5 [-16.3, -2.7] | 17 | 39 |  |
 
 ### Paired comparisons by group
 
@@ -332,6 +336,8 @@ Shares refused in the groups fixed in [data_notes.md](data_notes.md): unanswerab
 | 2026-12-17_test-answers-opus-v1-k10 | 69.6 [60.5, 78.8] (79) | 6.0 [4.8, 7.3] (1,208) | 3.9 [2.8, 5.1] (1,087) | 26.0 [16.2, 35.6] (77) | 22.7 [11.1, 36.4] (44) | 26.8 [20.5, 33.3] (164) |
 | 2026-12-17_test-answers-refuse | 100.0 [100.0, 100.0] (79) | 100.0 [100.0, 100.0] (1,208) | 100.0 [100.0, 100.0] (978) | 100.0 [100.0, 100.0] (186) | 100.0 [100.0, 100.0] (44) | 100.0 [100.0, 100.0] (164) |
 | 2026-12-17_test-answers-top-paragraph | 0.0 [0.0, 0.0] (79) | 0.0 [0.0, 0.0] (1,208) | 0.0 [0.0, 0.0] (978) | 0.0 [0.0, 0.0] (186) | 0.0 [0.0, 0.0] (44) | 0.0 [0.0, 0.0] (164) |
+| 2026-12-27_answers-haiku-v1-k10-bm25-open-papers | 70.0 [33.3, 100.0] (10) | 20.0 [12.1, 28.9] (90) | 11.7 (60) | 28.6 (21) | 55.6 (9) | left out (0) |
+| 2026-12-27_answers-haiku-v1-k10-open-papers | 50.0 [22.2, 80.0] (10) | 15.6 [8.2, 23.8] (90) | 10.3 (68) | 23.1 (13) | 44.4 (9) | left out (0) |
 
 ### Answer-F1 by type of the best reference
 
@@ -356,6 +362,8 @@ As in the official evaluator, each question counts under the type of the annotat
 | 2026-12-17_test-answers-opus-v1-k10 | 61.1 (780) | 35.7 (330) | 88.6 (210) | 75.6 (131) |
 | 2026-12-17_test-answers-refuse | 0.0 (694) | 0.0 (334) | 0.0 (180) | 100.0 (243) |
 | 2026-12-17_test-answers-top-paragraph | 16.9 (794) | 12.3 (358) | 0.1 (195) | 0.0 (104) |
+| 2026-12-27_answers-haiku-v1-k10-bm25-open-papers | 43.3 (51) | 29.4 (23) | 50.0 (16) | 70.0 (10) |
+| 2026-12-27_answers-haiku-v1-k10-open-papers | 41.8 (51) | 28.5 (23) | 68.8 (16) | 50.0 (10) |
 
 ### What is answered
 
@@ -380,6 +388,8 @@ Generated answers are read from stored responses, so their time per question is 
 | 2026-12-17_test-answers-opus-v1-k10 | 88.2 | 13.8 | 1.8 | stored |
 | 2026-12-17_test-answers-refuse | 0.0 | n/a | n/a | 0.00 |
 | 2026-12-17_test-answers-top-paragraph | 100.0 | 80.8 | 1.0 | 0.00 |
+| 2026-12-27_answers-haiku-v1-k10-bm25-open-papers | 75.0 | 11.9 | 1.4 | stored |
+| 2026-12-27_answers-haiku-v1-k10-open-papers | 81.0 | 12.2 | 1.5 | stored |
 
 ### Generated answers
 
@@ -398,3 +408,5 @@ Unusable replies (cut off, declined by a safety classifier, not in the schema, c
 | 2026-12-16_dev-answers-opus-v1-k10 | claude-opus-5-5 | medium | v1 | 893 | 0 | 112 | 0 (0.0%) | 3,195 | 119 (48) | $7.62 |
 | 2026-12-16_dev-answers-opus-v2-k10 | claude-opus-5-5 | medium | v2 | 886 | 0 | 119 | 0 (0.0%) | 3,328 | 119 (61) | $7.89 |
 | 2026-12-17_test-answers-opus-v1-k10 | claude-opus-5-5 | medium | v1 | 1,280 | 0 | 171 | 0 (0.0%) | 3,153 | 111 (44) | $10.76 |
+| 2026-12-27_answers-haiku-v1-k10-bm25-open-papers | claude-haiku-5-5 | medium | v1 | 75 | 0 | 25 | 0 (0.0%) | 3,260 | 102 (45) | $0.02 |
+| 2026-12-27_answers-haiku-v1-k10-open-papers | claude-haiku-5-5 | medium | v1 | 81 | 0 | 19 | 0 (0.0%) | 3,133 | 102 (41) | $0.02 |

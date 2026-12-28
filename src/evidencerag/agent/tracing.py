@@ -9,6 +9,9 @@ LangChain traces the graph. The graph is given the abstract and the question in 
 message, and returns all messages, so in a list every question about a paper would look
 the same, and the check of the answer would be missing. That is why `traced` begins each
 trace with a record of its own: the question goes in, and the checked answer comes out.
+
+An experiment (agent.evaluate) begins a trace in the same way for each question it asks. The
+agent then only adds its steps to it.
 """
 
 import re
@@ -23,6 +26,7 @@ from langsmith import (
     Client,
     NotFoundError,
     agent_address,
+    get_tracing_context,
     trace,
     tracing_context,
 )
@@ -33,6 +37,8 @@ from evidencerag.ask import AskError
 
 # The agent in LangSmith that the traces belong to. It has to be made there first.
 AGENT_ID = "evidencerag"
+# In place of an environment: the question is one of an experiment that is running.
+EXPERIMENT = "experiment"
 
 
 class NotOpen(AskError):
@@ -88,15 +94,24 @@ def traced(
 
     The environments of an agent in LangSmith are "local", "development", "staging" and
     "production". What the caller puts in the dict it is given becomes the output of the
-    trace.
+    trace. With EXPERIMENT, the experiment has begun the trace and gives it an output.
     """
     outputs = {}
+    if environment == EXPERIMENT and get_tracing_context()["enabled"] is not True:
+        # The experiment is not uploaded ("local"). LangSmith's library then sends nothing
+        # itself, but LangChain would still send every step, with the paper's text.
+        environment = None
     if environment is None:
         # Off, whatever LANGSMITH_TRACING says.
         with tracing_context(enabled=False):
             yield outputs
         return
     check_open(paper_id)
+    if environment == EXPERIMENT:
+        # Nothing to set up: LangChain finds the trace of the experiment in the context,
+        # and adds its records there.
+        yield outputs
+        return
     with (
         tracing_context(
             enabled=True,

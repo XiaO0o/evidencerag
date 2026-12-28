@@ -1,0 +1,34 @@
+{
+  "labelled_by": "the author, in an annotation queue of LangSmith",
+  "read_at": "2026-12-28T04:01:42+00:00",
+  "answers": "short-phrase-again",
+  "cases_sha256": "cc2c3e5c5f6f044b281ab93449cc8d93554c693d18816134f94d42741f94d55a",
+  "drawn": {
+    "from": 37,
+    "per_half": 10,
+    "seed": 0
+  },
+  "rule": "An answer is correct if it says the same as at least one of the annotators' answers.\n- It can use other words, be longer or shorter, and have another order.\n- It can add something, as long as this does not contradict the annotator's answer.\n- It is not correct if it says something else, or if it leaves out a main part of what the question asks for.\n- Only the annotators' answers count, and not what you know about the topic.",
+  "labels": {
+    "07d7652ad4a0ec92e6b44847a17c378b0d9f57f5": true,
+    "07ee4e0277ad1083270131d32a71c3fe062a916d": false,
+    "2348d68e065443f701d8052018c18daa4ecc120e": false,
+    "2e9c6e01909503020070ec4faa6c8bf2d6c0af42": true,
+    "32e8eda2183bcafbd79b22f757f8f55895a0b7b2": true,
+    "3d7ab856a5cade7ab374fc2f2713a4d0a30bbd56": true,
+    "5be94c7c54593144ba2ac79729d7545f27c79d37": true,
+    "63b0c93f0452d0e1e6355de1d0f3ff0fd67939fb": true,
+    "75043c17a2cddfce6578c3c0e18d4b7cf2f18933": true,
+    "7d59374d9301a0c09ea5d023a22ceb6ce07fb490": true,
+    "95bb3ea4ebc3f2174846e8d422abc076e1407d6a": true,
+    "9f3444c9fb2e144465d63abf58520cddd4165a01": true,
+    "a1c4f9e8661d4d488b8684f055e0ee0e2275f767": false,
+    "a24a7a460fd5e60d71a7e787401c68caa4702df6": true,
+    "b69f0438c1af4b9ed89e531c056d9812d4994016": true,
+    "bd6cec2ab620e67b3e0e7946fc045230e6906020": false,
+    "bdc6664cec2b94b0b3769bc70a60914795f39574": true,
+    "bfad30f51ce3deea8a178944fa4c6e8acdd83a48": true,
+    "df934aa1db09c14b3bf4bc617491264e2192390b": true,
+    "f14ff780c28addab1d738f676c4ec0b4106356b6": false
+  }
+}
