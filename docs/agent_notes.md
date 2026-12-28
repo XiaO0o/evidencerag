@@ -429,3 +429,21 @@ What follows from this:
 - The app and the README keep the fixed flow, as decided before.
 - The agent needs no embedding model and no reranker. Where these are too heavy, it is an alternative with the same model, for 1.75 times the price.
 - Whether an agent with Opus is better than the fixed flow of the README is not known. It would take new questions. These 100 are used now, so a change to the agent cannot be tested on them again.
+
+## A model as judge (planned 2026-12-27)
+
+Answer-F1 counts shared words. In the comparison above, the agent's longer answers may have lost points for their length, even where they are right. So a model is asked whether an answer says the same as an annotator's.
+
+- **Code goes first.** To decline was right if an annotator found no answer either. To answer was wrong if no annotator found one. And an answer with the very words of an annotator is right. In the second run on the practice questions, this settles 16 of the 53 answers, for free.
+- **Claude Haiku 5.5 judges the others.** It is given the question, the annotators' answers and the answer to check, and not the paper. It writes one sentence with its reason first, and then whether the answer is correct. There are only these two values, because they can be compared with those of a person.
+- **What it costs.** About $0.0002 for a judgment. This is a guess: only the tokens that go in were counted.
+
+A judge makes mistakes too, so it is checked before it is used:
+
+1. The author labels 20 of the other 37 answers, by the rule that the judge is given, and without seeing its judgments. The 37 are sorted by Answer-F1 and cut in half. Ten are drawn from each half with seed 0, so that right and wrong answers are both among them.
+2. The judge is good enough if it agrees with at least 17 of the 20 labels. If not, the answers on which they differ are read, and its instructions are changed, twice at most. A changed judge is checked with ten new labels.
+3. Then it judges the 100 answers of each of the four flows in the comparison.
+
+Expected: the judge agrees with 16 to 19 of the 20 labels. Where it does not, it is more often too kind than too strict.
+
+Two things are not perfect. The judge is the same model as the agent, and may like answers in its own way of writing. And the labels are from one person, who does not read the papers for them.

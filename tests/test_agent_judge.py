@@ -1,0 +1,337 @@
+import json
+import runpy
+import sys
+from pathlib import Path
+
+import pytest
+
+# LangChain is an extra: without it, this file is skipped.
+pytest.importorskip("langchain")
+
+from anthropic import AnthropicError
+from langchain.messages import AIMessage
+from langchain_anthropic import ChatAnthropic
+from langchain_core.outputs import ChatGeneration, ChatResult
+from langsmith.utils import get_env_var, tracing_is_enabled
+
+from evidencerag.agent import judge, run
+from evidencerag.agent.answers import OtherVersion
+from evidencerag.agent.evaluate import Stopped
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# What the evaluators are given: the question, and what the annotators answered.
+QUESTION = {"paper_id": "a", "question": "How large is the lexicon?"}
+SPAN = {
+    "answer": "fifteen words",
+    "evidence": ["The seed lexicon has fifteen words."],
+    "type": "extractive",
+}
+FREE = {"answer": "It has 15.", "evidence": [], "type": "abstractive"}
+NOTHING = {"answer": "Unanswerable", "evidence": [], "type": "none"}
+
+
+def right(*answers: dict) -> dict:
+    return {"answers": list(answers)}
+
+
+def given(answer: str = "") -> dict:
+    """What the agent gives for a question. Without an answer, it declined."""
+    return {"answer": answer, "evidence": [], "outcome": "made up", "cost_usd": 0.001}
+
+
+def reply(correct: bool = True, reason: str = "Both say 15.", **changed) -> AIMessage:
+    """A judgment as Claude's come back, for $0.00015."""
+    content = json.dumps({"reason": reason, "correct": correct})
+    return AIMessage(
+        **{"content": content} | changed,
+        response_metadata={"model_name": run.MODEL, "stop_reason": "end_turn"},
+        usage_metadata={
+            "input_tokens": 1000,
+            "output_tokens": 100,
+            "total_tokens": 1100,
+        },
+    )
+
+
+def claude(*replies: AIMessage | Exception) -> tuple[ChatAnthropic, list]:
+    """Claude's chat model, but with these replies, and the list of what it is asked.
+
+    For each request, the list has the messages, the options, and if it was traced.
+    """
+    asked = []
+
+    class Claude(ChatAnthropic):
+        def _generate(self, messages, stop=None, run_manager=None, **options):
+            asked.append((messages, options, tracing_is_enabled()))
+            message = replies[len(asked) - 1]
+            if isinstance(message, Exception):
+                raise message
+            return ChatResult(generations=[ChatGeneration(message=message)])
+
+    return Claude(model=run.MODEL, api_key="sk-ant-made-up"), asked
+
+
+@pytest.fixture
+def judged(tmp_path):
+    """Makes a judge whose model gives the prepared replies.
+
+    It has what the model was asked (`asked`), and its judgments (`judgments`).
+    """
+
+    def make(*replies, budget: float = 1.0):
+        model, asked = claude(*replies)
+        judgments = judge.Judgments(tmp_path / "first.json", judge.version())
+        correct = judge.make_judge(model, judgments, budget)
+        correct.asked, correct.judgments = asked, judgments
+        return correct
+
+    return make
+
+
+@pytest.mark.parametrize(
+    ("answer", "answers", "expected"),
+    [
+        # It declined, and so did an annotator.
+        ("", [NOTHING], True),
+        ("", [SPAN, NOTHING], True),
+        # It declined, but there is an answer.
+        ("", [SPAN], False),
+        # It answered, but there is none.
+        ("fifteen words", [NOTHING], False),
+        # The very words of an annotator, apart from "the" and the full stop.
+        ("The fifteen words.", [FREE, SPAN], True),
+        # Only a judge can tell.
+        ("15", [SPAN], None),
+        ("fifteen", [SPAN, NOTHING], None),
+    ],
+)
+def test_code_decides_what_needs_no_judge(answer, answers, expected):
+    assert judge.decided(given(answer), right(*answers)) is expected
+
+
+def test_what_code_decides_is_free(judged):
+    correct = judged()
+    result = correct(QUESTION, given(), right(NOTHING))
+    assert (result["score"], result["comment"]) == (True, "decided by code")
+    assert correct.asked == []
+
+
+def test_the_judge_has_to_give_a_reason_and_then_a_judgment(judged):
+    correct = judged(reply())
+    correct(QUESTION, given("15"), right(SPAN))
+    [(_, options, _)] = correct.asked
+    form = options["output_config"]["format"]
+    assert form["type"] == "json_schema"
+    assert list(form["schema"]["properties"]) == ["reason", "correct"]
+
+
+def test_the_judge_is_given_the_question_and_the_answers_and_no_paper(judged):
+    correct = judged(reply())
+    correct(QUESTION, given("15"), right(SPAN, NOTHING, FREE))
+    [([system, human], *_)] = correct.asked
+    assert system.content == judge.INSTRUCTIONS
+    assert human.content == (
+        "<question>\nHow large is the lexicon?\n</question>\n\n"
+        "<annotator_answer>\nfifteen words\n</annotator_answer>\n\n"
+        "<annotator_answer>\nIt has 15.\n</annotator_answer>\n\n"
+        "<answer_to_check>\n15\n</answer_to_check>"
+    )
+
+
+@pytest.mark.parametrize("verdict", [True, False])
+def test_langsmith_is_given_the_judgment_and_the_reason(judged, verdict):
+    correct = judged(reply(verdict, "Both say 15."))
+    assert correct(QUESTION, given("15"), right(SPAN)) == {
+        "key": "correct",
+        "score": verdict,
+        "comment": "Both say 15.",
+    }
+
+
+def test_nothing_is_traced_even_when_tracing_is_on(judged, monkeypatch):
+    # Port 9 of this computer: if a trace were sent, it would go nowhere.
+    monkeypatch.setenv("LANGSMITH_ENDPOINT", "http://127.0.0.1:9")
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    get_env_var.cache_clear()
+    correct = judged(reply())
+    try:
+        assert tracing_is_enabled()
+        correct(QUESTION, given("15"), right(SPAN))
+    finally:
+        monkeypatch.undo()
+        get_env_var.cache_clear()
+    [(_, _, traced)] = correct.asked
+    assert traced is False
+
+
+def test_the_same_answer_is_not_paid_for_twice(judged):
+    first = judged(reply())
+    given_first = first(QUESTION, given("15"), right(SPAN))
+    assert first(QUESTION, given("15"), right(SPAN)) == given_first
+    assert len(first.asked) == 1
+    # It is kept in a file, so this holds after a new start too.
+    again = judged()
+    assert again(QUESTION, given("15"), right(SPAN)) == given_first
+    assert again.judgments.spent_usd == pytest.approx(0.00015)
+
+
+def test_another_answer_is_judged_on_its_own(judged):
+    correct = judged(reply(True), reply(False))
+    assert correct(QUESTION, given("15"), right(SPAN))["score"] is True
+    assert correct(QUESTION, given("50"), right(SPAN))["score"] is False
+
+
+def test_the_judgments_of_two_judges_are_not_mixed(judged, monkeypatch):
+    judged(reply())(QUESTION, given("15"), right(SPAN))
+    monkeypatch.setattr(judge, "INSTRUCTIONS", "Be kind.")
+    with pytest.raises(OtherVersion, match="another version of the judge"):
+        judged()
+
+
+def test_nothing_is_asked_once_the_budget_is_spent(judged):
+    correct = judged(reply(), budget=0.0001)
+    correct(QUESTION, given("15"), right(SPAN))
+    with pytest.raises(Stopped, match="is spent"):
+        correct(QUESTION, given("50"), right(SPAN))
+    # What is there already is still given out.
+    assert correct(QUESTION, given("15"), right(SPAN))["score"] is True
+    assert len(correct.asked) == 1
+
+
+def test_a_reply_that_cannot_be_read_stops_the_judge_and_is_counted(judged):
+    correct = judged(reply(content='{"reason": "Both'), reply())
+    with pytest.raises(Stopped, match="cannot be read"):
+        correct(QUESTION, given("15"), right(SPAN))
+    assert correct.judgments.spent_usd == pytest.approx(0.00015)
+    # It is no judgment, so the answer is judged the next time.
+    assert correct(QUESTION, given("15"), right(SPAN))["score"] is True
+
+
+def test_an_error_of_the_api_stops_the_judge(judged):
+    correct = judged(AnthropicError("made up"))
+    with pytest.raises(Stopped, match="the Claude API failed: made up"):
+        correct(QUESTION, given("15"), right(SPAN))
+    assert correct.judgments.runs == []
+
+
+# A person and the judge on five answers. They agree on the first three.
+LABELS = {"a": True, "b": False, "c": True, "d": False, "e": True}
+JUDGED = {"a": True, "b": False, "c": True, "d": True, "e": False, "f": True}
+
+
+def test_agreement_is_the_share_of_answers_judged_the_same():
+    found = judge.agreement(LABELS, JUDGED)
+    # Only the answers that the person has labelled count.
+    assert (found["answers"], found["same"]) == (5, 0.6)
+
+
+def test_agreement_says_in_which_way_the_judge_is_wrong():
+    # It is too kind to d and too strict with e.
+    found = judge.agreement(LABELS, JUDGED)
+    assert (found["too_kind"], found["too_strict"]) == (1, 1)
+    # Most labels are "correct" here, so a judge that says nothing else agrees often.
+    always = judge.agreement(LABELS, dict.fromkeys(LABELS, True))
+    assert always == {"answers": 5, "same": 0.6, "too_kind": 2, "too_strict": 0}
+
+
+def test_every_labelled_answer_has_to_be_judged():
+    with pytest.raises(KeyError):
+        judge.agreement(LABELS, {"a": True})
+
+
+def annotation(question_id: str, **answer) -> dict:
+    """A question with one annotator's answer, as in the processed annotations."""
+    nothing = {
+        "unanswerable": False,
+        "extractive_spans": [],
+        "yes_no": None,
+        "free_form_answer": "",
+        "evidence": [],
+    }
+    return {
+        "question_id": question_id,
+        "paper_id": "a",
+        "question": f"What about {question_id}?",
+        "answers": [nothing | answer],
+    }
+
+
+@pytest.fixture
+def judge_answers(monkeypatch, tmp_path):
+    """Runs scripts/judge_answers.py on prepared answers, with a model that says yes.
+
+    There are three answers of the agent (mine), and two of a recorded experiment (flow).
+    """
+    questions = [
+        annotation("size", extractive_spans=["fifteen words"]),
+        annotation("trees", yes_no=True),
+        annotation("missing", unanswerable=True),
+    ]
+    lines = "".join(json.dumps(question) + "\n" for question in questions)
+    (tmp_path / "annotations-train.jsonl").write_text(lines, encoding="utf-8")
+    mine = {"size": "15", "trees": "Yes", "missing": "It is not stated."}
+    kept = [{"question_id": name, "answer": answer} for name, answer in mine.items()]
+    flow = [
+        {"question_id": "size", "answer": "15", "refused": False},
+        {"question_id": "trees", "answer": "Unanswerable", "refused": True},
+    ]
+    for path, text in {
+        "data/agent-runs/mine.json": json.dumps({"runs": kept}),
+        "data/experiments/flow/predictions.jsonl": "\n".join(map(json.dumps, flow)),
+    }.items():
+        (tmp_path / path).parent.mkdir(parents=True)
+        (tmp_path / path).write_text(text, encoding="utf-8")
+    # Not in the repository: there, the script would read the real .env.
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-made-up")
+    model, asked = claude(reply(), reply())
+    monkeypatch.setattr(run, "claude_model", lambda: model)
+
+    def start(*arguments: str, reply: str = "y"):
+        monkeypatch.setattr("builtins.input", lambda prompt: reply)
+        options = ["judge_answers.py", *arguments, "--processed", "."]
+        monkeypatch.setattr(sys, "argv", options)
+        runpy.run_path(str(ROOT / "scripts" / "judge_answers.py"), run_name="__main__")
+
+    start.asked, start.path = asked, tmp_path / "data/judgments/first.json"
+    return start
+
+
+def test_the_script_prints_how_many_answers_are_correct(judge_answers, capsys):
+    judge_answers("first", "mine", "flow")
+    lines = [line.split() for line in capsys.readouterr().out.splitlines()]
+    # Of the agent's, "15" is judged, "Yes" is right, and one should have been declined.
+    assert ["mine", "3", "2", "1", "66.7%"] in lines
+    # The other flow has the same answer to the first question: it is judged once.
+    assert ["flow", "2", "1", "1", "50.0%"] in lines
+    assert len(judge_answers.asked) == 1
+
+
+def test_the_script_says_the_price_and_sends_nothing_after_a_no(judge_answers, capsys):
+    with pytest.raises(SystemExit, match="Nothing was sent"):
+        judge_answers("first", "mine", reply="n")
+    assert "1 answers to judge" in capsys.readouterr().out
+    assert judge_answers.asked == []
+    assert not judge_answers.path.exists()
+
+
+def test_the_script_asks_nothing_if_all_is_judged(judge_answers, capsys, monkeypatch):
+    judge_answers("first", "mine")
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    judge_answers("first", "mine", reply="n")
+    assert capsys.readouterr().out.count("66.7%") == 2
+
+
+def test_the_script_keeps_what_was_paid_for_when_it_stops(judge_answers):
+    with pytest.raises(SystemExit, match="Stopped: .* is spent"):
+        # The two flows give other answers to the first question here.
+        path = Path("data/experiments/flow/predictions.jsonl")
+        path.write_text(path.read_text().replace("15", "fifty"), encoding="utf-8")
+        judge_answers("first", "mine", "flow", "--budget", "0.0001")
+    assert len(json.loads(judge_answers.path.read_text())["runs"]) == 1
+
+
+def test_the_script_wants_answers_that_are_there(judge_answers):
+    with pytest.raises(SystemExit, match="no answers with the name 'yours'"):
+        judge_answers("first", "yours")

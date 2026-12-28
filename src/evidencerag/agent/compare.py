@@ -15,6 +15,16 @@ from evidencerag import claude_answers as claude
 from evidencerag import evaluation as ev
 
 
+def right_answers(question: dict) -> list[dict]:
+    """The annotators' answers to a question of evaluation.load_annotations, as references."""
+    return [
+        scoring.reference(
+            answer | {"evidence": [entry["text"] for entry in answer["evidence"]]}
+        )
+        for answer in question["answers"]
+    ]
+
+
 def scored(
     runs: list[dict], questions: list[dict], units: dict[str, dict]
 ) -> list[dict]:
@@ -31,13 +41,7 @@ def scored(
         scores = scoring.score(
             run["answer"] or scoring.REFUSAL,
             [units[paragraph_id]["text"] for paragraph_id in run["evidence"]],
-            [
-                scoring.reference(
-                    answer
-                    | {"evidence": [entry["text"] for entry in answer["evidence"]]}
-                )
-                for answer in question["answers"]
-            ],
+            right_answers(question),
         )
         marked = ev.gold_sets(question)
         records.append(

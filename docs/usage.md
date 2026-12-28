@@ -323,6 +323,20 @@ It prints the scores of the agent and of each run of the fixed flow, and the mea
 
 What came out: [agent_notes.md](agent_notes.md#result-on-the-100-questions).
 
+### A model as judge
+
+Answer-F1 counts words, so the right answer in other words gets a low score. A model can judge instead whether an answer says the same as an annotator's:
+
+```bash
+python scripts/judge_answers.py first short-phrase
+```
+
+`short-phrase` says which answers to judge: here those that `evaluate_agent.py --ask short-phrase` got. It can also be a recorded experiment, such as `2026-12-27_agent-haiku-open-papers`, or several names. `first` is a name you choose for this version of the judge. The script says what the judgments will cost, about $0.01 for the 53 questions, and asks you once. It stops when $0.02 is spent.
+
+It prints how many of the answers are correct. The judgments are kept under `data/judgments/`, which Git ignores, each with its reason. The same answer is never paid for twice. Nothing goes to LangSmith.
+
+A judge can be wrong too. How it is checked: [agent_notes.md](agent_notes.md#a-model-as-judge-planned-2026-12-27).
+
 ### On a server
 
 `ask_agent.py` forgets a conversation when it ends. The agent for questions can also run on LangChain's [Agent Server](https://docs.langchain.com/langsmith/agent-server), which keeps the conversations and is asked over HTTP. On this computer it needs no Docker and no LangSmith account.
