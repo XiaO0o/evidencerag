@@ -9,7 +9,7 @@ ENVIRONMENT is where the traces are. "local" has those of scripts/ask_agent.py -
 "production" those of scripts/trace_questions.py.
 
 The score is called "usable". It is 1 if the question was answered with a citation or declined,
-and 0 if not (src/evidencerag/agent/usable.py). LangSmith computes it, two or three minutes
+and 0 if not (src/evidencerag/agent/usable.py). LangSmith computes it, about two minutes
 after the end of a trace. This computer does not have to be on. It costs nothing, and no model
 is asked. DATE is for a new environment only: LangSmith scores old traces when it is first
 told to score them, and not later.
