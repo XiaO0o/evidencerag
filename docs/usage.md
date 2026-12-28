@@ -181,7 +181,7 @@ The image's size, the times to build and start it and the memory used, measured 
 
 ## Agent
 
-The API searches a paper once and then answers. The agent, built with LangChain, searches as often as it needs. Claude Haiku 5.5 writes the queries, reads what BM25 finds, searches again if that is not enough, and answers with citations. The agent is not part of the API or the web page. It has not been evaluated yet, and none of the figures in the README or in [findings.md](findings.md) come from it.
+The API searches a paper once and then answers. The agent, built with LangChain, searches as often as it needs. Claude Haiku 5.5 writes the queries, reads what BM25 finds, searches again if that is not enough, and answers with citations. The agent is not part of the API or the web page. So far it has been scored only on 53 questions that it may be improved with ([below](#scores-in-langsmith)), and none of the figures in the README or in [findings.md](findings.md) come from it.
 
 It needs the `agent` extra and the corpus from [Data](#data), but no database. Without the extra its tests are skipped; CI runs them in a job of their own:
 
@@ -258,6 +258,34 @@ python scripts/trace_questions.py
 ```
 
 The script asks you once, before the first question, and stops when $0.15 is spent. In December 2026, all the questions together cost $0.036 and took about three minutes (measured by hand). After an interruption, run the script again. Questions that were already asked are not paid for twice. At the end, it compares what each conversation cost with LangSmith's own count.
+
+### Scores in LangSmith
+
+A trace shows what the agent did, and not whether its answer is right. For that, the answer is compared with those of QASPER's annotators, and scored as in [answer_notes.md](answer_notes.md). LangSmith has three words for this. A [dataset](https://docs.langchain.com/langsmith/evaluation-concepts) is a list of questions with their right answers. An evaluator is a function that scores an answer. An experiment answers and scores every question once.
+
+It needs the same account and key as a trace. First put the questions into LangSmith:
+
+```bash
+python scripts/upload_dataset.py
+```
+
+The dataset is called `qasper-open-papers`. It has the 153 QASPER questions about the 45 open papers, in two parts. `practice` has the 53 questions from above, and the agent may be improved with them. `comparison` has the other 100. The agent will be compared with the fixed flow on those, so nothing is tried out on them before.
+
+Then score the answers that `trace_questions.py` got to the 53 questions:
+
+```bash
+python scripts/evaluate_agent.py
+```
+
+It prints the mean scores, for all questions and for each kind of question. The agent is not asked again. The scores are computed on this computer, and nothing is sent.
+
+With `--upload`, LangSmith also keeps the experiment. There you can sort the answers by their scores and read them next to the right ones, and later put two versions of the agent side by side.
+
+- **What goes to LangSmith.** With the dataset: the questions, the annotators' answers, and the IDs of the paragraphs they marked. Where they marked something that is not exactly a paragraph, such as the name of a section, its text goes there. With an experiment: the agent's answers and the paragraphs they cite, the scores, the cost of each answer, the name of the model, and the last Git commit with its branch and the address of the repository.
+- **What does not.** LangSmith's library would also send the name and the email address of the commit's author. The code takes them out.
+- **What it costs.** The dataset is free, and LangSmith keeps it until you delete it. The traces of an experiment are kept for at least 180 days, whatever your workspace is set to, and in December 2026 LangSmith took $0.0025 for each. That is $0.13 for the 53 questions. The script says so and asks you before it uploads.
+
+What the scores show: [agent_notes.md](agent_notes.md#scores-2026-12-27).
 
 ### On a server
 

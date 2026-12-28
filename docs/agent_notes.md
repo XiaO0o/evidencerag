@@ -1,8 +1,8 @@
 # Agent notes
 
-The agent built with LangChain (`src/evidencerag/agent/`): what its requests hold, how they were made cheaper, and what was left out. After that, a second version on Deep Agents, the agent on a server, and what its traces show. How to run them is in [usage.md](usage.md#agent).
+The agent built with LangChain (`src/evidencerag/agent/`): what its requests hold, how they were made cheaper, and what was left out. After that, a second version on Deep Agents, the agent on a server, what its traces show, and how its answers score. How to run them is in [usage.md](usage.md#agent).
 
-The agents have not been evaluated. The numbers here are from single runs on papers of the train split, measured by hand and not recorded as experiments. They cannot be compared with those in the README.
+The agent has not been compared with the fixed flow yet. It has been scored only on 53 questions that it may be improved with ([Scores](#scores-2026-12-27)). The numbers here are from single runs on papers of the train split, measured by hand and not recorded as experiments. They cannot be compared with those in the README.
 
 ## What a request holds (2026-12-26)
 
@@ -227,7 +227,7 @@ To have more than a few traces, the agent was asked the 53 QASPER questions abou
 
 More requests mean more searches, and what the searches find is the largest part of the bill. About half of the money went into sending those paragraphs to Claude for the first time. Claude's replies were 29 percent.
 
-All 53 traces have the status "success". This says only that nothing failed. In 10 cases the agent and QASPER's annotators do not agree on whether the paper has an answer: the agent answered 7 questions for which they had found none, and declined 3 for which they had found one. The answers themselves have not been compared yet.
+All 53 traces have the status "success". This says only that nothing failed. In 10 cases the agent and QASPER's annotators do not agree on whether the paper has an answer: the agent answered 7 questions for which they had found none, and declined 3 for which they had found one. How close the answers come to the annotators' is [below](#scores-2026-12-27).
 
 ### The same cost, counted twice
 
@@ -259,3 +259,41 @@ Its list of conversations is about a minute behind. A trace could be read within
 | About 30 percent of the questions about architecture were declined | 1 of the 12 in that subgroup |
 
 So the groups are useful for finding questions to read, and the text about them needs checking. Insights ran once, took a minute, and did not go on to new conversations. All 53 traces are still kept for 14 days only.
+
+## Scores (2026-12-27)
+
+The 53 answers were compared with those of QASPER's annotators, by the same code that scores the answers of the fixed flow ([how to](usage.md#scores-in-langsmith)). Answer-F1 compares the words of two answers, and Evidence-F1 the paragraphs they rest on:
+
+| The annotators' answer | Questions | Answer-F1 | Evidence-F1 | Words |
+| --- | --- | --- | --- | --- |
+| All questions | 53 | 31.3% | 46.5% | 29.0 |
+| Copied from the paper | 32 | 36.0% | 52.6% | 30.9 |
+| In their own words | 7 | 23.3% | 47.6% | 23.4 |
+| Yes or no | 3 | 0.0% | 33.3% | 28.3 |
+| The paper does not say | 10 | 30.0% | 30.0% | 25.3 |
+
+"Words" is the mean length of the agent's answers, and a declined question counts as 0. One question had two annotators with answers of different kinds. It is only in the first row.
+
+The numbers are there to find out what to improve. They cannot be compared with those in the README. The 14 papers were first picked for the demo, and the fixed flow had answered at least one question about each of them well. The comparison will be on the 100 questions about the other papers. Five of those were asked once before, to measure the cache.
+
+### The answers are too long
+
+An answer of the agent has 35 words (median). One of the annotators has 7, and one of the fixed flow with Claude Opus has 12, on the same questions. The agent and the fixed flow have the same two rules: answer with a short phrase, and only with "Yes" or "No" where that is enough. The agent does not keep to them.
+
+This costs points, because every word that the annotators did not use lowers Answer-F1. In the 40 answers to questions that the paper does answer, 29 percent of the words are also the annotators'. The other way round it is 58 percent. So the agent often finds the right thing, and then says too much.
+
+### It answers where it should decline
+
+The agent declined 3 of the 10 questions whose answer is not in the paper, and 3 of the 43 others. Four of the seven answers it gave to those 10 begin by saying that the paper does not report or state it. Code that compares words does not notice this. It takes a person or a model that reads the answer.
+
+On the three yes-or-no questions it was wrong each time: it gave the opposite answer twice, and declined once.
+
+### A space can cost a paragraph
+
+The agent cites paragraphs by their IDs, and QASPER gives its evidence as text. Of the 207 paragraphs that the annotators marked, 8 have one space more or less at the beginning or the end than the paper has. QASPER's own script compares the texts exactly, so it counts these as missed even if an answer cites them. The dataset keeps the text of these 8 in place of the ID, and then they are missed here too. With that, the scores are the same as from the texts, for these 53 answers and for 153 stored ones of the fixed flow.
+
+### What an experiment takes along
+
+LangSmith's library adds the last Git commit to an experiment, with the name and the email address of its author, and has no setting against that. The code takes both out before it uploads.
+
+A trace is kept for 14 days or for longer, and longer costs more. An experiment's traces are always kept longer. Setting 14 days did not work, in two trials with one made-up question. LangSmith's docs say that they are kept for 180 days. For the two trials its API said 400.
