@@ -17,6 +17,7 @@ from langsmith.utils import get_env_var, tracing_is_enabled
 from evidencerag.agent import judge, run
 from evidencerag.agent.answers import OtherVersion
 from evidencerag.agent.evaluate import Stopped
+from evidencerag.evaluation import load_annotations
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -335,3 +336,78 @@ def test_the_script_keeps_what_was_paid_for_when_it_stops(judge_answers):
 def test_the_script_wants_answers_that_are_there(judge_answers):
     with pytest.raises(SystemExit, match="no answers with the name 'yours'"):
         judge_answers("first", "yours")
+
+
+@pytest.fixture
+def labels(judge_answers, tmp_path) -> Path:
+    """A person's labels of two of the agent's answers, in a file.
+
+    The model says "correct" to both. The person says so only of the second.
+    """
+    given = {"size": False, "trees": True}
+    kept = json.loads(Path("data/agent-runs/mine.json").read_text(encoding="utf-8"))
+    mine = {run["question_id"]: {"answer": run["answer"]} for run in kept["runs"]}
+    cases = judge.cases(mine, load_annotations(tmp_path / "annotations-train.jsonl"))
+    path = tmp_path / "judge" / "labels.json"
+    path.parent.mkdir()
+    content = {
+        "answers": "mine",
+        "cases_sha256": judge.checksum(cases[name] for name in given),
+        "labels": given,
+    }
+    path.write_text(json.dumps(content), encoding="utf-8")
+    return path
+
+
+def test_the_script_compares_the_judge_with_a_person(judge_answers, labels, capsys):
+    judge_answers("first", "mine", "--labels", str(labels))
+    out = capsys.readouterr().out
+    assert "Of 2 answers that a person labelled, the judge says the same of 50%" in out
+    assert "too kind to 1 and too strict with 0" in out
+    # The answer they differ on is printed, to be read, and the other one is not.
+    assert "size: the person says False, the judge True" in out
+    assert "The judge's reason: Both say 15." in out
+    assert "What about trees?" not in out
+
+
+def test_the_script_records_the_comparison_without_any_text(judge_answers, labels):
+    judge_answers("first", "mine", "--labels", str(labels))
+    path = labels.with_name("first.json")
+    recorded = json.loads(path.read_text(encoding="utf-8"))
+    assert recorded["result"] == {
+        "answers": 2,
+        "same": 0.5,
+        "too_kind": 1,
+        "too_strict": 0,
+        "differ": {"size": True},
+    }
+    assert recorded["version"] == judge.version()
+    assert recorded["judgments"]["cost_usd"] == pytest.approx(0.00015)
+    # It goes into Git: no question, no answer and no reason.
+    text = path.read_text(encoding="utf-8")
+    assert not [part for part in ("What about", "fifteen", "Both say") if part in text]
+
+
+def test_a_recorded_comparison_is_not_written_again(judge_answers, labels, capsys):
+    judge_answers("first", "mine", "--labels", str(labels))
+    path = labels.with_name("first.json")
+    before = path.read_text(encoding="utf-8")
+    judge_answers("first", "mine", "--labels", str(labels))
+    assert "The same as recorded" in capsys.readouterr().out
+    assert path.read_text(encoding="utf-8") == before
+
+    path.write_text(before.replace('"too_kind": 1', '"too_kind": 0'), encoding="utf-8")
+    with pytest.raises(SystemExit, match="NOT what is recorded"):
+        judge_answers("first", "mine", "--labels", str(labels))
+
+
+def test_labels_are_only_for_the_answers_they_were_given_to(judge_answers, labels):
+    with pytest.raises(SystemExit, match="with the name 'mine'"):
+        judge_answers("first", "flow", "--labels", str(labels))
+    # The same name, but another answer.
+    path = Path("data/agent-runs/mine.json")
+    path.write_text(path.read_text().replace('"15"', '"fifty"'), encoding="utf-8")
+    with pytest.raises(SystemExit, match="not the same any more"):
+        judge_answers("first", "mine", "--labels", str(labels))
+    # Both are found out before anything is paid for.
+    assert judge_answers.asked == []

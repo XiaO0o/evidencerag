@@ -22,6 +22,8 @@ One folder per experiment, named `<date it was set up>_<short name>`.
 | `citation_review.json`, `citation_review.md` | `scripts/sample_citations.py` | Optional, in an answer experiment whose answerer is Claude. A fixed sample of its answered questions for the author to judge, what each label means, and the counts of the labels in `citation_labels.json` against the metrics. IDs and scores only |
 | `citation_labels.json` | the author, through `scripts/sample_citations.py --labels-from` | Optional. For each sampled answer, a label for each citation (S, P or N) and one for the answer (R, P or W), with an optional note |
 | `error_labels.json` | hand | Optional. A category and a note for each sampled miss, with who labelled them and whether the author reviewed them |
+| `labels.json` | the author in LangSmith, through `scripts/label_answers.py` | In the folder of a judge, which is no experiment and has no `config.json`. For 20 sampled answers of the agent, whether each is correct, with the rule and how they were drawn. IDs and labels only |
+| `<judge>.json` | `scripts/judge_answers.py --labels` | In the folder of a judge. How often this version of it says the same as `labels.json`, on which answers they differ, what it is told, the Git commit and what its judgments cost |
 | `rank_changes.json`, `rank_changes.md` | `scripts/track_ranks.py` | Optional, in an experiment with labels. Where the evidence is ranked in each later experiment, and how the labelled misses moved |
 
 All experiments are summarised in [docs/results.md](../docs/results.md).

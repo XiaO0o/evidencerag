@@ -11,7 +11,7 @@ What code can tell needs no judge: whether it was right to decline a question, a
 an answer has the very words of an annotator's. This is free. The judge gets the rest.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from hashlib import sha256
 
 from anthropic import AnthropicError
@@ -20,10 +20,14 @@ from langsmith import tracing_context
 from pydantic import BaseModel, Field
 
 from evidencerag import answer_scoring as scoring
+from evidencerag.agent import compare
 from evidencerag.agent.answers import Kept
 from evidencerag.agent.evaluate import Stopped
 from evidencerag.agent.middleware import cost_usd
 from evidencerag.agent.run import EFFORT, MODEL
+
+# What an evaluator is given for an answer: the question, the answer, and the right ones.
+Case = tuple[dict, dict, dict]
 
 # When an answer is right. The person who checks the judge goes by the same rule.
 RULE = """An answer is correct if it says the same as at least one of the annotators' answers.
@@ -86,6 +90,22 @@ class Judgments(Kept):
         )
 
 
+def cases(answers: dict[str, dict], questions: Iterable[dict]) -> dict[str, Case]:
+    """What an evaluator is given for each of these answers, by the ID of its question.
+
+    `questions` are those of evaluation.load_annotations, and can be more than were answered.
+    """
+    return {
+        question["question_id"]: (
+            {"paper_id": question["paper_id"], "question": question["question"]},
+            answers[question["question_id"]],
+            {"answers": compare.right_answers(question)},
+        )
+        for question in questions
+        if question["question_id"] in answers
+    }
+
+
 def decided(outputs: dict, reference_outputs: dict) -> bool | None:
     """Whether an answer is right, if code can tell. None if it takes a judge."""
     types = {answer["type"] for answer in reference_outputs["answers"]}
@@ -100,13 +120,17 @@ def decided(outputs: dict, reference_outputs: dict) -> bool | None:
     return True if words["answer_f1"] == 1 else None
 
 
+def annotated(reference_outputs: dict) -> list[str]:
+    """The annotators' answers to compare with. One who found none has none to give."""
+    found = (one for one in reference_outputs["answers"] if one["type"] != "none")
+    return [one["answer"] for one in found]
+
+
 def case_text(inputs: dict, outputs: dict, reference_outputs: dict) -> str:
     """What the judge is given of a question: no paper, and no evidence."""
     annotators = [
-        f"<annotator_answer>\n{answer['answer']}\n</annotator_answer>"
-        for answer in reference_outputs["answers"]
-        # An annotator who found no answer has none to compare with.
-        if answer["type"] != "none"
+        f"<annotator_answer>\n{answer}\n</annotator_answer>"
+        for answer in annotated(reference_outputs)
     ]
     return "\n\n".join(
         [
@@ -115,6 +139,12 @@ def case_text(inputs: dict, outputs: dict, reference_outputs: dict) -> str:
             f"<answer_to_check>\n{outputs['answer']}\n</answer_to_check>",
         ]
     )
+
+
+def checksum(cases: Iterable[Case]) -> str:
+    """Says whether these are the same cases as at another time."""
+    texts = [case_text(*case) for case in cases]
+    return sha256("\n\n\n".join(texts).encode()).hexdigest()
 
 
 def make_judge(

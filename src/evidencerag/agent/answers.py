@@ -15,6 +15,14 @@ from evidencerag.agent.build import found_ids
 from evidencerag.agent.run import Run
 from evidencerag.ask import AskError
 
+# The answers of the agent, and those of the recorded experiments.
+RUNS = Path("data/agent-runs")
+EXPERIMENTS = Path("data/experiments")
+
+
+class NoAnswers(AskError):
+    """There are no answers with this name."""
+
 
 class OtherVersion(AskError):
     """What is in a file is from another version of the agent, or of the judge."""
@@ -83,3 +91,23 @@ class Answers(Kept):
                 "cost_usd": run.cost_usd,
             }
         )
+
+
+def read(name: str) -> dict[str, dict]:
+    """Answers by the ID of their question. An empty one is a question that was declined.
+
+    `name` is that of a version of the agent (scripts/evaluate_agent.py), or of a recorded
+    experiment. An evaluator needs only the text of the answers.
+    """
+    path = RUNS / f"{name}.json"
+    if path.exists():
+        kept = json.loads(path.read_text(encoding="utf-8"))["runs"]
+        return {run["question_id"]: {"answer": run["answer"]} for run in kept}
+    path = EXPERIMENTS / name / "predictions.jsonl"
+    if not path.exists():
+        raise NoAnswers(f"there are no answers with the name {name!r}")
+    records = map(json.loads, path.read_text(encoding="utf-8").splitlines())
+    return {
+        record["question_id"]: {"answer": "" if record["refused"] else record["answer"]}
+        for record in records
+    }

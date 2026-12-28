@@ -333,9 +333,27 @@ python scripts/judge_answers.py first short-phrase
 
 `short-phrase` says which answers to judge: here those that `evaluate_agent.py --ask short-phrase` got. It can also be a recorded experiment, such as `2026-12-27_agent-haiku-open-papers`, or several names. `first` is a name you choose for this version of the judge. The script says what the judgments will cost, about $0.01 for the 53 questions, and asks you once. It stops when $0.02 is spent.
 
-It prints how many of the answers are correct. The judgments are kept under `data/judgments/`, which Git ignores, each with its reason. The same answer is never paid for twice. Nothing goes to LangSmith.
+It prints how many of the answers are correct. The judgments are kept under `data/judgments/`, which Git ignores, each with its reason. The same answer is never paid for twice.
 
-A judge can be wrong too. How it is checked: [agent_notes.md](agent_notes.md#a-model-as-judge-planned-2026-12-27).
+A judge can be wrong too. So a person labels some of the answers first, and then the two are compared. This is done in LangSmith, with the account and the key of a trace:
+
+```bash
+python scripts/label_answers.py short-phrase
+```
+
+The script draws 20 of the answers that take a judge. It puts them into an [annotation queue](https://docs.langchain.com/langsmith/annotation-queues), a list to go through with a form to fill in for each. In LangSmith, open **Annotation Queues** and choose `short-phrase, to label`. For each answer, say whether it is correct. The queue shows the rule, which is the one that the judge is given. When all 20 are done, save the labels and compare:
+
+```bash
+python scripts/label_answers.py short-phrase --save experiments/2026-12-27_judge/labels.json
+python scripts/judge_answers.py first short-phrase --labels experiments/2026-12-27_judge/labels.json
+```
+
+The second command prints how often the judge says the same as the labels, and the answers on which they differ, each with the judge's reason. It writes the result to `first.json`, next to the labels. These two files have IDs, labels and numbers, but no text of a paper.
+
+- **What goes to LangSmith.** Of each of the 20 answers: the question, the annotators' answers and the answer itself, as a short trace. It goes to the **Local** environment, with the same details of the program as other traces, and is kept as long as they are. All papers have to be among the 45 under CC BY or CC0. The judge and its judgments stay on this computer.
+- **What it costs.** A queue costs nothing.
+
+What came out, and what is not perfect about it: [agent_notes.md](agent_notes.md#a-model-as-judge-planned-2026-12-27).
 
 ### On a server
 

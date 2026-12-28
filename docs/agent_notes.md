@@ -440,7 +440,7 @@ Answer-F1 counts shared words. In the comparison above, the agent's longer answe
 
 A judge makes mistakes too, so it is checked before it is used:
 
-1. The author labels 20 of the other 37 answers, by the rule that the judge is given, and without seeing its judgments. The 37 are sorted by Answer-F1 and cut in half. Ten are drawn from each half with seed 0, so that right and wrong answers are both among them.
+1. The author labels 20 of the other 37 answers in LangSmith ([how to](usage.md#a-model-as-judge)), by the rule that the judge is given, and before the judge is asked. The 37 are sorted by Answer-F1 and cut in half. Ten are drawn from each half with seed 0, so that right and wrong answers are both among them.
 2. The judge is good enough if it agrees with at least 17 of the 20 labels. If not, the answers on which they differ are read, and its instructions are changed, twice at most. A changed judge is checked with ten new labels.
 3. Then it judges the 100 answers of each of the four flows in the comparison.
 
