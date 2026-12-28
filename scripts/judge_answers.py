@@ -46,8 +46,8 @@ from evidencerag.provenance import git_state
 from evidencerag.qasper_source import VERSION
 
 FOLDER = Path("data/judgments")
-# What a judgment costs, in dollars: a guess, until some have been paid for.
-COST = 0.0002
+# What a judgment costs, in dollars: a little more than the mean of the first 37.
+COST = 0.00014
 
 
 def labelled(content: dict, cases: dict[str, dict[str, judge.Case]]) -> dict:

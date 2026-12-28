@@ -447,3 +447,21 @@ A judge makes mistakes too, so it is checked before it is used:
 Expected: the judge agrees with 16 to 19 of the 20 labels. Where it does not, it is more often too kind than too strict.
 
 Two things are not perfect. The judge is the same model as the agent, and may like answers in its own way of writing. And the labels are from one person, who does not read the papers for them.
+
+### Is the judge good enough?
+
+Yes, by the rule above. It agrees with 19 of the 20 labels. The plan was committed first, in `39f0fba`. The author labelled the answers on 2026-12-27, and only then the judge was asked. The record is in [`first.json`](../experiments/2026-12-27_judge/first.json), next to the [labels](../experiments/2026-12-27_judge/labels.json).
+
+| | Judge: correct | Judge: not correct |
+| --- | --- | --- |
+| Author: correct | 15 | 0 |
+| Author: not correct | 1 | 4 |
+
+Both expectations were right, and the judge's instructions stay as they are.
+
+- **Its one mistake.** The question is how words are merged into one vertex of a graph. The paper has a rule for a group with more than one word stem. The answer gives this rule for words that share a stem. The rest is the same, and the judge's reason does not mention the difference. So it can miss a wrong detail in a long answer.
+- **Formulas that are missing.** QASPER's text has marks such as `INLINEFORM0` in place of formulas, and so have the annotators' answers. One of the 20 had three marks and little else, and was labelled as not correct. The paper has precision, recall and F1 there, as the answer says. So the label was changed, before the judge was asked. The judge gets only the marks. It said "correct" too, because they were "most likely" these three. That was a guess. Three of the 100 questions of the comparison have such a gap.
+- **Twenty labels are few.** With 19 of 20, the real share can be anything from 76% to 99% (95% interval). A judge that always says "correct" would agree with 15 of the 20. And only five labels are "not correct", of which the judge found four.
+- **What it cost.** The 37 judgments cost $0.0050, or $0.00013 each.
+
+The judge calls 36 of the 53 practice answers correct, which is 68%. Their Answer-F1 is 41.0%. Of the 37 answers that it judged, 26 have an Answer-F1 below 50%, and 17 of these are correct. So a low Answer-F1 often means other words, and not a wrong answer. These numbers were counted by hand from the kept judgments.
