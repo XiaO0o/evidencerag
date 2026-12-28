@@ -1168,7 +1168,7 @@ Fifteen of nineteen right.
 - **Whether a prompt with v2's answers and v1's citations would keep both.** It would need another run on train and on dev, and dev would be even less of a fresh look. The API credit left does not cover it before the run on test.
 - **How much the comparison varies between runs.** Each prompt answered each question once.
 
-**Consequence.** Prompt v1 stays the setting of the answer step: the run on test uses it, and so does the API. Dev has now been used twice for answers. v2's records stay, and the README reports it as tried and not adopted.
+**Consequence.** Prompt v1 stays the setting of the answer step: the run on test uses it, and so does the API. Dev has now been used twice for answers. v2's records stay, and [findings.md](findings.md#answers) reports it as tried and not adopted.
 
 ## Final run on test (planned 2026-12-17, before the runs)
 

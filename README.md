@@ -1,127 +1,263 @@
 # EvidenceRAG
 
 [![CI](https://github.com/XiaO0o/evidencerag/actions/workflows/ci.yml/badge.svg)](https://github.com/XiaO0o/evidencerag/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.14](https://img.shields.io/badge/python-3.14-4a6785)](#quick-start)
+[![License: MIT](https://img.shields.io/badge/license-MIT-4a6785)](LICENSE)
 
-Question answering over English scientific papers, with citations that can be checked against the source text and a retrieval pipeline whose quality is measured.
+Ask a question about a scientific paper and get an answer with the paragraphs it comes from.
 
-A user picks one paper from a fixed corpus and asks a question about it. The system retrieves the relevant paragraphs from that paper, generates an answer grounded in them with Claude Opus 5.5, cites the paragraphs it used, and says so when the evidence is insufficient. Retrieval and answers are evaluated against the human annotations in [QASPER](https://arxiv.org/abs/2105.03011): every choice was made on the training split and confirmed on dev, before one final run on the held-out test split.
+EvidenceRAG searches the paper, lets Claude answer from what it found, and shows the paragraphs behind the answer,
+so you can check it. When the paper has no answer, it can say so. How well this works is measured on
+[QASPER](https://arxiv.org/abs/2105.03011), a set of 5,049 questions that people answered by reading the papers.
 
-Built from November to December 2026. Every number on this page comes from a recorded experiment in [`experiments/`](experiments/). The results in full are in [docs/findings.md](docs/findings.md), and every command is in [docs/usage.md](docs/usage.md).
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/figures/pipeline-dark.svg">
+    <img src="docs/figures/pipeline-light.svg" width="846" alt="The question “By how much do they outperform standard BERT?” goes through the pipeline. The paragraph with the answer, s12:p000, is fifth in the ranking of BM25, sixth in the one by embeddings and fifth after the fusion of both. The reranker puts it first. Claude reads the first ten paragraphs and answers “up to four percentage points in accuracy”, citing s12:p000. If none of the ten had the answer, it would say that there is not enough evidence.">
+  </picture>
+  <br>
+  <em>One question on its way through the system. The paragraph with the answer starts in fifth and sixth place, and the reranker puts it first.</em>
+</p>
+
+[Demo](#demo) | [Quick start](#quick-start) | [How it works](#how-it-works) | [Results](#results) | [Agent](#agent) |
+[Limitations](#limitations)
 
 ## Demo
 
 https://github.com/user-attachments/assets/eb67b9da-a115-4133-a142-52e4d39cd2c8
 
-The first question gets an answer and the paragraph it comes from. The second asks for something the paper doesn't say, so the system declines. Both examples were hand-picked; the results on the whole test set are below. More about the video is in [docs/demo.md](docs/demo.md).
+The first question gets an answer and the paragraph it comes from. The second asks for something the paper doesn't
+say, so the system declines. Both examples were hand-picked; the results on the whole test set are [below](#results).
+More about the video is in [docs/demo.md](docs/demo.md).
 
-Papers shown, both under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): [Offensive Language and Hate Speech Detection for Danish](https://arxiv.org/abs/1908.04531), by Gudbjartur Ingi Sigurbergsson and Leon Derczynski, and [Is there Gender bias and stereotype in Portuguese Word Embeddings?](https://arxiv.org/abs/1810.04528), by Brenda Salenave Santana, Vinicius Woloszyn and Leandro Krug Wives.
+## Features
 
-## Final figures, on the held-out test split
+- Answers with citations. The web page shows the text of every paragraph it cites.
+- Can say that the evidence is not enough instead of guessing.
+- Searches on your own computer with BM25, embeddings, rank fusion and a reranker. Only the answer comes from the
+  Claude API.
+- Has a web page and a FastAPI server, with the papers, their vectors and a log of all questions in PostgreSQL with
+  pgvector.
+- Includes a LangChain agent that searches again when the first search was not enough.
+- Keeps the settings and results of every experiment in the repository. You can repeat the search experiments without
+  a key and compare them with the records.
 
-The configuration chosen on train and confirmed on dev, run once on the 1,451 test questions, which influenced no decision: the reranked fusion of BM25 and dense retrieval, then Claude Opus 5.5 answering from its first ten paragraphs. Every prediction was committed before test was processed.
+## Quick start
 
-| Measure | Test |
-| --- | --- |
-| Retrieval: Hit@5 | 82.4% [80.2, 84.5] |
-| Retrieval: Evidence Recall@5 | 74.1% [71.7, 76.4] |
-| Answers: Answer-F1 | 60.6% [58.8, 62.4] |
-| Answers: Evidence-F1 | 65.3% [63.2, 67.4] |
-| Answers: declined | 11.8% |
+You need Python 3.14.
 
-- **What they measure.** Hit@5: at least one annotated evidence paragraph is among the five retrieved. Evidence Recall@5: the share of the annotated evidence paragraphs among them. Answer-F1: the official QASPER token F1 between answer and reference. Evidence-F1: the F1 between the cited and the annotated evidence paragraphs. Both F1 scores take the best annotator. Brackets are 95% bootstrap intervals over papers.
-- **Far above the floors.** Declining every question scores 16.7% Answer-F1, and answering with the first retrieved paragraph 12.3%. Claude is above the first paragraph by 48.3 points of Answer-F1 [+46.3, +50.4].
-- **Refusals follow the evidence.** Claude declines 3.9% of the answerable questions whose evidence it was given, 26.0% of those whose evidence was not among its ten paragraphs, and 69.6% of the 79 that every annotator called unanswerable.
-- **Better than the metrics say.** The author judged 40 answered test questions against the papers: 32 answers are right (80% [68, 92]), 7 partly right and 1 wrong, and 63 of their 64 citations support the answer at least in part. The metrics understate both: 11 of the 32 right answers score Answer-F1 below 0.5, since added detail or other words lower a score that counts shared words, and 8 of the 31 fully supporting citations were marked by no annotator. One judge and a small sample: [discussion](docs/answer_notes.md#review-by-hand-of-the-final-run-planned-2026-12-17-before-the-reading).
-- All test figures, with their records: [docs/findings.md](docs/findings.md#final-figures-on-the-held-out-test-split).
+```bash
+git clone https://github.com/XiaO0o/evidencerag.git
+cd evidencerag
+python3.14 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[agent]"
+```
+
+**1. Get the papers.** This downloads QASPER, checks it and splits its papers into paragraphs.
+
+```bash
+python scripts/download_qasper.py
+python scripts/process_qasper.py
+```
+
+**2. Search a paper.** This needs no key. It prints the five paragraphs that fit the question best.
+
+```bash
+python scripts/search.py 1908.04531 "How large was the dataset of Danish comments?"
+```
+
+**3. Ask the agent.** Copy `.env.example` to `.env` and put your key for the Claude API there. The script asks you
+before it sends a question. Two questions in one command are one conversation, so the second can refer to the first:
+
+```bash
+python scripts/ask_agent.py 1908.04531 "How large was the dataset of Danish comments?" \
+    "And which sites are they from?"
+```
+
+It shows what the agent searched for, the answer, the paragraphs it cites and the cost. Here the lists of paragraphs
+are shortened:
+
+```text
+How large was the dataset of Danish comments?
+request: 1,854 tokens in, 0 of them from the cache, 129 out
+  search_paper: Danish dataset size number of comments annotated offensive language
+  search_paper: Reddit and Facebook comments dataset Danish statistics
+  found: 1908.04531:s03:p016, 1908.04531:s04:p000, 1908.04531:s05:p002, ...
+  found: 1908.04531:s04:p000, 1908.04531:s03:p014, 1908.04531:s03:p015, ...
+request: 3,702 tokens in, 1,850 of them from the cache, 100 out
+
+answered: 3600 user-generated comments (800 from Facebook/Ekstra Bladet, 1400 from
+r/DANMAG and 1400 from r/Denmark on Reddit)
+cites: 1908.04531:s03:p016
+cost: $0.000596
+
+And which sites are they from?
+request: 3,822 tokens in, 3,700 of them from the cache, 118 out
+
+answered: Reddit (subreddits r/DANMAG and r/Denmark) and Facebook (the public page of
+the Danish media company Ekstra Bladet)
+cites: 1908.04531:s03:p016, 1908.04531:s03:p014, 1908.04531:s03:p015
+cost: $0.000111
+```
+
+### Web page
+
+The page in the video also needs the vectors of all paragraphs. Building them takes about half an hour on a Mac with
+Apple silicon. After that, Docker starts the database and the server with the key from `.env`. The first start builds
+an image of about 6 GB.
+
+```bash
+pip install -e ".[dense]"
+python scripts/build_embeddings.py experiments/2026-11-17_dense-qwen3
+python scripts/build_embeddings.py experiments/2026-12-05_dev-dense-qwen3
+docker compose -f compose.yaml -f compose.online.yaml up
+```
+
+Then open http://127.0.0.1:8000, or send questions to `POST /ask`. A new question costs about 1.5 cents, and the
+server stops sending once it has spent 1 dollar. The [guide](docs/usage.md) has all options, and shows how to run the
+server without Docker.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    Q["Question about one paper"] --> B["BM25<br>stemming, section headings"]
-    Q --> D["Dense retrieval<br>Qwen3-Embedding-0.6B"]
-    B --> F["Reciprocal rank fusion"]
-    D --> F
-    F -->|first 20| R["Cross-encoder reranking<br>Qwen3-Reranker-0.6B"]
-    R -->|first 10, with the abstract| C["Claude Opus 5.5"]
-    C --> A["Answer that cites<br>paragraph IDs"]
-    C --> N["Refusal when the<br>evidence is insufficient"]
+1. Every paper is split into paragraphs with fixed IDs. `1909.08402:s12:p000` stands for the paper, the section and the
+   paragraph, so a citation always leads to the same text.
+2. Two searches rank the paragraphs. BM25 looks for the words of the question, and Qwen3-Embedding-0.6B for a similar
+   meaning.
+3. Reciprocal rank fusion merges the two rankings.
+4. Qwen3-Reranker-0.6B reads the question together with each of the first 20 paragraphs and sorts them again.
+5. Claude Opus 5.5 gets the first ten and the abstract. It answers and names its paragraphs, or says that the evidence
+   is not enough. An answer that cites a paragraph it was not given is thrown away.
+
+## Results
+
+The methods were chosen on the training questions of QASPER and checked on its development questions. Then the
+finished system answered the 1,451 test questions, once:
+
+| Test set | Answer-F1 | Evidence-F1 | Declined |
+| :-- | --: | --: | --: |
+| **EvidenceRAG** | **60.6%** | **65.3%** | 11.8% |
+| Answer with the first paragraph found | 12.3% | 36.8% | 0% |
+| Decline every question | 16.7% | 29.2% | 100% |
+
+Answer-F1 compares the words of an answer with those of the people who read the paper. Evidence-F1 compares the cited
+paragraphs with the ones they marked. QASPER's own evaluation script gives the same scores.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/figures/scores-dark.svg">
+    <img src="docs/figures/scores-light.svg" width="846" alt="Three plots with 95% intervals. Left: share of development questions with evidence among the first five paragraphs. Random order 21.8%, BM25 55.9%, with stemming and headings 62.2%, embeddings 67.9%, fusion 73.1%, with the reranker 77.7%. Middle: Answer-F1 and Evidence-F1 on the test set, as in the table. Right: declined test questions. 3.9% when the evidence was among the ten paragraphs, 26.0% when it was not, 69.6% when the paper has no answer.">
+  </picture>
+  <br>
+  <em>What each search step adds on the development set, the scores on the test set, and when the system declines there. The lines are 95% intervals.</em>
+</p>
+
+- For 82.4% of the test questions with evidence in the text, some of it is among the first five paragraphs.
+- The system declined 3.9% of the questions for which it had the evidence, and 69.6% of those that have no answer in
+  the paper. So it still answers about 3 in 10 of the questions without an answer.
+- In a check by hand of 40 answers, 32 were right, 7 partly right and 1 wrong. 63 of their 64 citations support the
+  answer at least in part.
+- Answer-F1 counts shared words, so a right answer in other words gets a low score. 11 of the 32 right answers have an
+  Answer-F1 below 50%.
+
+<details>
+<summary>Every search step, on the training and the development set</summary>
+
+The share of questions with evidence among the first five paragraphs (Hit@5), and the share of all evidence that is
+there (Recall@5):
+
+| Method | Hit@5, train | Hit@5, dev | Recall@5, train | Recall@5, dev |
+| :-- | --: | --: | --: | --: |
+| Random order | 18.4% | 21.8% | 12.5% | 15.3% |
+| BM25 | 48.9% | 55.9% | 39.7% | 46.6% |
+| BM25 with stemming and headings, without the abstract | 58.5% | 62.2% | 48.4% | 53.6% |
+| Embeddings | 62.2% | 67.9% | 52.5% | 58.5% |
+| Fusion of the last two | 67.3% | 73.1% | 57.5% | 63.9% |
+| **Fusion and reranker** | **74.8%** | **77.7%** | **64.9%** | **68.7%** |
+
+2,098 training and 888 development questions have evidence in the text. Most development questions were answered by
+two or three people and most training questions by one, so the two sets cannot be compared with each other.
+
+</details>
+
+The [findings](docs/findings.md) have all numbers with their intervals, a comparison of Opus, Sonnet and Haiku, and a
+second prompt that was tried and not used. For each comparison, the expected result was committed before the run. To
+check a recorded experiment, run it again. This one takes a few seconds and needs no key:
+
+```bash
+python scripts/evaluate_retrieval.py experiments/2026-11-17_bm25-combined --verify
 ```
 
-- **Retrieval runs locally.** Each paper is split into paragraphs with stable IDs, and a question is asked about one paper. BM25 and dense retrieval rank its paragraphs, with the abstract left out of the ranking. Reciprocal rank fusion (k = 60) merges the two rankings, and a cross-encoder reorders the first 20.
-- **Answering.** Claude Opus 5.5 receives the first ten paragraphs, with the abstract as background. It cites the paragraphs its answer rests on, or declines when none of them states what is needed. Its responses are stored, so scoring and re-checking cost nothing.
-- **Serving.** A FastAPI server answers `POST /ask` and serves a web page to find a paper and ask about it, in English or French, light or dark. PostgreSQL with pgvector holds the papers, the paragraph vectors and a log of every question. A stored response is reused at no cost, and a new question is sent within a budget. `docker compose up` starts the database, the API and the page, offline by default.
+## Agent
 
-## How it was evaluated
+The pipeline above searches once. The agent, built with [LangChain](https://www.langchain.com/), decides itself what
+to search for and how often. It uses Claude Haiku 5.5 and BM25, so it needs no GPU and no database.
 
-- **Each split had one role, fixed before any run.** Methods and settings were compared and chosen on train (2,593 questions). Dev (1,005) confirmed the choices once, unchanged. Test (1,451) was processed only for the final run, and a second run of the same configuration on it is refused.
-- **Predictions before results.** Each run's prediction, and the rule that would decide between settings, were committed before the run.
-- **The official metrics.** The answer scores match the official QASPER evaluator on every run, by answer type too.
-- **Paired comparisons.** Methods are compared on the same questions, with 95% bootstrap intervals over papers.
-- **Floors.** Two answerers that need no model, one declining every question and one answering with the first retrieved paragraph, show what the metrics give for nothing.
-- **Read by hand.** Misses were read and labelled at each stage, and the author judged a random sample of the final answers against the papers. Labels made by Claude (AI assistant) say so, and say whether the author reviewed them.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/figures/agent-dark.svg">
+    <img src="docs/figures/agent-light.svg" width="846" alt="Left: the agent. A question goes to Claude Haiku, which sends queries to the BM25 search and gets five paragraphs each time, for up to five rounds. Its citations are checked before the answer is given. Right: the scores of the agent minus those of the pipeline, with 95% intervals. Against the pipeline with Haiku, Answer-F1 +1.6 and Evidence-F1 +8.3. Against the pipeline with Haiku and BM25 only, +1.7 and +5.4. Against the pipeline with Opus, −7.5 and −1.2.">
+  </picture>
+  <br>
+  <em>The agent, and its scores minus those of the pipeline on the same 100 questions. A line that crosses zero shows no clear difference.</em>
+</p>
 
-## What was found
+| 100 questions | Answer-F1 | Evidence-F1 | Judged right | Cost of a question |
+| :-- | --: | --: | --: | --: |
+| Agent, Haiku | 45.5% | 49.9% | 66% | $0.0006 |
+| Pipeline, Haiku | 43.9% | 41.6% | 56% | $0.0004 |
+| Pipeline, Opus | 53.0% | 51.1% | 73% | $0.0150 |
 
-- **Each retrieval step paid off on train and held on dev.** Hit@5 on train went from 48.9% with default BM25 to 74.8% with the reranked fusion, and each of the four steps was confirmed on dev. [Retrieval notes](docs/retrieval_notes.md)
-- **Part of a gain was the metric.** About a third of the 9.7-point gain of the combined BM25 changes over the baseline came from leaving the abstract out of the ranking. The abstract is never annotated as evidence, so that part reflects the metric rather than better retrieval. [Details](docs/retrieval_notes.md#bm25-variants-planned-2026-11-17-before-any-run)
-- **Reranking was the largest single step**: 7.4 points of Hit@5 over fusion [+5.6, +9.2], at about 1 s a question instead of 22 ms. [Details](docs/retrieval_notes.md#reranking-planned-2026-12-05-before-the-run)
-- **Most of the missing answer points lie beyond retrieval.** On a fixed sample of 100 training papers, a perfect ranking of the ten paragraphs would add only 3.3 points of Answer-F1 [+1.5, +5.2]. [Details](docs/findings.md#answers)
-- **Sonnet and Haiku scored lower.** On the same sample, Sonnet 5.5 and Haiku 5.5 scored 7.6 and 9.4 points less Answer-F1 than Opus 5.5, mostly on yes/no questions. [Details](docs/findings.md#answers)
-- **A rule fixed in advance rejected a better-looking prompt.** A second prompt raised Answer-F1 on train and on dev, but lowered Evidence-F1 on dev by 1.2 points [−2.3, −0.0], so the test run used the first prompt. [Details](docs/answer_notes.md#prompt-v2-planned-2026-12-16-before-the-runs)
+These are training questions, so the scores cannot be compared with those of the test set. "Judged right" is the
+verdict of a model that compares each answer with the ones in QASPER. It agreed with 19 of 20 labels made by hand.
 
-## Running it
+- With the same model, the agent does better than the pipeline, although its search is simpler. It has 8.3 points more
+  Evidence-F1 (95% interval 0.8 to 16.1), and 10 more of its 100 answers are judged right (1 to 17). Its Answer-F1 is
+  not clearly higher.
+- The pipeline with Opus still has the best Answer-F1, at about 24 times the cost of the agent.
+- [LangSmith](https://www.langchain.com/langsmith) can record every step, score new answers and send a message when
+  too many of them are unusable.
+- The agent also runs as a server, on your computer or in the cloud, where users see only their own conversations.
+- A second agent, on Deep Agents, writes a one-page brief of a paper in which every point cites its paragraphs.
 
-Retrieval, the database, the API and the web page run on one computer, and answers come from the Claude API. [docs/usage.md](docs/usage.md) gives every command.
+The [guide](docs/usage.md#agent) shows how to run all of this, and the [notes](docs/agent_notes.md) say what was
+learned.
 
-- **Without a key**: download QASPER, with its SHA-256 sums checked; process it; run the retrieval experiments and the two floors, and check them against their records with `--verify`; run the tests.
-- **Answers need the Claude API**: sign in with `ant auth login`, or set `ANTHROPIC_API_KEY`. A new question costs about $0.015, and the server stops sending at its budget, $1 by default.
-- **Not in the repository**: the data, and the stored responses of the experiments, since answers can quote the papers. An offline server answers only the questions whose responses are stored on its computer.
-- **Docker**: once the data files are built, `docker compose up` starts PostgreSQL with pgvector, loads it, and serves the API and the web page at http://127.0.0.1:8000, offline. With `compose.online.yaml`, new questions are sent with the key.
+## Project structure
+
+| Folder | Content |
+| :-- | :-- |
+| [src/evidencerag](src/evidencerag) | The library: search, answers, scoring, database, API, `web/` with the page and `agent/` with the agents |
+| [scripts](scripts) | The commands |
+| [experiments](experiments) | Settings and results of every experiment |
+| [tests](tests) | Tests, which need no key and run on every pull request |
+| [agents](agents/paper_brief) | Instructions for the agent that writes a brief |
+| [deploy](deploy/agent_server) | The agent as a server |
+| [docs](docs) | [Guide](docs/usage.md), [findings](docs/findings.md), and notes on the [data](docs/data_notes.md), the [search](docs/retrieval_notes.md), the [answers](docs/answer_notes.md) and the [agent](docs/agent_notes.md). `docs/figures/draw.py` draws the figures of this page and needs matplotlib |
 
 ## Limitations
 
-- **One paper at a time**, from QASPER's papers only. Not planned: arbitrary PDF upload, OCR, cross-paper synthesis, multi-agent workflows, model fine-tuning.
-- **The metrics count shared words and annotated paragraphs**, so they understate right answers in other words and supporting paragraphs that no annotator marked. The review by hand measured both, with one judge and 40 questions.
-- **Not every label was reviewed.** Of the five sets of labels Claude made while reading misses and disagreements, the author reviewed two; the others are marked as not reviewed. The French of the web page was written by an AI assistant and has not been reviewed by the author or by a French speaker.
-- **Slow, and for one user.** About 1 s of retrieval a question on the Mac's GPU and 7 s on the CPU in Docker, one question at a time, with no authentication and no streaming.
-- **Test is not served.** The API loads the papers of train and dev only.
-- **Not run from a fresh clone on another computer.** Each step was run during the project, and CI runs the lint and the tests on every pull request and every push to `main`.
+- It answers questions about one paper at a time, and only about the 1,169 QASPER papers that are not in the test set.
+  You cannot upload a PDF.
+- The check by hand is small: 40 answers, read by one person.
+- The page is made for one user on their own computer. It has no login and answers one question at a time. A search
+  takes about 1 s on the GPU of a Mac and 7 s in Docker.
+- Everything was run on one Mac with Apple silicon. On other computers only the tests have run. In Docker, the page has
+  been tried with stored answers, but not yet with new questions.
+- The French version of the page was written by an AI and has not been checked by a French speaker.
+- The agent was compared on 100 questions, each asked once, so small differences may be chance.
 
-## Repository layout
+## License
 
-| Path | Contents |
-| --- | --- |
-| `src/evidencerag/` | Library code, importable as `evidencerag` |
-| `src/evidencerag/web/` | The web page: HTML, CSS and plain JavaScript, served as they are, without a build step |
-| `scripts/` | Command-line entry points that call the library |
-| `agents/` | Instructions for the agent that writes a brief of a paper |
-| `deploy/` | What LangChain's Agent Server needs to run the agent |
-| `tests/` | pytest tests |
-| `Dockerfile`, `compose.yaml`, `compose.online.yaml` | The image and the services that `docker compose up` starts, offline; online with the second compose file |
-| `docker/constraints.txt` | The versions of the libraries the image installs |
-| `docs/usage.md` | Every command: setup, data, search, the API, the web page, Docker and the experiments |
-| `docs/findings.md` | The results in full: test, train and dev, and what was built week by week |
-| `docs/demo.md` | The demo video: how its papers and questions were chosen, its captions, how it was made, and its credits |
-| `docs/data_notes.md` | Where the data comes from, what it looks like, and what the statistics imply |
-| `docs/qasper_stats.md` | Generated statistics tables |
-| `docs/qasper_processing.md` | Generated counts of the processed corpus and annotations |
-| `docs/retrieval_notes.md` | Retrieval and evaluation design decisions, verification, findings and limitations |
-| `docs/error_analysis.md` | Why the BM25 baseline misses, and what to try next |
-| `docs/answer_notes.md` | Answer scoring and answer design decisions, checks, findings and limitations; serving them through the API, from PostgreSQL, with a query log, error handling and a web page |
-| `docs/agent_notes.md` | The agent built with LangChain: what its requests hold, how they were made cheaper, what was left out, a version on Deep Agents, the agent on a server, how it compares with the fixed flow, and how LangSmith watches its new traces |
-| `docs/results.md` | Generated summary of all recorded experiments |
-| `experiments/` | One folder per experiment: configuration, results, code and data versions. `experiments/samples/` holds fixed samples of papers |
-| `docs/weekly/` | Weekly log: what was done, what was found, what is next |
-| `data/` | Local data files; git-ignored, never committed |
-| `.github/workflows/ci.yml` | Lint and tests on every pull request and every push to `main` |
-| `LICENSE` | The MIT license, for the code |
+The code is under the [MIT license](LICENSE). QASPER (Dasigi et al., 2021) is under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It is downloaded from its source and not part of this
+repository.
 
-## Built with
+The papers shown on this page and in the video are also under CC BY 4.0:
 
-Python 3.14; BM25 written in the package, with Snowball stemming; PyTorch and sentence-transformers, with Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B; Claude Opus 5.5 through the Anthropic SDK; FastAPI and uvicorn; PostgreSQL 18 with pgvector and psycopg; a web page in plain HTML, CSS and JavaScript; Docker Compose; pytest, ruff and GitHub Actions.
-
-## Data and license
-
-The papers, questions and annotations are those of [QASPER](https://arxiv.org/abs/2105.03011) v0.3 (Dasigi et al., 2021), under CC BY 4.0 according to its [dataset card](https://huggingface.co/datasets/allenai/qasper). [`scripts/download_qasper.py`](scripts/download_qasper.py) downloads them from the official archives and checks them; they are not redistributed here. The code is under the [MIT license](LICENSE).
+- [Enriching BERT with Knowledge Graph Embeddings for Document Classification](https://arxiv.org/abs/1909.08402), by
+  Malte Ostendorff, Peter Bourgonje, Maria Berger, Julian Moreno-Schneider, Georg Rehm and Bela Gipp
+- [Offensive Language and Hate Speech Detection for Danish](https://arxiv.org/abs/1908.04531), by Gudbjartur Ingi
+  Sigurbergsson and Leon Derczynski
+- [Is there Gender bias and stereotype in Portuguese Word Embeddings?](https://arxiv.org/abs/1810.04528), by Brenda
+  Salenave Santana, Vinicius Woloszyn and Leandro Krug Wives

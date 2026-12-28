@@ -1,6 +1,6 @@
 # The demo video
 
-The [video at the top of the README](../README.md#demo), 64 seconds without sound and with English captions, shows the [web page](usage.md#web-page), served offline, answer two stored questions: one with a citation, and one it declines. The two examples were chosen to show what the system does; how well it does it is measured by the [final figures](findings.md#final-figures-on-the-held-out-test-split). Planned in [issue #57](https://github.com/XiaO0o/evidencerag/issues/57).
+The [video in the README](../README.md#demo), 64 seconds without sound and with English captions, shows the [web page](usage.md#web-page), served offline, answer two stored questions: one with a citation, and one it declines. The two examples were chosen to show what the system does; how well it does it is measured by the [final figures](findings.md#final-figures-on-the-held-out-test-split). Planned in [issue #57](https://github.com/XiaO0o/evidencerag/issues/57).
 
 ## Choosing the papers and the questions (planned 2026-12-20, before the recording)
 

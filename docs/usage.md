@@ -181,7 +181,7 @@ The image's size, the times to build and start it and the memory used, measured 
 
 ## Agent
 
-The API searches a paper once and then answers. The agent, built with LangChain, searches as often as it needs. Claude Haiku 5.5 writes the queries, reads what BM25 finds, searches again if that is not enough, and answers with citations. The agent is not part of the API or the web page, and none of the figures in the README or in [findings.md](findings.md) come from it. How it compares with the fixed flow: [agent_notes.md](agent_notes.md#result-on-the-100-questions).
+The API searches a paper once and then answers. The agent, built with LangChain, searches as often as it needs. Claude Haiku 5.5 writes the queries, reads what BM25 finds, searches again if that is not enough, and answers with citations. The agent is not part of the API or the web page, and none of the final figures in the README or in [findings.md](findings.md) come from it. How it compares with the fixed flow: [agent_notes.md](agent_notes.md#result-on-the-100-questions).
 
 It needs the `agent` extra and the corpus from [Data](#data), but no database. Without the extra its tests are skipped; CI runs them in a job of their own:
 
