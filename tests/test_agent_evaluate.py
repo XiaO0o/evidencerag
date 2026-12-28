@@ -553,6 +553,17 @@ def test_without_upload_the_steps_of_the_agent_are_not_sent_either(
     assert sent_to(langsmith, "/") == []
 
 
+def test_what_the_searches_found_is_kept_with_the_answer(practice, live, answers):
+    target, _ = live(*REPLIES)
+    evaluate.experiment(target, practice, "test", upload=False, about={})
+    first, second = answers.runs
+    # The first question took a search and an answer. The second one was declined at once.
+    assert (first["requests"], second["requests"]) == (2, 1)
+    # Everything that was found is there, and not only what the answer cites.
+    assert set(first["found"]) > set(first["evidence"]) == {FIRST}
+    assert second["found"] == []
+
+
 def test_an_answer_that_is_kept_is_not_paid_for_again(practice, live, answers):
     target, _ = live(*REPLIES)
     before = evaluate.experiment(target, practice, "test", upload=False, about={})
@@ -689,6 +700,20 @@ def test_the_script_asks_the_agent_after_a_yes(langsmith, ask_now, capsys):
     kept = json.loads(ask_now.path.read_text(encoding="utf-8"))
     assert [answer["question_id"] for answer in kept["runs"]] == ["size", "both"]
     assert sent_to(langsmith, "/") == []
+
+
+def test_the_script_can_ask_the_questions_of_the_comparison(langsmith, ask_now):
+    ask_now("--split", "comparison")
+    kept = json.loads(ask_now.path.read_text(encoding="utf-8"))
+    assert [answer["question_id"] for answer in kept["runs"]] == ["missing", "trees"]
+
+
+def test_the_questions_of_the_comparison_have_no_answers_from_before(
+    evaluate_agent, capsys
+):
+    with pytest.raises(SystemExit):
+        evaluate_agent(RUNS, "--split", "comparison")
+    assert "--split comparison needs --ask" in capsys.readouterr().err
 
 
 def test_the_script_asks_nothing_without_a_yes(langsmith, ask_now):

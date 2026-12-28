@@ -10,6 +10,7 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+from evidencerag.agent.build import found_ids
 from evidencerag.agent.run import Run
 from evidencerag.ask import AskError
 
@@ -57,6 +58,9 @@ class Answers:
             "outcome": run.outcome,
             "answer": run.answer.text,
             "evidence": list(run.answer.evidence),
+            # All that its searches found: was the right paragraph among it?
+            "found": sorted(found_ids(run.messages)),
+            "requests": sum(message.type == "ai" for message in run.messages),
             "usage": run.usage,
             "cost_usd": run.cost_usd,
         }

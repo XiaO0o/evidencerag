@@ -295,6 +295,32 @@ With `--upload`, LangSmith also keeps the experiment. There you can sort the ans
 
 What the scores show: [agent_notes.md](agent_notes.md#scores-2026-12-27).
 
+### Against the fixed flow
+
+The agent is compared with the fixed flow on the 100 questions of `comparison`, each asked once. What is compared, and what was expected before, is in the `config.json` of [`experiments/2026-12-27_agent-haiku-open-papers/`](../experiments/2026-12-27_agent-haiku-open-papers/). First ask the agent, for about $0.07:
+
+```bash
+python scripts/evaluate_agent.py --ask comparison --split comparison --budget 0.12
+```
+
+The fixed flow answers the same questions with the same model, once with the reranker's paragraphs and once with those of the agent's search. Both are answer experiments like the others ([Evaluation](#evaluation)), and cost about $0.03 together:
+
+```bash
+python scripts/build_contexts.py experiments/2026-11-17_bm25-combined
+python scripts/generate_answers.py experiments/2026-12-27_answers-haiku-v1-k10-open-papers --yes
+python scripts/evaluate_answers.py experiments/2026-12-27_answers-haiku-v1-k10-open-papers
+python scripts/generate_answers.py experiments/2026-12-27_answers-haiku-v1-k10-bm25-open-papers --yes
+python scripts/evaluate_answers.py experiments/2026-12-27_answers-haiku-v1-k10-bm25-open-papers
+```
+
+Then compare them. This is free, sends nothing, and needs no LangChain:
+
+```bash
+python scripts/compare_agent.py experiments/2026-12-27_agent-haiku-open-papers
+```
+
+It prints the scores of the agent and of each run of the fixed flow, and the mean difference on the same questions with its 95% interval. If the interval lies above zero, the agent is better. If it lies below, it is worse. If zero is in it, the result is not clear. With `--verify`, a recorded comparison is computed again and nothing is written.
+
 ### On a server
 
 `ask_agent.py` forgets a conversation when it ends. The agent for questions can also run on LangChain's [Agent Server](https://docs.langchain.com/langsmith/agent-server), which keeps the conversations and is asked over HTTP. On this computer it needs no Docker and no LangSmith account.

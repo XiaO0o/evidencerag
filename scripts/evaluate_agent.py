@@ -2,9 +2,11 @@
 
 Usage:
     python scripts/evaluate_agent.py [--ask NAME] [--budget USD] [--upload]
+    python scripts/evaluate_agent.py --ask NAME --split comparison [--budget USD]
 
 The questions are those of the split "practice" of the dataset in LangSmith
-(scripts/upload_dataset.py).
+(scripts/upload_dataset.py). The agent is improved with these. The split "comparison" is
+for the comparison with the fixed flow (scripts/compare_agent.py), and for nothing else.
 
 Without --ask, the answers are those from before: scripts/trace_questions.py keeps them in
 data/agent-runs/open-papers.json. Nothing is asked again, and no request goes to the Claude
@@ -133,6 +135,12 @@ def main() -> None:
         help="ask the agent as it is now, and keep its answers under this name (paid)",
     )
     parser.add_argument(
+        "--split",
+        choices=("practice", "comparison"),
+        default="practice",
+        help="which questions (default: %(default)s)",
+    )
+    parser.add_argument(
         "--budget",
         type=float,
         default=0.06,
@@ -145,6 +153,8 @@ def main() -> None:
         "--processed", type=Path, default=Path("data/processed") / f"qasper-v{VERSION}"
     )
     args = parser.parse_args()
+    if args.split == "comparison" and not args.ask:
+        parser.error("--split comparison needs --ask: there are no answers from before")
 
     # What the shell already sets is kept.
     load_dotenv(".env")
@@ -155,7 +165,7 @@ def main() -> None:
         if not os.environ.get(key):
             sys.exit(f"{key} is not set: put it in .env (see .env.example)")
     try:
-        examples = evaluate.questions("practice")
+        examples = evaluate.questions(args.split)
     except LangSmithError as error:
         sys.exit(f"{error}\nIs the dataset there? See scripts/upload_dataset.py")
 

@@ -359,3 +359,28 @@ So part of the 17 points of round 1 was luck. The second run is better than the 
 The fixed flow varies less. Claude Opus answered the 291 questions of a sample twice, and the two runs were 0.2 points apart in both scores ([results](results.md#paired-comparisons-of-answers)). Whether this comes from the model or from the flow is not known.
 
 For the 100 questions, a 95% interval of about 7 points to each side is to be expected if every question is asked once. If the agent were asked three times, it would be about 6. Most of the spread comes from the questions, and not from the runs. So each question is asked once, as planned.
+
+## The agent against the fixed flow (planned 2026-12-27)
+
+The 100 questions about the 31 other open papers were kept for this. The agent is asked each of them once, with the prompt as it is after round 1. The fixed flow gets the same questions with the same model, Claude Haiku 5.5:
+
+| | Search | How often |
+| --- | --- | --- |
+| Agent | BM25, five paragraphs each time | As often as the model wants, in its own words |
+| Fixed flow | The reranker, ten paragraphs | Once, with the question |
+| Fixed flow with the agent's search | BM25, ten paragraphs | Once, with the question |
+
+The agent differs from the fixed flow in two ways: its search is weaker, and it can search again. The third row has the agent's search, and is like the fixed flow in everything else. So it shows which of the two makes a difference. The stored answers of Claude Opus to the same questions are put next to these, for free.
+
+The flows are compared question by question. Each question gives the difference of two scores, and the mean of these differences gets a 95% interval by drawing whole papers. If the interval lies above zero, the agent is better, and if it lies below, it is worse. If zero is in it, the result is not clear.
+
+This was counted before any of the 100 questions was asked:
+
+- For 81 of them, an annotator marked at least one paragraph. The reranker's ten paragraphs hold a marked one for 68 of the 81, and those of BM25 for 60.
+- In the second run on the 53 practice questions, the agent's searches found a marked paragraph for 37 of 42. The reranker's ten paragraphs hold one for 37 too, and those of BM25 for 36. The agent searched 3.1 times a question, sometimes twice in one request, made 2.9 requests, and found 10 different paragraphs (counted by hand in the traces).
+
+On the practice questions, the three hardly differ in what they find. On the 100, the reranker finds more than BM25, and the comparison will show whether the agent makes up for that by searching again. It is expected to be about as good as the fixed flow with the same model: Answer-F1 between 37% and 49%, Evidence-F1 between 38% and 51%, and no clear difference in either setting. The full predictions are in the `config.json` of the three experiments: [the agent](../experiments/2026-12-27_agent-haiku-open-papers/config.json), [the fixed flow](../experiments/2026-12-27_answers-haiku-v1-k10-open-papers/config.json), and [the fixed flow with the agent's search](../experiments/2026-12-27_answers-haiku-v1-k10-bm25-open-papers/config.json).
+
+Two things are not perfect. Five of the 100 questions were asked once before, to measure the cache. And the search and the prompt of the fixed flow were chosen on train, which holds these questions too, while the agent was improved with others. That may favour the fixed flow a little.
+
+Whatever comes out, the app and the README keep the fixed flow.

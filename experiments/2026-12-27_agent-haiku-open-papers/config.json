@@ -1,0 +1,16 @@
+{
+  "description": "The LangChain agent answers the 100 questions, each once: Claude Haiku 5.5 at effort medium, with the BM25 of 2026-11-17_bm25-combined, five paragraphs a search and at most six requests a question (docs/agent_notes.md). It was improved with 53 questions about 14 other papers. It is compared with three runs of the fixed flow: the same model with the reranker's paragraphs, the same model with the agent's search, and Claude Opus 5.5 with the reranker's paragraphs.",
+  "prediction": "Answer-F1 is between 37% and 49%, and Evidence-F1 between 38% and 51%. Against the fixed flow with the same model and the reranker, Answer-F1 is between 7 points lower and 5 higher, and Evidence-F1 between 10 lower and 2 higher. Against the one with the agent's search, both are between 5 points lower and 8 higher. All four intervals include zero, because they reach about 7 points to each side. Against Opus, Answer-F1 is worse. The searches find the annotated evidence for 60 to 70 of the 81 questions that have any. The agent declines 8 to 20 questions, makes about 3 requests a question, and costs about $0.0007 a question. The fixed flow with Haiku costs $0.0004 without the discount for batches.",
+  "split": "train",
+  "sample": "train-31-open-papers",
+  "answers": "comparison",
+  "compare_with": [
+    "2026-12-27_answers-haiku-v1-k10-open-papers",
+    "2026-12-27_answers-haiku-v1-k10-bm25-open-papers",
+    "2026-12-11_answers-opus-v1-k10"
+  ],
+  "bootstrap": {
+    "samples": 1000,
+    "seed": 0
+  }
+}
