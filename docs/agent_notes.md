@@ -486,3 +486,42 @@ This was expected before the judge was asked. It was known by then what code dec
 All three intervals are expected to include zero. Against Opus, this would be less than Answer-F1 has shown.
 
 One more thing is not perfect here. The author's 20 labels are all for answers of the agent. How well the judge does with the answers of the other flows was not checked.
+
+### What the judge says of the four flows
+
+The predictions were committed first, in `1e6da7c`. The judge was asked after that, on 2026-12-27. The 213 judgments cost $0.029. Nothing went to LangSmith. The record is in [`judged.json`](../experiments/2026-12-27_agent-haiku-open-papers/judged.json), in the folder of the comparison.
+
+| | Correct | Answer-F1 | The agent against it, in points correct |
+| --- | --- | --- | --- |
+| Agent, Haiku | 66% | 45.5% | |
+| Fixed flow, Haiku | 56% | 43.9% | +10.0 (+1.0 to +17.3), better |
+| Fixed flow with the agent's search, Haiku | 57% | 43.8% | +9.0 (-1.1 to +19.3), not clear |
+| Fixed flow, Opus | 73% | 53.0% | -7.0 (-14.7 to 0.0), not clear |
+
+By Answer-F1, the agent was 1.6 points ahead of the fixed flow with the same model. By the judge, it is 10 points ahead. So Answer-F1 hid a part of what the agent gets right. But this is not a firm result:
+
+- **It is only just clear.** On 15 questions only the agent is right, and on 5 only the fixed flow. If any one of the 15 had gone the other way, zero would be in the interval. Against Opus it is just not clear: the interval ends at zero.
+- **The rule favours long answers.** An answer may say more than the annotator's. Half of the agent's answers have 17 words or more, and half of the fixed flow's have 10 or more.
+- **Answers count more than refusals.** On 5 of the 15 questions, the fixed flow had declined to answer. The agent declines less often.
+
+After the result was known, Claude Opus read all judgments (an AI assistant, not reviewed by the author). It found 11 clear mistakes in the judgments of the 233 answers that needed one:
+
+- Nine are too strict. Most of these answers only say more than the annotator's, which the rule allows. Two are too kind: the answers name two models of a list of eight.
+- The judge does not always decide the same. "Open-ended task" was correct in one flow, and "open-ended task" was not correct in another.
+- The mistakes are in all four flows: three for the agent, two for the fixed flow with Haiku, two for the one with the agent's search, and four for Opus. With all of them put right, the agent has 69 correct answers and the fixed flow 58. Its lead is then 11 points (+2.5 to +18.4), so the mistakes do not explain it.
+- For five more answers of the fixed flow, the rule leaves it open. If all five were correct too, the lead would be 6 points and not clear.
+
+Of the 233 answers, 46 have an Answer-F1 below 10%, and only 3 of these are correct. Between 10% and 30% it is 44 of 68, and from 50% on 62 of 69. So an Answer-F1 near zero does mean a wrong answer, but above that, a low one says little.
+
+Most of the predictions were right: the shares of the agent, of the flow with its search and of Opus, and the differences to these two. These were wrong:
+
+- The fixed flow with Haiku was expected to be right on 60% to 71% of the questions. It is 56%. The agent was expected to be at most 9 points ahead of it, and is 10 points ahead.
+- All three intervals were expected to include zero. One does not.
+
+The numbers behind this table, other than those in the record, were counted by hand from the kept judgments.
+
+What follows from this:
+
+- The app and the README keep the fixed flow, as decided before.
+- With the same model, the agent is probably right more often than the fixed flow. To be sure, it takes new questions, and labels for the answers of all flows.
+- A next version of the judge should be told how much of a list may be missing, and be shown an answer that is correct although it says more. It would be a new judge, and need new labels.
