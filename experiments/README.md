@@ -24,6 +24,7 @@ One folder per experiment, named `<date it was set up>_<short name>`.
 | `error_labels.json` | hand | Optional. A category and a note for each sampled miss, with who labelled them and whether the author reviewed them |
 | `labels.json` | the author in LangSmith, through `scripts/label_answers.py` | In the folder of a judge, which is no experiment and has no `config.json`. For 20 sampled answers of the agent, whether each is correct, with the rule and how they were drawn. IDs and labels only |
 | `<judge>.json` | `scripts/judge_answers.py --labels` | In the folder of a judge. How often this version of it says the same as `labels.json`, on which answers they differ, what it is told, the Git commit and what its judgments cost |
+| `judged.json` | `scripts/judge_answers.py --experiment` | Optional, in an experiment of the agent. The same answers compared once more, by how many are correct in the eyes of a judge: the share of each flow, the paired differences with their intervals, what the judge is told, the Git commit and what the judgments cost |
 | `rank_changes.json`, `rank_changes.md` | `scripts/track_ranks.py` | Optional, in an experiment with labels. Where the evidence is ranked in each later experiment, and how the labelled misses moved |
 
 All experiments are summarised in [docs/results.md](../docs/results.md).

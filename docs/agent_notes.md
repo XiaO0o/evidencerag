@@ -465,3 +465,24 @@ Both expectations were right, and the judge's instructions stay as they are.
 - **What it cost.** The 37 judgments cost $0.0050, or $0.00013 each.
 
 The judge calls 36 of the 53 practice answers correct, which is 68%. Their Answer-F1 is 41.0%. Of the 37 answers that it judged, 26 have an Answer-F1 below 50%, and 17 of these are correct. So a low Answer-F1 often means other words, and not a wrong answer. These numbers were counted by hand from the kept judgments.
+
+### The 100 questions, judged (planned 2026-12-27)
+
+The judge now reads the answers of the four flows to the 100 questions [above](#result-on-the-100-questions). The agent is again compared with each of the others, but by how many answers are correct.
+
+- **How it is counted.** An answer is correct or not. So only the questions count on which two flows differ: those that the agent got right and the other one wrong, less those where it is the other way round. LangSmith calls them improvements and regressions. The interval is made as before, by drawing whole papers.
+- **What it costs.** Code settles 38 of the agent's answers, and 46, 44 and 39 of the others. This leaves 213 different answers for the judge, for about $0.03.
+- **What it can show.** Yes or no says less than a score between 0 and 100%. With 100 questions, each interval will reach about 10 points to both sides, and only a larger difference would be clear.
+
+This was expected before the judge was asked. It was known by then what code decides, and that the judge had called 28 of the 37 practice answers correct.
+
+| | Correct | The agent against it, in points |
+| --- | --- | --- |
+| Agent, Haiku | 64% to 75% | |
+| Fixed flow, Haiku | 60% to 71% | -3 to +9 |
+| Fixed flow with the agent's search, Haiku | 57% to 69% | 0 to +12 |
+| Fixed flow, Opus | 71% to 83% | -14 to -1 |
+
+All three intervals are expected to include zero. Against Opus, this would be less than Answer-F1 has shown.
+
+One more thing is not perfect here. The author's 20 labels are all for answers of the agent. How well the judge does with the answers of the other flows was not checked.

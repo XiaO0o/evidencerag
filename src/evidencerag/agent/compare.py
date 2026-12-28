@@ -106,3 +106,36 @@ def against(records: list[dict], stored: list[dict], samples: int, seed: int) ->
         "refused": sum(record["refused"] for record in same),
         "cost_usd_per_question": ev.mean([full_price(record) for record in same]),
     }
+
+
+def judged(
+    agent: dict[str, bool],
+    fixed: dict[str, bool],
+    papers: dict[str, str],
+    samples: int,
+    seed: int,
+) -> dict:
+    """The agent against the fixed flow, by how many of their answers are correct.
+
+    `agent` and `fixed` say for each question, by its ID, whether the answer is correct
+    (evidencerag.agent.judge). `papers` says which paper a question is about. `samples` and
+    `seed` are for the interval, as in `against`.
+    """
+    # LangSmith shows the same two numbers when it compares two experiments.
+    improved = sum(agent[name] and not fixed[name] for name in agent)
+    regressed = sum(fixed[name] and not agent[name] for name in agent)
+    changes = [
+        {"paper_id": papers[name], "scores": {"correct": agent[name] - fixed[name]}}
+        for name in agent
+    ]
+    counts, sums = ev.paper_totals(changes, ["correct"])
+    ci95 = ev.interval(ev.bootstrap_means(counts, sums, samples, seed)["correct"])
+    return {
+        "correct": ev.mean([fixed[name] for name in agent]),
+        # A question that both got right, or both wrong, does not change it.
+        "difference": (improved - regressed) / len(agent),
+        "ci95": ci95,
+        "outcome": outcome(ci95),
+        "improved": improved,
+        "regressed": regressed,
+    }

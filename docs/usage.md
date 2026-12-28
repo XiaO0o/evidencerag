@@ -350,6 +350,14 @@ python scripts/judge_answers.py first short-phrase --labels experiments/2026-12-
 
 The second command prints how often the judge says the same as the labels, and the answers on which they differ, each with the judge's reason. It writes the result to `first.json`, next to the labels. These two files have IDs, labels and numbers, but no text of a paper.
 
+The judge can also compare the agent with the fixed flow once more, on the answers that `compare_agent.py` has compared by their scores:
+
+```bash
+python scripts/judge_answers.py first --experiment experiments/2026-12-27_agent-haiku-open-papers --budget 0.05
+```
+
+It judges the answers of all four flows to the same 100 questions, for about $0.03. The budget is for all judgments with the name `first`, so it has to be larger here. The script prints how many answers of each flow are correct, and how the agent does against each of the others. It writes this to `judged.json` in the folder of the experiment, again without any text of a paper.
+
 - **What goes to LangSmith.** Of each of the 20 answers: the question, the annotators' answers and the answer itself, as a short trace. It goes to the **Local** environment, with the same details of the program as other traces, and is kept as long as they are. All papers have to be among the 45 under CC BY or CC0. The judge and its judgments stay on this computer.
 - **What it costs.** A queue costs nothing.
 

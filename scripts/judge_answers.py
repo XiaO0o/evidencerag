@@ -2,6 +2,7 @@
 
 Usage:
     python scripts/judge_answers.py NAME ANSWERS [ANSWERS ...] [--budget USD] [--labels FILE]
+    python scripts/judge_answers.py NAME --experiment FOLDER [--budget USD]
 
 ANSWERS are answers to questions of the train split that are there already. It is the name
 of a version of the agent, whose answers scripts/evaluate_agent.py keeps in
@@ -23,6 +24,11 @@ With --labels, it also compares the judgments with a person's labels of some of 
 (scripts/label_answers.py). It prints the answers on which the two differ, and writes the
 result to NAME.json next to FILE, without any text of a paper.
 
+With --experiment, it judges the answers that scripts/compare_agent.py has compared: those of
+the agent and those of the fixed flows, to the questions of the sample in FOLDER/config.json.
+Then it compares the agent with each fixed flow again, by how many answers are correct, and
+writes the result to FOLDER/judged.json, without any text of a paper either.
+
 The key, ANTHROPIC_API_KEY, is read from .env (see .env.example), or from the shell if it is
 set there. Run from the repository root, with the agent extra installed.
 """
@@ -38,7 +44,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from evidencerag import evaluation as ev
-from evidencerag.agent import answers, judge
+from evidencerag import samples
+from evidencerag.agent import answers, compare, judge
 from evidencerag.agent import run as runs
 from evidencerag.agent.evaluate import Stopped
 from evidencerag.ask import AskError, check_budget
@@ -91,6 +98,51 @@ def check(
     return found | {"differ": differ}
 
 
+def read_experiment(folder: Path) -> tuple[dict, dict]:
+    """A comparison of the agent: its config, and the sample of papers it is about."""
+    path = folder / "config.json"
+    if not path.exists():
+        sys.exit(f"{path} not found")
+    config = json.loads(path.read_text(encoding="utf-8"))
+    if "compare_with" not in config:
+        sys.exit(f"{folder} does not compare the agent with other answers")
+    return config, samples.load(config["sample"], folder.resolve().parent / "samples")
+
+
+def compare_flows(
+    cases: dict[str, dict[str, judge.Case]],
+    scores: dict[str, dict[str, bool]],
+    bootstrap: dict,
+) -> dict:
+    """Compare the agent, which comes first, with the others, and print the differences."""
+    flows = {
+        name: {
+            "correct": ev.mean(list(scores[name].values())),
+            "cases_sha256": judge.checksum(members.values()),
+        }
+        for name, members in cases.items()
+    }
+    agent, *others = flows
+    papers = {name: case[0]["paper_id"] for name, case in cases[agent].items()}
+    print(f"\n{'the agent against':50}difference in points, with its 95% interval")
+    for name in others:
+        found = compare.judged(
+            scores[agent], scores[name], papers, bootstrap["samples"], bootstrap["seed"]
+        )
+        low, high = found["ci95"]
+        print(
+            f"{name:50}{100 * found['difference']:+.1f} [{100 * low:+.1f}, "
+            f"{100 * high:+.1f}], {found['outcome']}: {found['improved']} improved, "
+            f"{found['regressed']} regressed"
+        )
+        flows[name] |= found
+    return {
+        "questions": len(papers),
+        **flows[agent],
+        "fixed_flow": {name: flows[name] for name in others},
+    }
+
+
 def record(path: Path, content: dict) -> None:
     """Write a result once. If it is there, it has to be the same."""
     if not path.exists():
@@ -105,7 +157,13 @@ def record(path: Path, content: dict) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("name", help="the name of this version of the judge")
-    parser.add_argument("answers", nargs="+", help="which answers to judge")
+    parser.add_argument("answers", nargs="*", help="which answers to judge")
+    parser.add_argument(
+        "--experiment",
+        type=Path,
+        metavar="FOLDER",
+        help="judge the answers of this comparison instead, and compare them",
+    )
     parser.add_argument(
         "--budget",
         type=float,
@@ -119,16 +177,28 @@ def main() -> None:
         "--processed", type=Path, default=Path("data/processed") / f"qasper-v{VERSION}"
     )
     args = parser.parse_args()
+    if bool(args.answers) == bool(args.experiment):
+        parser.error("give either the names of answers, or --experiment")
+    names = args.answers
     questions = ev.load_annotations(args.processed / "annotations-train.jsonl")
+    if args.experiment:
+        config, sample = read_experiment(args.experiment)
+        names = [args.experiment.resolve().name, *config["compare_with"]]
+        questions = samples.select(questions, sample)
     try:
         check_budget(args.budget)
         path = FOLDER / f"{args.name}.json"
         judgments = judge.Judgments(path, judge.version())
-        cases = {
-            name: judge.cases(answers.read(name), questions) for name in args.answers
-        }
+        cases = {name: judge.cases(answers.read(name), questions) for name in names}
     except (AskError, ValueError) as error:
         sys.exit(str(error))
+    for name, members in cases.items():
+        # Only the same questions can be compared.
+        if args.experiment and len(members) < len(questions):
+            missing = len(questions) - len(members)
+            sys.exit(
+                f"{missing} of {len(questions)} questions have no answer in {name}"
+            )
     if args.labels:
         labels = json.loads(args.labels.read_text(encoding="utf-8"))
         with_label = labelled(labels, cases)
@@ -147,20 +217,28 @@ def main() -> None:
             f"{left} answers to judge, with paid requests to {runs.MODEL}: about "
             f"${left * COST:.2f}. It stops at ${args.budget}."
         )
+        if judgments.spent_usd + left * COST > args.budget:
+            print(
+                f"${judgments.spent_usd:.4f} of that is spent, so it will not be enough "
+                "for all of them: give more with --budget."
+            )
         if input("Go on? [y/N] ").strip().lower() != "y":
             sys.exit("Nothing was sent.")
 
     correct = judge.make_judge(runs.claude_model(), judgments, args.budget)
     print(f"\n{'answers':50}questions  by code  judged  correct")
+    scores = {}
     try:
         for name, members in cases.items():
             by_code = sum(
                 judge.decided(*case[1:]) is not None for case in members.values()
             )
-            right = sum(correct(*case)["score"] for case in members.values())
+            scores[name] = {
+                key: correct(*case)["score"] for key, case in members.items()
+            }
             print(
                 f"{name:50}{len(members):9}{by_code:9}{len(members) - by_code:8}"
-                f"{right / len(members):9.1%}"
+                f"{ev.mean(list(scores[name].values())):9.1%}"
             )
     except Stopped as reason:
         sys.exit(
@@ -172,6 +250,22 @@ def main() -> None:
         if judgments.runs
         else "\nCode decided all of them."
     )
+    if args.experiment:
+        judged = [judgments.find(text) for text in to_judge]
+        content = {
+            "experiment": names[0],
+            "judge": args.name,
+            "judged_at": datetime.now(UTC).isoformat(timespec="seconds"),
+            **git_state(),
+            "version": judge.version(),
+            "result": compare_flows(cases, scores, config["bootstrap"]),
+            # The same answer of two flows is judged once.
+            "judgments": {
+                "judged": len(judged),
+                "cost_usd": sum(judgment["cost_usd"] for judgment in judged),
+            },
+        }
+        record(args.experiment / "judged.json", content)
     if args.labels:
         content = {
             "judge": args.name,

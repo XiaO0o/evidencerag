@@ -317,6 +317,14 @@ def test_the_script_says_the_price_and_sends_nothing_after_a_no(judge_answers, c
     assert not judge_answers.path.exists()
 
 
+def test_the_script_says_so_if_the_budget_is_not_enough(judge_answers, capsys):
+    with pytest.raises(SystemExit, match="Nothing was sent"):
+        judge_answers("first", "mine", "--budget", "0.0001", reply="n")
+    assert "give more with --budget" in capsys.readouterr().out
+    judge_answers("first", "mine")
+    assert "give more with --budget" not in capsys.readouterr().out
+
+
 def test_the_script_asks_nothing_if_all_is_judged(judge_answers, capsys, monkeypatch):
     judge_answers("first", "mine")
     monkeypatch.delenv("ANTHROPIC_API_KEY")
@@ -410,4 +418,119 @@ def test_labels_are_only_for_the_answers_they_were_given_to(judge_answers, label
     with pytest.raises(SystemExit, match="not the same any more"):
         judge_answers("first", "mine", "--labels", str(labels))
     # Both are found out before anything is paid for.
+    assert judge_answers.asked == []
+
+
+@pytest.fixture
+def experiment(judge_answers, tmp_path) -> Path:
+    """A comparison of the agent with one fixed flow, on the questions about paper "a".
+
+    The agent answers all three, but should have declined the last one. The fixed flow
+    declines all three, and was also asked about another paper.
+    """
+    other = annotation("other", extractive_spans=["web text"]) | {"paper_id": "b"}
+    with Path("annotations-train.jsonl").open("a", encoding="utf-8") as file:
+        file.write(json.dumps(other) + "\n")
+    mine = {"size": "15", "trees": "Yes", "missing": "It is not stated."}
+    flow = {"other": "text", "missing": "", "trees": "", "size": ""}
+    for name, given in {"agent": mine, "flow": flow}.items():
+        lines = [
+            {"question_id": key, "answer": answer, "refused": not answer}
+            for key, answer in given.items()
+        ]
+        path = Path("data/experiments") / name / "predictions.jsonl"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("\n".join(map(json.dumps, lines)), encoding="utf-8")
+    sample = {key: "made up" for key in ("description", "seed", "method", "questions")}
+    config = {
+        "sample": "one",
+        "compare_with": ["flow"],
+        "bootstrap": {"samples": 50, "seed": 0},
+    }
+    folder = tmp_path / "experiments" / "agent"
+    for path, content in {
+        folder / "config.json": config,
+        folder.parent / "samples" / "one.json": sample
+        | {"split": "train", "papers": 1, "paper_ids": ["a"]},
+    }.items():
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps(content), encoding="utf-8")
+    return folder
+
+
+def test_the_script_compares_the_flows_by_their_judgments(
+    judge_answers, experiment, capsys
+):
+    judge_answers("first", "--experiment", str(experiment))
+    lines = [line.split() for line in capsys.readouterr().out.splitlines()]
+    assert ["agent", "3", "2", "1", "66.7%"] in lines
+    assert ["flow", "3", "3", "0", "33.3%"] in lines
+    [against] = [line for line in lines if line[:2] == ["flow", "+33.3"]]
+    assert against[-4:] == ["2", "improved,", "1", "regressed"]
+    # The question about the other paper takes a judge, but is not in the comparison.
+    assert len(judge_answers.asked) == 1
+
+
+def test_the_script_records_the_judged_comparison_without_any_text(
+    judge_answers, experiment
+):
+    judge_answers("first", "--experiment", str(experiment))
+    text = (experiment / "judged.json").read_text(encoding="utf-8")
+    recorded = json.loads(text)
+    result, flow = recorded["result"], recorded["result"]["fixed_flow"]["flow"]
+    assert (recorded["judge"], result["questions"]) == ("first", 3)
+    assert result["correct"] == pytest.approx(2 / 3)
+    assert flow["correct"] == pytest.approx(1 / 3)
+    assert (flow["improved"], flow["regressed"]) == (2, 1)
+    assert recorded["version"] == judge.version()
+    assert recorded["judgments"] == {"judged": 1, "cost_usd": pytest.approx(0.00015)}
+    assert not [part for part in ("What about", "stated", "Both say") if part in text]
+
+
+def test_only_the_judgments_of_the_comparison_count_as_its_cost(
+    judge_answers, experiment
+):
+    # The answer about the other paper.
+    judge_answers("first", "flow")
+    assert len(judge_answers.asked) == 1
+    judge_answers("first", "--experiment", str(experiment))
+    assert len(judge_answers.asked) == 2
+    recorded = json.loads((experiment / "judged.json").read_text(encoding="utf-8"))
+    assert recorded["judgments"]["cost_usd"] == pytest.approx(0.00015)
+
+
+def test_a_judged_comparison_is_not_written_again(judge_answers, experiment, capsys):
+    judge_answers("first", "--experiment", str(experiment))
+    before = (experiment / "judged.json").read_text(encoding="utf-8")
+    judge_answers("first", "--experiment", str(experiment))
+    assert "The same as recorded" in capsys.readouterr().out
+    # Another answer with the same outcome is another result.
+    path = Path("data/experiments/agent/predictions.jsonl")
+    path.write_text(path.read_text().replace("not stated", "missing"), encoding="utf-8")
+    with pytest.raises(SystemExit, match="NOT what is recorded"):
+        judge_answers("first", "--experiment", str(experiment))
+    assert (experiment / "judged.json").read_text(encoding="utf-8") == before
+
+
+def test_every_flow_needs_an_answer_to_every_question(judge_answers, experiment):
+    path = Path("data/experiments/flow/predictions.jsonl")
+    path.write_text(path.read_text().replace('"trees"', '"shrubs"'), encoding="utf-8")
+    with pytest.raises(SystemExit, match="1 of 3 questions have no answer in flow"):
+        judge_answers("first", "--experiment", str(experiment))
+    assert judge_answers.asked == []
+
+
+def test_the_script_judges_either_answers_or_an_experiment(
+    judge_answers, experiment, capsys
+):
+    for arguments in ([], ["mine", "--experiment", str(experiment)]):
+        with pytest.raises(SystemExit):
+            judge_answers("first", *arguments)
+        assert "either the names of answers, or --experiment" in capsys.readouterr().err
+    with pytest.raises(SystemExit, match="config.json not found"):
+        judge_answers("first", "--experiment", str(experiment.parent / "none"))
+    # An experiment, but one that compares nothing.
+    (experiment / "config.json").write_text('{"split": "train"}', encoding="utf-8")
+    with pytest.raises(SystemExit, match="does not compare the agent"):
+        judge_answers("first", "--experiment", str(experiment))
     assert judge_answers.asked == []

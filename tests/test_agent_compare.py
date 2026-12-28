@@ -175,6 +175,46 @@ def test_the_fixed_flow_is_priced_without_the_discount_for_batches():
     assert found["cost_usd_per_question"] == pytest.approx(0.10)
 
 
+# Whether each answer is correct: the agent's, and that of the fixed flow, which was asked
+# one question more. Only the agent is right about two of them, and only the fixed flow
+# about one.
+AGENT = {"a1": True, "a2": True, "a3": False, "b1": True, "b2": False}
+FLOW = {"a1": True, "a2": False, "a3": True, "b1": False, "b2": False, "c1": True}
+PAPERS = {"a1": "a", "a2": "a", "a3": "a", "b1": "b", "b2": "b"}
+
+
+def test_only_the_questions_that_the_two_differ_on_count():
+    found = compare.judged(AGENT, FLOW, PAPERS, samples=50, seed=0)
+    assert (found["improved"], found["regressed"]) == (2, 1)
+    assert found["correct"] == pytest.approx(2 / 5)
+    assert found["difference"] == pytest.approx(3 / 5 - 2 / 5)
+    # The other way round, what was better is now worse.
+    flow = {name: FLOW[name] for name in PAPERS}
+    turned = compare.judged(flow, AGENT, PAPERS, samples=50, seed=0)
+    assert (turned["improved"], turned["regressed"]) == (1, 2)
+    assert turned["difference"] == pytest.approx(-1 / 5)
+
+
+def test_judgments_get_the_same_interval_as_other_scores():
+    def records(correct: dict[str, bool]) -> list[dict]:
+        return [
+            {
+                "question_id": name,
+                "paper_id": PAPERS[name],
+                "scores": {"answer_f1": float(correct[name]), "evidence_f1": 0.0},
+                "refused": False,
+            }
+            for name in PAPERS
+        ]
+
+    found = compare.judged(AGENT, FLOW, PAPERS, samples=50, seed=0)
+    as_scores = scoring.compare(records(AGENT), records(FLOW), samples=50, seed=0)
+    metric = as_scores["metrics"]["answer_f1"]
+    assert found["ci95"] == pytest.approx(metric["ci95"])
+    assert found["difference"] == pytest.approx(metric["difference"])
+    assert found["outcome"] == compare.outcome(metric["ci95"])
+
+
 @pytest.fixture
 def compare_agent(monkeypatch, tmp_path, made_up_corpus):
     """Runs the script on these answers, and has the folder of the experiment."""
