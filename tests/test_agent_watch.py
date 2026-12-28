@@ -1,9 +1,11 @@
 import asyncio
 import json
 import operator
+import re
 import runpy
 import subprocess
 import sys
+from collections import defaultdict
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -98,8 +100,32 @@ def chosen(rule: dict, record: dict) -> bool:
     return eval(rule["filter"].replace("and(", "every("), {"__builtins__": {}}, words)
 
 
+COMPARE = {
+    "lt": operator.lt,
+    "lte": operator.le,
+    "gt": operator.gt,
+    "gte": operator.ge,
+}
+
+
+def as_ntfy_shows_it(request: dict, fields: dict) -> dict:
+    """The message that ntfy.sh makes of such a request.
+
+    LangSmith adds its own fields to the body. With X-Template, ntfy puts them in place of
+    their names in the title and the message.
+    """
+    body = json.loads(request["body"]) | fields
+    headers = json.loads(request["headers"])
+    assert headers["X-Template"] == "yes"
+    title, text = (
+        re.sub(r"{{\.(\w+)}}", lambda name: str(body[name[1]]), headers[which])
+        for which in ("X-Title", "X-Message")
+    )
+    return {"to": request["url"], "title": title, "text": text}
+
+
 class StandInHandler(BaseHTTPRequestHandler):
-    """LangSmith's evaluators, rules and traces, as far as they are used here."""
+    """LangSmith's evaluators, rules, alerts and traces, as far as they are used here."""
 
     def do_GET(self):
         path, _, query = self.path.partition("?")
@@ -127,6 +153,10 @@ class StandInHandler(BaseHTTPRequestHandler):
                 if all(rule[name] == value for name, value in asked.items())
             ]
             self.give(fits)
+        elif path == "/api/v1/platform/alerts":
+            here = self.server.alerts[asked["session_id"]].values()
+            name = asked["name_contains"]
+            self.give({"items": [one for one in here if name in one["rule"]["name"]]})
         else:
             self.give({}, 404)
 
@@ -143,13 +173,21 @@ class StandInHandler(BaseHTTPRequestHandler):
         elif self.path == "/api/v1/runs/rules":
             self.server.rules.append(sent)
             self.give(sent)
+        elif self.path.startswith("/api/v1/platform/alerts/"):
+            self.give(self.server.add_alert(self.path.split("/")[-1], sent), 201)
         else:
             self.give({}, 404)
 
     def do_PATCH(self):
-        one = self.server.evaluators[self.path.split("/")[-1]]
-        one |= self.sent()
-        self.give({"evaluator": one})
+        *_, kind, session_id, its_id = self.path.split("/")
+        sent = self.sent()
+        if kind == "alerts":
+            assert sent["rule"]["id"] == its_id
+            self.server.alerts[session_id][its_id] = sent
+            self.give(sent)
+        else:
+            self.server.evaluators[its_id] |= sent
+            self.give({"evaluator": self.server.evaluators[its_id]})
 
     def sent(self) -> dict:
         return json.loads(self.rfile.read(int(self.headers["content-length"])))
@@ -172,12 +210,40 @@ class StandIn(ThreadingHTTPServer):
     def __init__(self):
         super().__init__(("127.0.0.1", 0), StandInHandler)
         self.evaluators, self.rules, self.records = {}, [], {}
+        # The alerts of each environment, by their ID.
+        self.alerts = defaultdict(dict)
         self.status = 200
 
     def add_evaluator(self, name: str, **what) -> dict:
         one = {"id": str(uuid4()), "name": name} | what
         self.evaluators[one["id"]] = one
         return one
+
+    def add_alert(self, session_id: str, alert: dict) -> dict:
+        alert["rule"]["id"] = str(uuid4())
+        self.alerts[session_id][alert["rule"]["id"]] = alert
+        return alert
+
+    def messages(self, scores: list[int]) -> list[dict]:
+        """What the alerts of "local" send if these are the scores of the last while."""
+        mean = sum(scores) / len(scores)
+        sent = []
+        for alert in self.alerts["local"].values():
+            rule = alert["rule"]
+            assert (rule["attribute"], rule["aggregation"]) == ("feedback_score", "avg")
+            assert rule["filter"] == 'eq(feedback_key, "usable")'
+            if COMPARE[rule["operator"]](mean, rule["threshold"]):
+                fields = {
+                    "alert_rule_name": rule["name"],
+                    "triggered_metric_value": mean,
+                    "triggered_threshold": rule["threshold"],
+                    "runs_url": "https://langsmith/traces",
+                }
+                sent += [
+                    as_ntfy_shows_it(json.loads(action["config"]), fields)
+                    for action in alert["actions"]
+                ]
+        return sent
 
     def scores(self) -> list[dict]:
         """What the evaluators say of the records that the rules choose, in order."""
@@ -339,6 +405,77 @@ def test_others_in_the_workspace_are_left_alone(langsmith):
     ]
 
 
+def notify(
+    address: str = "https://ntfy.sh/made-up", environment: str = "local"
+) -> bool:
+    return asyncio.run(watch.send_alerts(environment, address))
+
+
+@pytest.mark.parametrize(
+    ("good", "bad", "messages"),
+    # As many as in the comparison with the fixed flow come last: 96 of 100 were good.
+    [(1, 0, 0), (0, 1, 1), (8, 1, 1), (9, 1, 0), (8, 2, 1), (96, 4, 0), (89, 11, 1)],
+)
+def test_a_message_is_sent_if_more_than_a_tenth_is_bad(langsmith, good, bad, messages):
+    notify()
+    assert len(langsmith.messages([1] * good + [0] * bad)) == messages
+
+
+def test_the_scores_of_the_last_hour_count(langsmith):
+    notify()
+    [alert] = langsmith.alerts["local"].values()
+    assert alert["rule"]["window_minutes"] == 60
+
+
+def test_the_message_says_how_bad_it_is_and_where_to_look(langsmith):
+    notify("https://ntfy.sh/made-up")
+    assert langsmith.messages([1, 0, 0, 0]) == [
+        {
+            "to": "https://ntfy.sh/made-up",
+            "title": "Unusable answers, local",
+            "text": (
+                "Mean score 0.25, and the limit is 0.9. "
+                "The traces: https://langsmith/traces"
+            ),
+        }
+    ]
+
+
+def test_the_alert_has_all_that_langsmith_asks_for(langsmith):
+    notify(environment="production")
+    [alert] = langsmith.alerts["production"].values()
+    [action] = alert["actions"]
+    assert alert["rule"] == watch.TOO_LOW | {
+        "id": alert["rule"]["id"],
+        "name": "Unusable answers, production",
+        "description": "Too few questions got an answer that can be used.",
+        "type": "threshold",
+        "attribute": "feedback_score",
+        "filter": 'eq(feedback_key, "usable")',
+    }
+    assert action["target"] == "webhook"
+    # All four are needed, and each of them has to be text.
+    config = json.loads(action["config"])
+    assert set(config) == {"url", "headers", "body", "project_name"}
+    assert {type(value) for value in config.values()} == {str}
+    assert config["project_name"] == "evidencerag, production"
+
+
+def test_a_second_time_the_alert_gets_the_new_address(langsmith):
+    assert notify("https://ntfy.sh/first")
+    assert not notify("https://ntfy.sh/second")
+    [message] = langsmith.messages([0])
+    assert message["to"] == "https://ntfy.sh/second"
+
+
+def test_other_alerts_are_left_alone(langsmith):
+    name = "Unusable answers, local, but not ours"
+    other = langsmith.add_alert("local", {"rule": {"name": name}})
+    assert notify()
+    assert other in langsmith.alerts["local"].values()
+    assert len(langsmith.alerts["local"]) == 2
+
+
 @pytest.fixture
 def run_script(langsmith, monkeypatch, tmp_path, capsys):
     """Runs scripts/watch_agent.py, and gives back what it says."""
@@ -360,6 +497,22 @@ def test_the_script_says_what_it_has_set_up(langsmith, run_script):
         "LangSmith scores 'local' already. The code is up to date.\n"
     )
     assert len(langsmith.rules) == 1
+    # Without an address, there is no alert.
+    assert not langsmith.alerts["local"]
+
+
+def test_the_script_sets_up_the_alert_and_does_not_show_the_address(
+    langsmith, run_script
+):
+    address = "https://ntfy.sh/made-up"
+    assert run_script("local", "--notify", address) == (
+        "LangSmith scores each new trace in 'local'.\nThe alert is set up.\n"
+    )
+    assert run_script("local", "--notify", address).endswith(
+        "The alert is up to date.\n"
+    )
+    [message] = langsmith.messages([0])
+    assert message["to"] == address
 
 
 def test_the_script_can_have_old_traces_scored(langsmith, run_script):
@@ -370,7 +523,7 @@ def test_the_script_can_have_old_traces_scored(langsmith, run_script):
     since = datetime.fromisoformat(rule["backfill_from"])
     # Midnight where this computer is.
     assert since == datetime(2026, 12, 27).astimezone()
-    assert "only when this is set up for the first time" in run_script(
+    assert "only when this is first set up" in run_script(
         "production", "--since", "2026-12-27"
     )
 
