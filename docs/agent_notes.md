@@ -2,7 +2,7 @@
 
 The agent built with LangChain (`src/evidencerag/agent/`): what its requests hold, how they were made cheaper, and what was left out. After that, a second version on Deep Agents, the agent on a server, what its traces show, how its answers score, and how LangSmith watches its new traces. How to run them is in [usage.md](usage.md#agent).
 
-The agent was compared with the fixed flow on 100 questions, both with Claude Haiku 5.5. Its answers are not clearly better or worse, and it cites the paragraphs that the annotators marked a little more often ([result](#result-on-the-100-questions)). This comparison is recorded as an experiment. The other numbers here are from single runs, measured by hand and not recorded. All of them are from papers of the train split, and cannot be compared with those in the README.
+The agent was compared with the fixed flow on 100 questions, both with Claude Haiku 5.5. Its answers are not clearly better or worse, and it cites the paragraphs that the annotators marked a little more often ([result](#result-on-the-100-questions)). This comparison is recorded as an experiment. The other numbers here are from single runs, measured by hand and not recorded. All of them are from papers of the train split, and cannot be compared with the final figures in the README.
 
 ## What a request holds (2026-12-26)
 
@@ -274,7 +274,7 @@ The 53 answers were compared with those of QASPER's annotators, by the same code
 
 "Words" is the mean length of the agent's answers, and a declined question counts as 0. One question had two annotators with answers of different kinds. It is only in the first row.
 
-The numbers are there to find out what to improve. They cannot be compared with those in the README. The 14 papers were first picked for the demo, and the fixed flow had answered at least one question about each of them well. The comparison will be on the 100 questions about the other papers. Five of those were asked once before, to measure the cache.
+The numbers are there to find out what to improve. They cannot be compared with the final figures in the README. The 14 papers were first picked for the demo, and the fixed flow had answered at least one question about each of them well. The comparison will be on the 100 questions about the other papers. Five of those were asked once before, to measure the cache.
 
 ### The answers are too long
 
