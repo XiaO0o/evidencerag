@@ -333,9 +333,29 @@ The differences are taken before rounding. The intervals come from drawing the 1
 
 The change stays, by the rule above. The answers are as short as expected. Both scores rose by more than expected: Answer-F1 by 17 points and not by 3 to 12, Evidence-F1 by 9.5 and not by less than 5. The answers to 27 questions got a better Answer-F1, and those to 9 a worse one.
 
-The rise of Evidence-F1 is less certain. Its interval almost reaches zero. Nothing about citing was changed, and still the agent often cited other paragraphs than before: of the 45 questions that it answered both times, it cited exactly the same ones for 15, and at least one of them for all 45. How far two runs of the same version are apart has not been measured yet.
+The rise of Evidence-F1 is less certain. Its interval almost reaches zero. Nothing about citing was changed, and still the agent often cited other paragraphs than before: of the 45 questions that it answered both times, it cited exactly the same ones for 15, and at least one of them for all 45. How far two runs of the same version are apart is below.
 
 Rounds 2 and 3 were left out, because what they were for is gone:
 
 - Round 2 was for answers that only say that the paper does not state something. Four of the answers to the 10 questions that the paper does not answer began like this. Now none does. The agent still answers 5 of the 10, but with something it found in the paper. To make it decline there would take a new rule, and not an old one in another place.
 - Round 3 was for answers that are still long. They now have 14 words (median). Those of the fixed flow with Claude Opus have 12.
+
+### The same version, twice
+
+The 53 questions were asked once more, with nothing changed, for another $0.038. This run was also uploaded, for $0.13, so that each step of the agent can be read in LangSmith.
+
+| | Old version | New version | New version, second time |
+| --- | --- | --- | --- |
+| Answer-F1 | 31.3% | 48.3% | 41.0% |
+| Evidence-F1 | 46.5% | 56.1% | 52.4% |
+| Words | 29.0 | 15.5 | 17.2 |
+| Declined, of the 10 questions that the paper does not answer | 3 | 5 | 5 |
+| Declined, of the 43 others | 3 | 2 | 3 |
+
+The two runs of the new version are 7.3 points apart in Answer-F1, and 3.7 in Evidence-F1. The Answer-F1 of 29 questions changed. Two of the three yes-or-no questions were right the first time and not the second: one got the opposite answer, and one was declined. These two alone are 3.8 of the 7.3 points.
+
+So part of the 17 points of round 1 was luck. The second run is better than the old version by 9.7 points in Answer-F1 (95% interval +4.3 to +15.4), and by 5.9 in Evidence-F1 (-1.3 to +13.4). The change stays, because both runs pass the rule. How much it brings is less certain than one run made it look, and the old version was asked only once, too.
+
+The fixed flow varies less. Claude Opus answered the 291 questions of a sample twice, and the two runs were 0.2 points apart in both scores ([results](results.md#paired-comparisons-of-answers)). Whether this comes from the model or from the flow is not known.
+
+For the 100 questions, a 95% interval of about 7 points to each side is to be expected if every question is asked once. If the agent were asked three times, it would be about 6. Most of the spread comes from the questions, and not from the runs. So each question is asked once, as planned.
