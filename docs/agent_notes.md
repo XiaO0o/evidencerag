@@ -302,7 +302,7 @@ A trace is kept for 14 days or for longer, and longer costs more. An experiment'
 
 An experiment can also be run without uploading it. LangSmith's library then sends nothing itself. But if LangChain runs inside it, as the agent does, LangChain still sends every step to LangSmith, with the text of the paper. This was seen with langsmith 0.18.3 and langchain-core 1.9.7, against a stand-in for LangSmith on this computer. So in such an experiment the agent's tracing is turned off.
 
-## Shorter answers (planned 2026-12-27)
+## Shorter answers (2026-12-27)
 
 The agent is told to answer with a short phrase, and does not do it. This is worked on with the 53 practice questions only. The plan was written before the first round:
 
@@ -316,3 +316,26 @@ The agent is told to answer with a short phrase, and does not do it. This is wor
 Expected of round 1: the mean length falls from 29 words to between 10 and 20. Answer-F1 rises by 3 to 12 points. Evidence-F1 changes by less than 5 points, because nothing about citing is changed.
 
 With 53 questions, a change of several points can be chance. The 100 other questions will show whether the agent does better than the fixed flow.
+
+### Round 1, and no more
+
+The new description of `answer` asks for only "Yes" or "No" if the question can be answered with that, for a short phrase rather than a sentence otherwise, and for an empty string if the evidence is insufficient. The 53 questions were asked again, for $0.038:
+
+| | Before | After | Difference | 95% interval |
+| --- | --- | --- | --- | --- |
+| Answer-F1 | 31.3% | 48.3% | +17.0 | +9.1 to +24.8 |
+| Evidence-F1 | 46.5% | 56.1% | +9.5 | +0.1 to +18.4 |
+| Words | 29.0 | 15.5 | -13.5 | -17.2 to -9.7 |
+| Declined, of the 10 questions that the paper does not answer | 3 | 5 | | |
+| Declined, of the 43 others | 3 | 2 | | |
+
+The differences are taken before rounding. The intervals come from drawing the 14 papers again and again, as for the fixed flow.
+
+The change stays, by the rule above. The answers are as short as expected. Both scores rose by more than expected: Answer-F1 by 17 points and not by 3 to 12, Evidence-F1 by 9.5 and not by less than 5. The answers to 27 questions got a better Answer-F1, and those to 9 a worse one.
+
+The rise of Evidence-F1 is less certain. Its interval almost reaches zero. Nothing about citing was changed, and still the agent often cited other paragraphs than before: of the 45 questions that it answered both times, it cited exactly the same ones for 15, and at least one of them for all 45. How far two runs of the same version are apart has not been measured yet.
+
+Rounds 2 and 3 were left out, because what they were for is gone:
+
+- Round 2 was for answers that only say that the paper does not state something. Four of the answers to the 10 questions that the paper does not answer began like this. Now none does. The agent still answers 5 of the 10, but with something it found in the paper. To make it decline there would take a new rule, and not an old one in another place.
+- Round 3 was for answers that are still long. They now have 14 words (median). Those of the fixed flow with Claude Opus have 12.
