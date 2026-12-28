@@ -12,10 +12,18 @@ import pytest
 # LangChain is an extra: without it, this file is skipped.
 pytest.importorskip("langchain")
 
+from anthropic import AnthropicError
+from langchain.messages import AIMessage, ToolCall
+from langchain_anthropic import ChatAnthropic
+from langchain_core.outputs import ChatGeneration, ChatResult
+from langchain_core.tracers.langchain import wait_for_all_tracers
 from langsmith.utils import get_env_var
 
 from evidencerag import answer_scoring as scoring
-from evidencerag.agent import evaluate, tracing
+from evidencerag.agent import evaluate, run, tracing
+from evidencerag.agent.answers import Answers, OtherVersion
+from evidencerag.agent.build import build_agent
+from evidencerag.retrieval import search_bm25
 
 # LangSmith's library warns of what it does itself. As errors, these two warnings would
 # stop an experiment that is not uploaded, and lose the shares of one that is.
@@ -82,6 +90,40 @@ def kept_run(name: str, answer: str = "", *cited: str) -> dict:
 
 # The answers to the questions about paper a. The second one was declined.
 RUNS = [kept_run("size", "Fifteen words in the lexicon", FIRST), kept_run("both")]
+
+
+def reply(answer: str = "", *cited: str, search: str | None = None) -> AIMessage:
+    """A reply as Claude's come back, for $0.00015: a search, or the last one."""
+    last = {"insufficient_evidence": not answer, "evidence": cited, "answer": answer}
+    search_call = ToolCall(name="search_paper", args={"query": search}, id="call")
+    return AIMessage(
+        "" if search else json.dumps(last),
+        tool_calls=[search_call] if search else [],
+        response_metadata={"model_name": run.MODEL, "stop_reason": "end_turn"},
+        usage_metadata={
+            "input_tokens": 1000,
+            "output_tokens": 100,
+            "total_tokens": 1100,
+        },
+    )
+
+
+def claude(*replies: AIMessage) -> tuple[ChatAnthropic, list]:
+    """Claude's chat model, but with these replies, and the list of what it is asked."""
+    asked = []
+
+    class Claude(ChatAnthropic):
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            asked.append(messages)
+            message = replies[len(asked) - 1]
+            return ChatResult(generations=[ChatGeneration(message=message)])
+
+    return Claude(model=run.MODEL, api_key="sk-ant-made-up"), asked
+
+
+# What Claude replies to the same questions, if it is asked now: it searches and answers
+# the first one, and declines the second.
+REPLIES = [reply(search="lexicon"), reply("fifteen words", FIRST), reply()]
 
 # How LangSmith's library is told to send traces: many in one body of JSON.
 HOW_TO_SEND = {
@@ -351,6 +393,8 @@ def practice(langsmith, examples) -> list:
 
 def sent_to(langsmith, path: str) -> list[dict]:
     """What was sent to the pages of LangSmith that begin with `path`."""
+    # LangChain has a client of its own, for traces that nobody set up.
+    wait_for_all_tracers()
     tracing.client().flush(timeout=10)
     return [body for place, body in langsmith.posts if place.startswith(path)]
 
@@ -432,6 +476,130 @@ def test_the_author_of_the_code_is_not_sent(langsmith, practice):
 
 
 @pytest.fixture
+def answers(tmp_path) -> Answers:
+    """No answers yet, of one version of the agent."""
+    return Answers(tmp_path / "new" / "test.json", {"prompt": "the first"})
+
+
+@pytest.fixture
+def live(made_up_papers, answers):
+    """What asks the agent, if Claude gives these replies, and what Claude is asked."""
+
+    def start(*replies: AIMessage, budget_usd: float = 1):
+        model, asked = claude(*replies)
+        agent = build_agent(model, made_up_papers, search_bm25)
+        return evaluate.live(agent, made_up_papers, answers, budget_usd), asked
+
+    return start
+
+
+def test_an_experiment_can_ask_the_agent_itself(practice, live):
+    target, asked = live(*REPLIES)
+    rows = evaluate.experiment(target, practice, "test", upload=False, about={})
+    assert [row["run"].outputs for row in rows] == [
+        {
+            "answer": "fifteen words",
+            "evidence": [FIRST],
+            "outcome": "answered",
+            "cost_usd": pytest.approx(0.0003),
+        },
+        {
+            "answer": "",
+            "evidence": [],
+            "outcome": "declined",
+            "cost_usd": pytest.approx(0.00015),
+        },
+    ]
+    # Each question begins a conversation, with the abstract of its paper.
+    first, _, second = [messages[1].content for messages in asked]
+    for message, question in (
+        (first, "What about size?"),
+        (second, "What about both?"),
+    ):
+        assert "Paper a builds a seed lexicon." in message
+        assert question in message
+
+
+def test_the_steps_of_the_agent_are_in_the_trace_of_its_question(
+    langsmith, practice, live
+):
+    target, _ = live(*REPLIES)
+    evaluate.experiment(target, practice, "test", upload=True, about={})
+    records = [
+        record for body in sent_to(langsmith, "/runs/batch") for record in body["post"]
+    ]
+    traces = [record for record in records if not record.get("parent_run_id")]
+    # As before, there is one trace for each question: LangSmith takes money for each.
+    assert [trace["inputs"]["question"] for trace in traces] == [
+        "What about size?",
+        "What about both?",
+    ]
+    steps = [
+        [r["run_type"] for r in records if r["trace_id"] == trace["id"]]
+        for trace in traces
+    ]
+    assert [(s.count("llm"), s.count("tool")) for s in steps] == [(2, 1), (1, 0)]
+    # LangSmith puts together what has the same thread, and these are two conversations.
+    graphs = [record for record in records if record["name"] == "LangGraph"]
+    threads = {graph["extra"]["metadata"]["thread_id"] for graph in graphs}
+    assert len(threads) == 2
+
+
+def test_without_upload_the_steps_of_the_agent_are_not_sent_either(
+    langsmith, practice, live
+):
+    target, _ = live(*REPLIES)
+    evaluate.experiment(target, practice, "test", upload=False, about={})
+    assert sent_to(langsmith, "/") == []
+
+
+def test_an_answer_that_is_kept_is_not_paid_for_again(practice, live, answers):
+    target, _ = live(*REPLIES)
+    before = evaluate.experiment(target, practice, "test", upload=False, about={})
+    # As if the script was started again: the answers are read from the file.
+    answers.__init__(answers.path, answers.kept["version"])
+    target, asked = live()
+    after = evaluate.experiment(target, practice, "test", upload=False, about={})
+    assert asked == []
+    assert [row["run"].outputs for row in after] == [
+        row["run"].outputs for row in before
+    ]
+
+
+def test_an_experiment_stops_when_its_budget_is_spent(practice, live, answers):
+    # The first question costs $0.0003, so the second one is not asked.
+    target, asked = live(*REPLIES, budget_usd=0.0002)
+    with pytest.raises(evaluate.Stopped, match=r"\$0.0003 is spent"):
+        evaluate.experiment(target, practice, "test", upload=False, about={})
+    assert len(asked) == 2
+    # The answer that was paid for is in the file.
+    [kept] = json.loads(answers.path.read_text(encoding="utf-8"))["runs"]
+    assert (kept["question_id"], kept["answer"]) == ("size", "fifteen words")
+
+
+def test_an_experiment_stops_when_the_claude_api_fails(practice, live, monkeypatch):
+    asked = []
+
+    def fails(agent, papers, paper_id, question, *more, **options):
+        asked.append(question)
+        raise AnthropicError("no credit")
+
+    monkeypatch.setattr(evaluate, "ask_agent", fails)
+    target, _ = live()
+    with pytest.raises(evaluate.Stopped, match="the Claude API failed: no credit"):
+        evaluate.experiment(target, practice, "test", upload=False, about={})
+    # The next question would fail too.
+    assert asked == ["What about size?"]
+
+
+def test_the_answers_of_another_version_are_not_taken(live, practice, answers):
+    target, _ = live(*REPLIES)
+    evaluate.experiment(target, practice, "test", upload=False, about={})
+    with pytest.raises(OtherVersion, match="take another name"):
+        Answers(answers.path, {"prompt": "the second"})
+
+
+@pytest.fixture
 def evaluate_agent(practice, monkeypatch, tmp_path):
     """Runs the script with these kept answers, and `reply` to what it asks."""
     # Not in the repository: there, the script would read the real .env.
@@ -439,7 +607,7 @@ def evaluate_agent(practice, monkeypatch, tmp_path):
 
     def start(runs: list[dict], *arguments: str, reply: str = "") -> None:
         record = tmp_path / "data/agent-runs/open-papers.json"
-        record.parent.mkdir(parents=True)
+        record.parent.mkdir(parents=True, exist_ok=True)
         began = "2026-12-27T17:34:56+00:00"
         record.write_text(json.dumps({"began": began, "runs": runs}), encoding="utf-8")
         monkeypatch.setattr("builtins.input", lambda question: reply)
@@ -489,3 +657,85 @@ def test_the_script_stops_if_a_score_is_missing(evaluate_agent, monkeypatch):
     monkeypatch.setattr(evaluate, "words", broken)
     with pytest.raises(SystemExit, match="words is missing for some questions"):
         evaluate_agent(RUNS)
+
+
+@pytest.fixture
+def ask_now(evaluate_agent, made_up_corpus, monkeypatch, tmp_path):
+    """Runs the script with --ask short. Claude gives the prepared replies.
+
+    It has what Claude was asked (`asked`), and the file with the answers (`path`).
+    """
+    lines = "".join(json.dumps(unit) + "\n" for unit in made_up_corpus["train"])
+    (tmp_path / "corpus-train.jsonl").write_text(lines, encoding="utf-8")
+    (tmp_path / "experiments").symlink_to(ROOT / "experiments")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-made-up")
+    model, asked = claude(*REPLIES)
+    monkeypatch.setattr(run, "claude_model", lambda: model)
+
+    def start(*arguments: str, reply: str = "y"):
+        options = ("--ask", "short", "--processed", ".", *arguments)
+        evaluate_agent([], *options, reply=reply)
+
+    start.asked, start.path = asked, tmp_path / "data/agent-runs/short.json"
+    return start
+
+
+def test_the_script_asks_the_agent_after_a_yes(langsmith, ask_now, capsys):
+    ask_now()
+    printed = capsys.readouterr().out
+    assert f"2 questions to ask, with paid requests to {run.MODEL}" in printed
+    lines = [line.split() for line in printed.splitlines()]
+    assert ["all", "2", "50.0%", "50.0%", "1.0"] in lines
+    kept = json.loads(ask_now.path.read_text(encoding="utf-8"))
+    assert [answer["question_id"] for answer in kept["runs"]] == ["size", "both"]
+    assert sent_to(langsmith, "/") == []
+
+
+def test_the_script_asks_nothing_without_a_yes(langsmith, ask_now):
+    with pytest.raises(SystemExit, match="Nothing was sent"):
+        ask_now("--upload", reply="")
+    assert ask_now.asked == []
+    assert not ask_now.path.exists()
+    assert sent_to(langsmith, "/") == []
+
+
+def test_an_uploaded_experiment_says_which_version_was_asked(langsmith, ask_now):
+    ask_now("--upload")
+    made = sent_to(langsmith, "/sessions")[0]
+    assert made["name"].startswith("agent-short-")
+    # LangSmith shows these two in its table of experiments.
+    about = made["extra"]["metadata"]
+    assert (about["models"], about["prompts"]) == ([run.MODEL], ["short"])
+
+
+def test_a_new_prompt_needs_a_new_name(ask_now, monkeypatch):
+    ask_now()
+    monkeypatch.setattr(run, "SYSTEM_PROMPT", "Be brief.")
+    with pytest.raises(SystemExit, match="another version of the agent"):
+        ask_now()
+
+
+def test_the_script_can_go_on_after_it_stopped(ask_now, capsys):
+    with pytest.raises(SystemExit, match="1 answers are kept in .* to go on"):
+        ask_now("--budget", "0.0002", "--upload")
+    printed = capsys.readouterr().out
+    assert "Stopped: $0.0003 is spent." in printed
+    assert "The experiment in LangSmith is not complete" in printed
+    ask_now()
+    assert "1 questions to ask" in capsys.readouterr().out
+    assert len(ask_now.asked) == 3
+
+
+def test_the_script_needs_the_key_for_claude_only_to_ask(
+    ask_now, evaluate_agent, monkeypatch
+):
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    evaluate_agent(RUNS)
+    with pytest.raises(SystemExit, match="ANTHROPIC_API_KEY is not set"):
+        ask_now()
+
+
+def test_the_name_of_a_version_cannot_be_a_path(ask_now, capsys):
+    with pytest.raises(SystemExit):
+        ask_now("--ask", "../short")
+    assert "small letters, digits and hyphens" in capsys.readouterr().err

@@ -14,19 +14,33 @@ agent can be compared with it.
 """
 
 from collections.abc import Callable
+from uuid import uuid7
 
+from anthropic import AnthropicError
 from langsmith.env import get_git_info
 from langsmith.schemas import Example
 
 from evidencerag import answer_scoring as scoring
+from evidencerag.agent.answers import Answers
 from evidencerag.agent.open_papers import OUTSIDE_SAMPLE
-from evidencerag.agent.tracing import AGENT_ID, check_open, client
+from evidencerag.agent.run import ask_agent
+from evidencerag.agent.tracing import AGENT_ID, EXPERIMENT, check_open, client
 
 DATASET = "qasper-open-papers"
 ABOUT = (
     "Questions of QASPER about papers under CC BY or CC0, with the annotators' answers. "
     "Evidence is given as paragraph IDs."
 )
+# What an experiment gets of an answer. The evaluators read the first two.
+OUTPUTS = ("answer", "evidence", "outcome", "cost_usd")
+
+
+class Stopped(BaseException):
+    """An experiment ends before all of its questions are asked.
+
+    LangSmith logs an Exception, and goes on with the next question. This is not one, so
+    the experiment ends with it.
+    """
 
 
 def reference(answer: dict, ids: dict[str, str]) -> dict:
@@ -140,7 +154,42 @@ def kept(runs: list[dict]) -> Callable[[dict, dict], dict]:
 
     def target(inputs: dict, metadata: dict) -> dict:
         run = by_question[metadata["question_id"]]
-        return {key: run[key] for key in ("answer", "evidence", "outcome", "cost_usd")}
+        return {key: run[key] for key in OUTPUTS}
+
+    return target
+
+
+def live(
+    agent, papers: dict[str, list[dict]], answers: Answers, budget_usd: float
+) -> Callable[[dict, dict], dict]:
+    """What an experiment asks to test the agent as it is now: the agent itself.
+
+    Every answer is paid for, so it goes into `answers` at once. A question that has an
+    answer there is not asked again. Once they have cost `budget_usd`, no more is asked.
+    """
+    by_question = {run["question_id"]: run for run in answers.runs}
+
+    def target(inputs: dict, metadata: dict) -> dict:
+        question_id = metadata["question_id"]
+        if question_id not in by_question:
+            if answers.spent_usd >= budget_usd:
+                raise Stopped(f"${answers.spent_usd:.4f} is spent")
+            try:
+                run = ask_agent(
+                    agent,
+                    papers,
+                    # What it is asked: this is all that the example gives it.
+                    inputs["paper_id"],
+                    inputs["question"],
+                    # Every question is a conversation of its own.
+                    str(uuid7()),
+                    trace_to=EXPERIMENT,
+                )
+            except AnthropicError as error:
+                raise Stopped(f"the Claude API failed: {error}") from error
+            kept = answers.add(question_id, inputs["question"], run)
+            by_question[question_id] = kept
+        return {key: by_question[question_id][key] for key in OUTPUTS}
 
     return target
 

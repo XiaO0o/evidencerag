@@ -9,8 +9,10 @@ pytest.importorskip("langchain")
 from langchain.messages import AIMessage, ToolCall
 from langchain_anthropic import ChatAnthropic
 from langchain_core.outputs import ChatGeneration, ChatResult
+from pydantic import Field
 
-from evidencerag.agent.build import build_agent, new_memory
+from evidencerag.agent import run as runs
+from evidencerag.agent.build import PaperAnswer, build_agent, new_memory
 from evidencerag.agent.middleware import (
     BUDGET_USD,
     MAX_ROUNDS,
@@ -439,3 +441,26 @@ def test_nobody_is_asked_once_the_budget_is_spent(talk):
     ask(QUESTION, approve=yes)
     run = ask(FOLLOW_UP, approve=lambda asked: pytest.fail("it asked"))
     assert run.outcome == "over_budget"
+
+
+class OneWord(PaperAnswer):
+    answer: str = Field(description="One word.")
+
+
+@pytest.mark.parametrize(
+    ("part", "changed"),
+    [
+        ("MODEL", "claude-made-up"),
+        ("EFFORT", "low"),
+        ("SYSTEM_PROMPT", "Be brief."),
+        ("PaperAnswer", OneWord),
+        ("TOP_K", 3),
+    ],
+)
+def test_a_change_to_the_agent_is_another_version(monkeypatch, part, changed):
+    before = runs.version()
+    assert runs.version() == before
+    monkeypatch.setattr(runs, part, changed)
+    assert runs.version() != before
+    # It is written to a file, and read back from there.
+    assert json.loads(json.dumps(runs.version())) == runs.version()

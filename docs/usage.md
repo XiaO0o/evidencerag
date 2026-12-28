@@ -279,9 +279,17 @@ python scripts/evaluate_agent.py
 
 It prints the mean scores, for all questions and for each kind of question. The agent is not asked again. The scores are computed on this computer, and nothing is sent.
 
+To see whether a change to the agent helps, ask it the same questions again:
+
+```bash
+python scripts/evaluate_agent.py --ask short-phrase
+```
+
+`short-phrase` is a name you choose for this version of the agent. The script says what the questions will cost, about $0.04, and asks you once. It stops when $0.06 is spent. The answers are kept under `data/agent-runs/`, which Git ignores. After an interruption, run the script again: questions that have an answer are not paid for twice. After another change to the prompt, take another name. If you forget, the script stops, so the answers of two versions are never mixed.
+
 With `--upload`, LangSmith also keeps the experiment. There you can sort the answers by their scores and read them next to the right ones, and later put two versions of the agent side by side.
 
-- **What goes to LangSmith.** With the dataset: the questions, the annotators' answers, and the IDs of the paragraphs they marked. Where they marked something that is not exactly a paragraph, such as the name of a section, its text goes there. With an experiment: the agent's answers and the paragraphs they cite, the scores, the cost of each answer, the name of the model, and the last Git commit with its branch and the address of the repository.
+- **What goes to LangSmith.** With the dataset: the questions, the annotators' answers, and the IDs of the paragraphs they marked. Where they marked something that is not exactly a paragraph, such as the name of a section, its text goes there. With an experiment: the agent's answers and the paragraphs they cite, the scores, the cost of each answer, the name of the model, and the last Git commit with its branch and the address of the repository. With `--ask`, also what the agent did for each question, as in a trace.
 - **What does not.** LangSmith's library would also send the name and the email address of the commit's author. The code takes them out.
 - **What it costs.** The dataset is free, and LangSmith keeps it until you delete it. The traces of an experiment are kept for at least 180 days, whatever your workspace is set to, and in December 2026 LangSmith took $0.0025 for each. That is $0.13 for the 53 questions. The script says so and asks you before it uploads.
 

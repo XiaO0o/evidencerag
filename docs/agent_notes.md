@@ -282,6 +282,8 @@ An answer of the agent has 35 words (median). One of the annotators has 7, and o
 
 This costs points, because every word that the annotators did not use lowers Answer-F1. In the 40 answers to questions that the paper does answer, 29 percent of the words are also the annotators'. The other way round it is 58 percent. So the agent often finds the right thing, and then says too much.
 
+Cutting the answers in code would not help much. With only the first sentence of each, Answer-F1 is 32.7 percent. With the best run of words from each, it would be 49.7 percent. Which words those are is only known from the annotators' answers, so the model has to choose better words itself.
+
 ### It answers where it should decline
 
 The agent declined 3 of the 10 questions whose answer is not in the paper, and 3 of the 43 others. Four of the seven answers it gave to those 10 begin by saying that the paper does not report or state it. Code that compares words does not notice this. It takes a person or a model that reads the answer.
@@ -297,3 +299,20 @@ The agent cites paragraphs by their IDs, and QASPER gives its evidence as text. 
 LangSmith's library adds the last Git commit to an experiment, with the name and the email address of its author, and has no setting against that. The code takes both out before it uploads.
 
 A trace is kept for 14 days or for longer, and longer costs more. An experiment's traces are always kept longer. Setting 14 days did not work, in two trials with one made-up question. LangSmith's docs say that they are kept for 180 days. For the two trials its API said 400.
+
+An experiment can also be run without uploading it. LangSmith's library then sends nothing itself. But if LangChain runs inside it, as the agent does, LangChain still sends every step to LangSmith, with the text of the paper. This was seen with langsmith 0.18.3 and langchain-core 1.9.7, against a stand-in for LangSmith on this computer. So in such an experiment the agent's tracing is turned off.
+
+## Shorter answers (planned 2026-12-27)
+
+The agent is told to answer with a short phrase, and does not do it. This is worked on with the 53 practice questions only. The plan was written before the first round:
+
+1. There are at most three rounds. Each makes one change and asks the 53 questions again, for about $0.04.
+   - Round 1: the description of the field `answer` in the format of the reply. It says "A brief answer", which is less than the rule in the instructions says. The fixed flow's format has no descriptions. The new one repeats the rule.
+   - Round 2: the description of `insufficient_evidence`. An answer that only says that the paper does not state something is to become a refusal.
+   - Round 3, if the answers are still long: the rules are given once more after the search results. By then the instructions are far away. In the fixed flow, the question comes last.
+2. A change stays if the mean of Answer-F1 and Evidence-F1 rises. If not, it is taken back before the next round.
+3. The rules for answering stay those of the fixed flow. They are only repeated in other places, so that the two flows can still be compared.
+
+Expected of round 1: the mean length falls from 29 words to between 10 and 20. Answer-F1 rises by 3 to 12 points. Evidence-F1 changes by less than 5 points, because nothing about citing is changed.
+
+With 53 questions, a change of several points can be chance. The 100 other questions will show whether the agent does better than the fixed flow.
